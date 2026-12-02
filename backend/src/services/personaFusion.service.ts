@@ -121,6 +121,9 @@ export async function previsualizar(dni: string, canonicaId?: string, duplicadaI
             where: { id: { in: [par.canonicaId, par.duplicadaId] } },
             select: { id: true, nombre: true, apellido: true, telefono: true, fechaHoraCreacion: true },
         });
+        // Nombres de las carreras en las que están inscriptas, para mostrarlas en lugar de sus ids
+        const idsCarreras = [...new Set([canonica, duplicada].flatMap((p) => p.corredor?.inscripciones.map((i) => i.idCarrera) ?? []))];
+        const carreras = await tx.carrera.findMany({ where: { id: { in: idsCarreras } }, select: { id: true, nombre: true } });
         const plan = planificarFusion(canonica, duplicada);
 
         return {
@@ -128,6 +131,7 @@ export async function previsualizar(dni: string, canonicaId?: string, duplicadaI
             personas: personas.map((persona) => persona.id),
             canonica: { ...datos.find((d) => d.id === par.canonicaId), resumen: canonica },
             duplicada: { ...datos.find((d) => d.id === par.duplicadaId), resumen: duplicada },
+            carreras,
             conflictos: plan.filter((operacion): operacion is Conflicto => operacion.tipo === "conflicto"),
         };
     });
