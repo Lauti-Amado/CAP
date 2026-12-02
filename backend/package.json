@@ -9,9 +9,11 @@
     "prisma:migrate-deploy": "npx prisma migrate deploy",
     "prisma:migrate-reset": "npx prisma migrate reset --force",
     "prisma:seed": "npx prisma db seed",
+    "sync:generar-esquema": "tsx prisma/generar-esquema-powersync.ts",
     "prisma:seed-duplicados": "tsx prisma/seed-duplicados.ts",
     "test": "tsx --test \"tests/**/*.test.ts\"",
-    "typecheck:tests": "tsc -p tests/tsconfig.json"
+    "typecheck:tests": "tsc -p tests/tsconfig.json",
+    "typecheck:prisma": "tsc -p prisma/tsconfig.json"
   },
   "dependencies": {
     "@powersync/node": "^1.3.1",
