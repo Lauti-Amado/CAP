@@ -153,3 +153,17 @@ export async function eliminarDonde(ejecutor: Ejecutor, nombreTabla: NombreTabla
 export async function eliminar(ejecutor: Ejecutor, nombreTabla: NombreTabla, id: string): Promise<boolean> {
     return (await eliminarDonde(ejecutor, nombreTabla, { id })).length === 1;
 }
+
+// Borra por una lista de ids (en lotes, por el límite de parámetros). Devuelve los ids que realmente se borraron.
+export async function eliminarVarias(ejecutor: Ejecutor, nombreTabla: NombreTabla, ids: string[]): Promise<string[]> {
+    const borrados: string[] = [];
+    for (let desde = 0; desde < ids.length; desde += 900) {
+        const lote = ids.slice(desde, desde + 900);
+        const filas = await ejecutor.consultar<{ id: string }>(
+            `DELETE FROM ${tabla(nombreTabla)} WHERE "id" IN (${lote.map(() => "?").join(", ")}) RETURNING "id"`,
+            lote,
+        );
+        borrados.push(...filas.map((fila) => fila.id));
+    }
+    return borrados;
+}

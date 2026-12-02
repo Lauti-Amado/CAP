@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
-import { actualizar, actualizarDonde, completarFila, eliminar, eliminarDonde, fechaComoTexto, insertar, insertarVarias, type Ejecutor } from "../src/db/escritura";
+import { actualizar, actualizarDonde, completarFila, eliminar, eliminarDonde, eliminarVarias, fechaComoTexto, insertar, insertarVarias, type Ejecutor } from "../src/db/escritura";
 import { TABLAS } from "../src/db/tablas";
 
 const RAIZ = path.resolve(__dirname, "..");
@@ -141,4 +141,15 @@ test("tablas.ts coincide con schema.prisma", () => {
         assert.deepEqual([...actualizadas].sort(), [...definicion.actualizadas].sort(), `${tabla}: columnas @updatedAt`);
         assert.deepEqual(valores, definicion.valores, `${tabla}: defaults de negocio`);
     }
+});
+
+test("eliminarVarias borra solo los ids pedidos y los devuelve", async () => {
+    const { ejecutor } = baseConMigraciones();
+    const a = await insertar(ejecutor, "PlantillaCertificado", datosPlantilla);
+    const b = await insertar(ejecutor, "PlantillaCertificado", datosPlantilla);
+    const c = await insertar(ejecutor, "PlantillaCertificado", datosPlantilla);
+    const borrados = await eliminarVarias(ejecutor, "PlantillaCertificado", [String(a.id), String(b.id), "no-existe"]);
+    assert.deepEqual(new Set(borrados), new Set([a.id, b.id]));
+    assert.deepEqual(await eliminarVarias(ejecutor, "PlantillaCertificado", []), []);
+    assert.deepEqual(await eliminarVarias(ejecutor, "PlantillaCertificado", [String(c.id)]), [c.id]);
 });
