@@ -9,6 +9,7 @@
     "prisma:migrate-deploy": "npx prisma migrate deploy",
     "prisma:migrate-reset": "npx prisma migrate reset --force",
     "prisma:seed": "npx prisma db seed",
+    "prisma:seed-duplicados": "tsx prisma/seed-duplicados.ts",
     "test": "tsx --test \"tests/**/*.test.ts\"",
     "typecheck:tests": "tsc -p tests/tsconfig.json"
   },
