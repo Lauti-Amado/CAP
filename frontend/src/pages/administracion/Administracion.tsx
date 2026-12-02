@@ -100,9 +100,9 @@ function Administracion() {
       {/* =========================
           ACCESOS
       ========================= */}
-      <Row as="section" className="g-3 mb-3" aria-label="Accesos de administración">
+      <Row as="section" xs={1} sm={2} lg={4} className="g-3 mb-3" aria-label="Accesos de administración">
         {atajos.map(({ titulo, descripcion, icon: Icon, path }) => (
-          <Col xs={12} sm={6} xl={4} key={titulo}>
+          <Col key={titulo}>
             <Button
               variant="light"
               className="border shadow-sm h-100 w-100 p-3 text-start"
