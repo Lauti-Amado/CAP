@@ -4,6 +4,8 @@ import { prisma } from "../config/prisma";
 import { ErrorNoEncontrado } from "../errors/errorNoEncontrado.error";
 import { toPaginaDto, type PaginaDTO } from "../dtos/pagina.dto";
 import type { RegistroModificacionDTO } from "../dtos/registroModificacion.dto";
+import { insertarVarias } from "../db/escritura";
+import { ejecutorDe } from "../db/ejecutorPrisma";
 import { cambiosRegistrables, type CambioCampo } from "../rules/registroModificacion.rules";
 import type { FiltrosRegistroModificacion } from "../validations/registroModificacion.validations";
 
@@ -28,19 +30,17 @@ export async function registrarModificacion(tx: Tx, entrada: EntradaRegistro): P
 
     const fechaHora = entrada.ahora ?? new Date();
 
-    await tx.registroModificacion.createMany({
-        data: cambios.map((cambio) => ({
-            entidad: entrada.entidad,
-            entidadId: entrada.entidadId,
-            accion: entrada.accion,
-            campo: cambio.campo,
-            valorAnterior: cambio.valorAnterior,
-            valorNuevo: cambio.valorNuevo,
-            carreraId: entrada.carreraId,
-            usuarioId: entrada.usuarioId,
-            fechaHora,
-        })),
-    });
+    await insertarVarias(ejecutorDe(tx), "RegistroModificacion", cambios.map((cambio) => ({
+        entidad: entrada.entidad,
+        entidadId: entrada.entidadId,
+        accion: entrada.accion,
+        campo: cambio.campo,
+        valorAnterior: cambio.valorAnterior,
+        valorNuevo: cambio.valorNuevo,
+        carreraId: entrada.carreraId,
+        usuarioId: entrada.usuarioId,
+        fechaHora,
+    })));
 }
 
 // Historial de modificaciones manuales de una carrera, de la más reciente a la más antigua
