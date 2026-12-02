@@ -167,3 +167,34 @@ export async function eliminarVarias(ejecutor: Ejecutor, nombreTabla: NombreTabl
     }
     return borrados;
 }
+
+// Actualiza por una lista de ids (en lotes). Devuelve los ids que realmente cambió.
+export async function actualizarVarias(ejecutor: Ejecutor, nombreTabla: NombreTabla, ids: string[], cambios: Fila, opciones: Omit<OpcionesEscritura, "id"> = {}): Promise<string[]> {
+    tabla(nombreTabla);
+    const ahora = opciones.ahora ?? new Date();
+    const asignaciones: Fila = {};
+    for (const nombre of TABLAS[nombreTabla].actualizadas) asignaciones[nombre] = ahora;
+    for (const [nombre, valor] of Object.entries(cambios)) if (valor !== undefined) asignaciones[nombre] = valor;
+    if (Object.keys(asignaciones).length === 0) throw new Error("No hay cambios para guardar.");
+
+    const set = Object.keys(asignaciones).map((nombre) => `${columna(nombre)} = ?`).join(", ");
+    const valores = Object.values(asignaciones).map((valor) => aValorSql(valor as Exclude<Valor, undefined>));
+
+    const cambiados: string[] = [];
+    for (let desde = 0; desde < ids.length; desde += 800) {
+        const lote = ids.slice(desde, desde + 800);
+        const filas = await ejecutor.consultar<{ id: string }>(
+            `UPDATE ${tabla(nombreTabla)} SET ${set} WHERE "id" IN (${lote.map(() => "?").join(", ")}) RETURNING "id"`,
+            [...valores, ...lote],
+        );
+        cambiados.push(...filas.map((fila) => fila.id));
+    }
+    return cambiados;
+}
+
+// Una escritura que choca con una restricción de unicidad (por ejemplo, otra request creó la misma fila en simultáneo).
+// Reconoce el error de SQLite sea cual sea la capa que lo envuelva (Prisma raw, better-sqlite3 o el SDK de PowerSync).
+export function esViolacionDeUnicidad(error: unknown): boolean {
+    const texto = error instanceof Error ? `${error.name} ${error.message}` : String(error);
+    return /UNIQUE constraint failed|SQLITE_CONSTRAINT_(UNIQUE|PRIMARYKEY)/i.test(texto);
+}

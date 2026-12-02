@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import Database from "better-sqlite3";
-import { actualizar, actualizarDonde, completarFila, eliminar, eliminarDonde, eliminarVarias, fechaComoTexto, insertar, insertarVarias, type Ejecutor } from "../src/db/escritura";
+import { actualizar, actualizarDonde, actualizarVarias, completarFila, esViolacionDeUnicidad, eliminar, eliminarDonde, eliminarVarias, fechaComoTexto, insertar, insertarVarias, type Ejecutor } from "../src/db/escritura";
 import { TABLAS } from "../src/db/tablas";
 
 const RAIZ = path.resolve(__dirname, "..");
@@ -183,4 +183,34 @@ test("reemplazar claves: invalida solo las disponibles de la cuenta", async () =
         { claveHash: "h2", estado: "Utilizada" },
         { claveHash: "h3", estado: "Disponible" },
     ]);
+});
+
+test("actualizarVarias cambia solo los ids pedidos y completa fechaHoraModificacion", async () => {
+    const { bd, ejecutor } = baseConMigraciones();
+    const a = await insertar(ejecutor, "PlantillaCertificado", datosPlantilla, { ahora: AHORA });
+    const b = await insertar(ejecutor, "PlantillaCertificado", datosPlantilla, { ahora: AHORA });
+    const despues = new Date("2026-12-02T10:00:00.000Z");
+
+    const cambiados = await actualizarVarias(ejecutor, "PlantillaCertificado", [String(a.id), "no-existe"], { activa: true }, { ahora: despues });
+    assert.deepEqual(cambiados, [a.id]);
+    assert.deepEqual(await actualizarVarias(ejecutor, "PlantillaCertificado", [], { activa: true }), []);
+
+    const filas = bd.prepare(`SELECT id, activa, fechaHoraModificacion FROM "PlantillaCertificado" ORDER BY activa DESC`).all() as Record<string, unknown>[];
+    assert.equal(filas[0]!.id, a.id);
+    assert.equal(filas[0]!.fechaHoraModificacion, "2026-12-02T10:00:00.000+00:00");
+    assert.equal(filas[1]!.id, b.id);
+    assert.equal(filas[1]!.activa, 0);
+});
+
+test("esViolacionDeUnicidad reconoce el error de una fila duplicada", async () => {
+    const { ejecutor } = baseConMigraciones();
+    await insertar(ejecutor, "ClaveRespaldo", { usuarioId: "u1", claveCifrada: "a", claveHash: "repetido" });
+    let error: unknown;
+    try {
+        await insertar(ejecutor, "ClaveRespaldo", { usuarioId: "u1", claveCifrada: "b", claveHash: "repetido" });
+    } catch (e) {
+        error = e;
+    }
+    assert.equal(esViolacionDeUnicidad(error), true);
+    assert.equal(esViolacionDeUnicidad(new Error("otra cosa")), false);
 });
