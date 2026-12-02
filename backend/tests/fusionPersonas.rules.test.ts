@@ -1,8 +1,7 @@
 //backend/tests/fusionPersonas.rules.test.ts
-// Se ejecuta con: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { planificarFusion, tieneConflictos, type CorredorResumen, type InscripcionResumen, type PersonaResumen,} from "../src/rules/fusionPersonas.rules";
+import { elegirParDeFusion, planificarFusion, tieneConflictos, type CorredorResumen, type InscripcionResumen, type PersonaResumen,} from "../src/rules/fusionPersonas.rules";
 
 const persona = (id: string, parcial: Partial<PersonaResumen> = {}): PersonaResumen => ({
     id,
@@ -163,7 +162,7 @@ test("las eliminaciones van al final y la persona siempre al último", () => {
 test("ids iguales lanzan error", () => {
     assert.throws(() => planificarFusion(persona("C"), persona("C")), /no pueden ser la misma/);
 });
-// ---- Resolución de inscripciones repetidas en una misma carrera ----
+// Resolución de inscripciones repetidas en una misma carrera
 const compraPresencial = { id: "cp", estado: "Pagada" as const, metodoPago: "Pago_presencial" as const, productos: [{ varianteId: "v1", cantidad: 2 }] };
 
 const conRepetida = (canonica: Partial<InscripcionResumen> = {}, duplicada: Partial<InscripcionResumen> = {}) => ({
@@ -203,4 +202,26 @@ test("no se descarta una inscripción con kit, clasificación o certificado: con
         assert.equal(plan.some((o) => o.tipo === "conflicto" && o.motivo === "INSCRIPCION_DESCARTADA_CON_DATOS"), true, dato);
         assert.equal(plan.some((o) => o.tipo === "descartarInscripcion"), false, dato);
     }
+});
+
+// Elección del par a fusionar
+test("dos Personas: gana la más antigua por defecto", () => {
+    assert.deepEqual(elegirParDeFusion([{ id: "A" }, { id: "B" }]), { canonicaId: "A", duplicadaId: "B" });
+});
+
+test("dos Personas: el Administrador puede invertir con canonicaId o con duplicadaId", () => {
+    assert.deepEqual(elegirParDeFusion([{ id: "A" }, { id: "B" }], "B"), { canonicaId: "B", duplicadaId: "A" });
+    assert.deepEqual(elegirParDeFusion([{ id: "A" }, { id: "B" }], undefined, "A"), { canonicaId: "B", duplicadaId: "A" });
+});
+
+test("más de dos Personas: exige indicar el par", () => {
+    const tres = [{ id: "A" }, { id: "B" }, { id: "C" }];
+    assert.throws(() => elegirParDeFusion(tres), /más de dos/);
+    assert.deepEqual(elegirParDeFusion(tres, "A", "C"), { canonicaId: "A", duplicadaId: "C" });
+});
+
+test("rechaza ids ajenos al DNI, repetidos o una sola Persona", () => {
+    assert.throws(() => elegirParDeFusion([{ id: "A" }, { id: "B" }], "Z"), /no tiene ese DNI/);
+    assert.throws(() => elegirParDeFusion([{ id: "A" }, { id: "B" }], "A", "A"), /distintas/);
+    assert.throws(() => elegirParDeFusion([{ id: "A" }]), /No hay Personas duplicadas/);
 });

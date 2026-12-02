@@ -208,3 +208,32 @@ function planificarFusionDeCorredores(canonico: CorredorResumen, duplicado: Corr
     plan.push({ tipo: "eliminar", tabla: "Corredor", id: duplicado.id });
     return plan;
 }
+
+// Elige qué Persona gana y cuál se elimina entre las que comparten un DNI. `personas` viene de la más antigua a la más
+// nueva. Por defecto gana la más antigua (la mejor aproximación local a "la que llegó primero al servidor"); el
+// Administrador puede invertirlo indicando los ids. Con más de dos Personas hay que indicar el par.
+export function elegirParDeFusion(
+    personas: { id: string }[],
+    canonicaId?: string,
+    duplicadaId?: string
+): { canonicaId: string; duplicadaId: string } {
+    if (personas.length < 2) throw new Error("No hay Personas duplicadas con ese DNI.");
+    const ids = personas.map((persona) => persona.id);
+    for (const id of [canonicaId, duplicadaId]) {
+        if (id !== undefined && !ids.includes(id)) throw new Error("La Persona indicada no tiene ese DNI.");
+    }
+    if (canonicaId !== undefined && canonicaId === duplicadaId) {
+        throw new Error("La Persona canónica y la duplicada deben ser distintas.");
+    }
+
+    if (personas.length > 2) {
+        if (!canonicaId || !duplicadaId) {
+            throw new Error("Hay más de dos Personas con ese DNI: indicá cuál es la canónica y cuál la duplicada.");
+        }
+        return { canonicaId, duplicadaId };
+    }
+
+    const [masAntigua, masNueva] = ids as [string, string];
+    const canonica = canonicaId ?? (duplicadaId === masAntigua ? masNueva : masAntigua);
+    return { canonicaId: canonica, duplicadaId: canonica === masAntigua ? masNueva : masAntigua };
+}
