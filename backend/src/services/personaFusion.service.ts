@@ -5,7 +5,10 @@
 import { prisma } from "../config/prisma";
 import type { Prisma } from "../generated/prisma/client";
 import { ErrorNoEncontrado } from "../errors/errorNoEncontrado.error";
-import type { PersonaResumen } from "../rules/fusionPersonas.rules";
+import { ErrorReglaDeNegocio } from "../errors/errorReglaDeNegocio.error";
+import { ejecutorDe } from "../db/ejecutorPrisma";
+import { elegirParDeFusion, planificarFusion, type OperacionFusion, type PersonaResumen, type ResolucionesInscripcion,} from "../rules/fusionPersonas.rules";
+import { ejecutarFusion } from "../utils/ejecutarFusion.util";
 
 type Tx = Prisma.TransactionClient;
 
@@ -96,4 +99,65 @@ export async function cargarResumenPersona(tx: Tx, personaId: string): Promise<P
         },
         contactoDeCorredoresIds: persona.corredoresContactoEmergencia.map((corredor) => corredor.id),
     };
+}
+
+type Conflicto = Extract<OperacionFusion, { tipo: "conflicto" }>;
+
+export type DatosFusion = {
+    canonicaId?: string;
+    duplicadaId?: string;
+    resoluciones: ResolucionesInscripcion;
+};
+
+// Foto de las dos Personas del par y el plan sin resoluciones: lo que el Administrador necesita para decidir
+export async function previsualizar(dni: string, canonicaId?: string, duplicadaId?: string) {
+    return prisma.$transaction(async (tx) => {
+        const personas = await listarPersonasPorDni(tx, dni);
+        const par = elegirPar(personas, canonicaId, duplicadaId);
+
+        const canonica = await cargarResumenPersona(tx, par.canonicaId);
+        const duplicada = await cargarResumenPersona(tx, par.duplicadaId);
+        const datos = await tx.persona.findMany({
+            where: { id: { in: [par.canonicaId, par.duplicadaId] } },
+            select: { id: true, nombre: true, apellido: true, telefono: true, fechaHoraCreacion: true },
+        });
+        const plan = planificarFusion(canonica, duplicada);
+
+        return {
+            dni,
+            personas: personas.map((persona) => persona.id),
+            canonica: { ...datos.find((d) => d.id === par.canonicaId), resumen: canonica },
+            duplicada: { ...datos.find((d) => d.id === par.duplicadaId), resumen: duplicada },
+            conflictos: plan.filter((operacion): operacion is Conflicto => operacion.tipo === "conflicto"),
+        };
+    });
+}
+
+export type ResultadoFusion = { fusionada: true } | { fusionada: false; conflictos: Conflicto[] };
+
+// Todo en una transacción (estrategia T): se vuelve a leer dentro de ella, y si quedan conflictos sin resolver no se escribe nada
+export async function fusionar(dni: string, datos: DatosFusion, usuarioId: string): Promise<ResultadoFusion> {
+    return prisma.$transaction(async (tx) => {
+        const personas = await listarPersonasPorDni(tx, dni);
+        const par = elegirPar(personas, datos.canonicaId, datos.duplicadaId);
+
+        const canonica = await cargarResumenPersona(tx, par.canonicaId);
+        const duplicada = await cargarResumenPersona(tx, par.duplicadaId);
+        const plan = planificarFusion(canonica, duplicada, datos.resoluciones);
+
+        const conflictos = plan.filter((operacion): operacion is Conflicto => operacion.tipo === "conflicto");
+        if (conflictos.length > 0) return { fusionada: false, conflictos };
+
+        await ejecutarFusion(ejecutorDe(tx), plan, usuarioId);
+        return { fusionada: true };
+    });
+}
+
+function elegirPar(personas: { id: string }[], canonicaId?: string, duplicadaId?: string) {
+    if (personas.length < 2) throw new ErrorNoEncontrado("No hay Personas duplicadas con ese DNI.");
+    try {
+        return elegirParDeFusion(personas, canonicaId, duplicadaId);
+    } catch (error) {
+        throw new ErrorReglaDeNegocio(error instanceof Error ? error.message : "Par de Personas inválido.");
+    }
 }
