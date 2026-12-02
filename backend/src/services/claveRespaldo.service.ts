@@ -1,6 +1,8 @@
 //backend/src/services/claveRespaldo.service.ts
 import { prisma } from "../config/prisma";
 import type { Prisma } from "../generated/prisma/client";
+import { actualizarDonde, insertar, insertarVarias } from "../db/escritura";
+import { ejecutorDe } from "../db/ejecutorPrisma";
 import { ErrorNoEncontrado } from "../errors/errorNoEncontrado.error";
 import type { ClaveRespaldoDTO, CuentaClavesDTO } from "../dtos/claveRespaldo.dto";
 import { cifrarClave, descifrarClave, generarClave, hashearClave } from "../utils/claveRespaldo.util";
@@ -88,9 +90,7 @@ function nuevaClave(usuarioId: string) {
 }
 
 async function crearClaves(usuarioId: string, cantidad: number): Promise<void> {   // MODIFICADO
-    await prisma.claveRespaldo.createMany({
-        data: Array.from({ length: cantidad }, () => nuevaClave(usuarioId)),
-    });
+    await insertarVarias(ejecutorDe(prisma), "ClaveRespaldo", Array.from({ length: cantidad }, () => nuevaClave(usuarioId)));
 }
 
 //Si una cuenta tiene menos claves disponibles que `minimo`, repone hasta CLAVES_POR_CUENTA.
@@ -129,13 +129,12 @@ export async function consumir(clave: string, usuarioId: string): Promise<boolea
 
     //El where con estado evita que dos pedidos simultáneos usen la misma clave
     return prisma.$transaction(async (tx) => {
-        const { count } = await tx.claveRespaldo.updateMany({
-            where: { id: registro.id, estado: "Disponible" },
-            data: { estado: "Utilizada", fechaHoraUso: new Date() },
-        });
-        if (count !== 1) return false;
+        const ejecutor = ejecutorDe(tx);
+        // RETURNING confirma qué filas cambió: es lo que evita el doble uso
+        const cambiadas = await actualizarDonde(ejecutor, "ClaveRespaldo", { id: registro.id, estado: "Disponible" }, { estado: "Utilizada", fechaHoraUso: new Date() });
+        if (cambiadas.length !== 1) return false;
 
-        await tx.usoClaveRespaldo.create({ data: { claveId: registro.id } });   // NUEVO
+        await insertar(ejecutor, "UsoClaveRespaldo", { claveId: registro.id });   // NUEVO
         return true;
     });
 }
@@ -148,13 +147,9 @@ export async function reemplazar(usuarioId: string): Promise<ClaveRespaldoDTO[]>
     }
 
     await prisma.$transaction(async (tx) => {
-        await tx.claveRespaldo.updateMany({
-            where: { usuarioId, estado: "Disponible" },
-            data: { estado: "Invalidada" },
-        });
-        await tx.claveRespaldo.createMany({
-            data: Array.from({ length: CLAVES_POR_CUENTA }, () => nuevaClave(usuarioId)),
-        });
+        const ejecutor = ejecutorDe(tx);
+        await actualizarDonde(ejecutor, "ClaveRespaldo", { usuarioId, estado: "Disponible" }, { estado: "Invalidada" });
+        await insertarVarias(ejecutor, "ClaveRespaldo", Array.from({ length: CLAVES_POR_CUENTA }, () => nuevaClave(usuarioId)));
     });
 
     return listarPorCuenta(usuarioId);
