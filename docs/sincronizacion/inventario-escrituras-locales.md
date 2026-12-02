@@ -120,13 +120,19 @@ Se migra por riesgo creciente, un service por commit:
 |---|---|---|
 | 1 | `registroModificacion`, `lecturaHuerfana`, `plantillaCertificado`, `certificados` | hecha |
 | 2 | `categoria`, `resultadoCategoria`, `usuarioGestion`, `claveRespaldo` | hecha |
-| 3 | `dorsal`, `entregaKit`, `clasificacion`, `carreraEstado` | pendiente |
+| 3 | `dorsal`, `entregaKit`, `clasificacion`, `carreraEstado` | hecha |
 | 4 | `inscripcionGestion` | pendiente |
 
 `claveRespaldo.consumir` es el primer caso que dependía del conteo: se resolvió con `actualizarDonde`, que devuelve las filas realmente cambiadas. `categoria.eliminar` ahora borra primero los criterios, porque la base los protegía con `ON DELETE RESTRICT` y la cascada no existe sobre las vistas.
 
+Notas de la oleada 3:
+- `chip.delete` no necesitó cascada manual: `desvincularChip` ya rechazaba el borrado si el chip tenía lecturas.
+- `sincronizarPendientes` vuelve a mirar qué clasificaciones faltan dentro de la transacción y, si otra request ganó la carrera, reconoce el error de unicidad con `esViolacionDeUnicidad` (reemplaza el código `P2002` de Prisma).
+- Los upserts de `Resultado` y `EjecucionCarrera` se resuelven con la lectura previa de la misma transacción.
+- Los servicios que devolvían un DTO armado dentro de la transacción ahora devuelven solo el id y releen con Prisma al confirmar. Así, al cambiar de ejecutor, no queda ninguna lectura que dependa de ver escrituras sin confirmar.
+
 ### 4. Decisiones tomadas
-- **Ids determinísticos (D):** UUIDv5 sobre la clave natural (`db/ids.ts`, `idDeterministico`), para `Clasificacion` (`inscripcionId`), `UsuarioRol` (`usuarioId + rolAdministrativoId`) y `Dorsal` (`numero`). `UsuarioRol` ya lo usa; `Clasificacion` y `Dorsal` entran en la oleada 3.
+- **Ids determinísticos (D):** UUIDv5 sobre la clave natural (`db/ids.ts`, `idDeterministico`), para `Clasificacion` (`inscripcionId`), `UsuarioRol` (`usuarioId + rolAdministrativoId`) y `Dorsal` (`numero`). `UsuarioRol` ya lo usa; `Clasificacion`, `Dorsal`, `Resultado` y `EjecucionCarrera` también (oleada 3).
 - **`LecturaHuerfana`:** una fila por lectura, guardadas de a lotes en una sola operación (`bufferEscritura.ts`: hasta 50 lecturas o ~1 s). Al apagar la aplicación se vacía el buffer. Si el guardado falla se reintenta, con un tope de 5000 pendientes.
 
 ### 5. Pruebas
