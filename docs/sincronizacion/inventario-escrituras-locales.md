@@ -121,9 +121,16 @@ Se migra por riesgo creciente, un service por commit:
 | 1 | `registroModificacion`, `lecturaHuerfana`, `plantillaCertificado`, `certificados` | hecha |
 | 2 | `categoria`, `resultadoCategoria`, `usuarioGestion`, `claveRespaldo` | hecha |
 | 3 | `dorsal`, `entregaKit`, `clasificacion`, `carreraEstado` | hecha |
-| 4 | `inscripcionGestion` | pendiente |
+| 4 | `inscripcionGestion` | hecha |
 
 `claveRespaldo.consumir` es el primer caso que dependía del conteo: se resolvió con `actualizarDonde`, que devuelve las filas realmente cambiadas. `categoria.eliminar` ahora borra primero los criterios, porque la base los protegía con `ON DELETE RESTRICT` y la cascada no existe sobre las vistas.
+
+**La etapa 1 está completa:** ninguna escritura de `backend/src` usa `prisma.*` o `tx.*` directamente; todas pasan por `db/escritura.ts`. Falta la etapa 2 (cambiar el ejecutor) y `prisma/seed.ts`, que todavía escribe con Prisma.
+
+Notas de la oleada 4:
+- Las escrituras anidadas se separaron en inserts con el id del padre (`Compra` y su `Comprobante`).
+- `decrement` e `increment` del stock pasan a leer el valor actual y escribir el resultado, con un mapa que acumula lo ya escrito si una variante aparece en más de una línea. Con dos equipos vendiendo el último producto sin conexión, el conflicto es de la política S (restricciones-locales.md), no de esta capa.
+- `Persona` busca por DNI antes de escribir (`guardarPersona`). Mantiene ids aleatorios: la unificación entre equipos la resuelve la fusión por DNI (`fusion-persona-dni-web.md`).
 
 Notas de la oleada 3:
 - `chip.delete` no necesitó cascada manual: `desvincularChip` ya rechazaba el borrado si el chip tenía lecturas.
