@@ -2,13 +2,24 @@
 // Plan de fusión de dos Personas con el mismo DNI (ver docs/integracion/fusion-persona-dni-web.md).
 // Es una función pura: recibe una foto de cada Persona y devuelve las operaciones a realizar, sin tocar la base.
 // Quien ejecute el plan debe respetar el orden y no ejecutar nada si hay conflictos (ver tieneConflictos).
-import type { EstadoInscripcion } from "../generated/prisma/client";
+import type { EstadoCompra, EstadoInscripcion, MetodoPago } from "../generated/prisma/client";
+
+export type CompraResumen = {
+    id: string;
+    estado: EstadoCompra;
+    metodoPago: MetodoPago;
+    // Productos comprados (los DetalleCompra con variante): sirven para reponer el stock si se anula
+    productos: { varianteId: string; cantidad: number }[];
+};
 
 export type InscripcionResumen = {
     id: string;
     idCarrera: string;
     estado: EstadoInscripcion;
     tieneEntregaKit: boolean;
+    tieneClasificacion: boolean;
+    tieneCertificado: boolean;
+    compra: CompraResumen | null;
 };
 
 export type CorredorResumen = {
@@ -30,7 +41,12 @@ export type MotivoConflicto =
     | "AMBAS_TIENEN_USUARIO"
     | "AMBOS_SON_SOCIOS"
     | "INSCRIPCION_REPETIDA_EN_CARRERA"
+    | "INSCRIPCION_DESCARTADA_CON_DATOS"
     | "CONTACTO_DE_EMERGENCIA_PROPIO";
+
+// Qué inscripción conserva el Administrador en cada carrera repetida (clave: idCarrera).
+// Sin resolución para una carrera, la repetición sigue siendo un conflicto.
+export type ResolucionesInscripcion = Record<string, "canonica" | "duplicada">;
 
 export type OperacionFusion =
     | {
@@ -41,6 +57,9 @@ export type OperacionFusion =
           hacia: string;
       }
     | { tipo: "eliminar"; tabla: "Persona" | "Corredor"; id: string }
+    // La inscripción descartada se elimina (la unicidad idCorredor+idCarrera no admite dos filas) y, si fue una
+    // compra presencial, se anula la Compra y se repone el stock. El pago queda registrado.
+    | { tipo: "descartarInscripcion"; inscripcionId: string; carreraId: string; estado: EstadoInscripcion; compra: CompraResumen | null }
     | { tipo: "conflicto"; motivo: MotivoConflicto; detalle: Record<string, string> };
 
 export function tieneConflictos(plan: OperacionFusion[]): boolean {
@@ -55,8 +74,17 @@ function prioridad(inscripcion: InscripcionResumen): number {
     return 1;
 }
 
+// Una inscripción con kit entregado, clasificación o certificado tiene datos que no se pueden perder en silencio
+function tieneDatos(inscripcion: InscripcionResumen): boolean {
+    return inscripcion.tieneEntregaKit || inscripcion.tieneClasificacion || inscripcion.tieneCertificado;
+}
+
 // Gana la Persona canónica (la que ya existe en el servidor); la duplicada se elimina al final
-export function planificarFusion(canonica: PersonaResumen, duplicada: PersonaResumen): OperacionFusion[] {
+export function planificarFusion(
+    canonica: PersonaResumen,
+    duplicada: PersonaResumen,
+    resoluciones: ResolucionesInscripcion = {}
+): OperacionFusion[] {
     if (canonica.id === duplicada.id) {
         throw new Error("La Persona canónica y la duplicada no pueden ser la misma.");
     }
@@ -98,7 +126,7 @@ export function planificarFusion(canonica: PersonaResumen, duplicada: PersonaRes
         if (!corredorCanonico) {
             plan.push({ tipo: "repuntar", tabla: "Corredor", campo: "personaId", id: corredorDuplicado.id, hacia: canonica.id });
         } else {
-            plan.push(...planificarFusionDeCorredores(corredorCanonico, corredorDuplicado));
+            plan.push(...planificarFusionDeCorredores(corredorCanonico, corredorDuplicado, resoluciones));
         }
     }
 
@@ -107,7 +135,7 @@ export function planificarFusion(canonica: PersonaResumen, duplicada: PersonaRes
     return plan;
 }
 
-function planificarFusionDeCorredores(canonico: CorredorResumen, duplicado: CorredorResumen): OperacionFusion[] {
+function planificarFusionDeCorredores(canonico: CorredorResumen, duplicado: CorredorResumen, resoluciones: ResolucionesInscripcion): OperacionFusion[] {
     const plan: OperacionFusion[] = [];
 
     for (const aptoId of duplicado.aptosMedicosIds) {
@@ -129,7 +157,13 @@ function planificarFusionDeCorredores(canonico: CorredorResumen, duplicado: Corr
     const inscripcionesCanonicas = new Map(canonico.inscripciones.map((i) => [i.idCarrera, i]));
     for (const inscripcion of duplicado.inscripciones) {
         const repetida = inscripcionesCanonicas.get(inscripcion.idCarrera);
-        if (repetida) {
+        if (!repetida) {
+            plan.push({ tipo: "repuntar", tabla: "Inscripcion", campo: "idCorredor", id: inscripcion.id, hacia: canonico.id });
+            continue;
+        }
+
+        const decision = Object.hasOwn(resoluciones, inscripcion.idCarrera) ? resoluciones[inscripcion.idCarrera] : undefined;
+        if (!decision) {
             plan.push({
                 tipo: "conflicto",
                 motivo: "INSCRIPCION_REPETIDA_EN_CARRERA",
@@ -140,7 +174,33 @@ function planificarFusionDeCorredores(canonico: CorredorResumen, duplicado: Corr
                     sugerida: prioridad(inscripcion) > prioridad(repetida) ? "duplicada" : "canonica",
                 },
             });
-        } else {
+            continue;
+        }
+
+        const conservada = decision === "canonica" ? repetida : inscripcion;
+        const descartada = decision === "canonica" ? inscripcion : repetida;
+        if (tieneDatos(descartada)) {
+            plan.push({
+                tipo: "conflicto",
+                motivo: "INSCRIPCION_DESCARTADA_CON_DATOS",
+                detalle: {
+                    idCarrera: inscripcion.idCarrera,
+                    inscripcionDescartadaId: descartada.id,
+                    inscripcionConservadaId: conservada.id,
+                },
+            });
+            continue;
+        }
+
+        // Primero se elimina la descartada y recién después se repunta la que se conserva (si era la del corredor duplicado)
+        plan.push({
+            tipo: "descartarInscripcion",
+            inscripcionId: descartada.id,
+            carreraId: descartada.idCarrera,
+            estado: descartada.estado,
+            compra: descartada.compra,
+        });
+        if (conservada === inscripcion) {
             plan.push({ tipo: "repuntar", tabla: "Inscripcion", campo: "idCorredor", id: inscripcion.id, hacia: canonico.id });
         }
     }

@@ -3,6 +3,9 @@ import { prisma } from "../config/prisma";
 import type { Prisma, Rol } from "../generated/prisma/client";
 import { ErrorQuitarPropioAdministrador } from "../errors/quitarPropioAdministrador.error";
 import { PaginaUsuariosDTO, ROLES_GESTIONABLES, UsuarioGestionDTO, toUsuarioGestionDto,} from "../dtos/usuarioGestion.dto";
+import { eliminarVarias, insertarVarias } from "../db/escritura";
+import { ejecutorDe } from "../db/ejecutorPrisma";
+import { idDeterministico } from "../db/ids";
 import { ErrorNoEncontrado } from "../errors/errorNoEncontrado.error";
 import { toPaginaDto } from "../dtos/pagina.dto";
 
@@ -59,13 +62,16 @@ export async function actualizarRoles(id: string, rolesNuevos: Rol[], solicitant
 
     await prisma.$transaction(async (tx) => {
         if (aQuitar.length > 0) {
-            await tx.usuarioRol.deleteMany({ where: { id: { in: aQuitar.map(ur => ur.id) } } });
+            await eliminarVarias(ejecutorDe(tx), "UsuarioRol", aQuitar.map(ur => ur.id));
         }
         if (aAgregar.length > 0) {
             const rolesAdministrativos = await tx.rolAdministrativo.findMany({ where: { rol: { in: aAgregar } } });
-            await tx.usuarioRol.createMany({
-                data: rolesAdministrativos.map(ra => ({ usuarioId: id, rolAdministrativoId: ra.id })),
-            });
+            // Id determinístico: el mismo rol para el mismo usuario es siempre la misma fila
+            await insertarVarias(ejecutorDe(tx), "UsuarioRol", rolesAdministrativos.map(ra => ({
+                id: idDeterministico("UsuarioRol", id, ra.id),
+                usuarioId: id,
+                rolAdministrativoId: ra.id,
+            })));
         }
     });
 

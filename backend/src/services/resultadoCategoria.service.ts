@@ -1,6 +1,8 @@
 //backend/src/services/resultadoCategoria.service.ts
 import { prisma } from "../config/prisma";
 import type { Prisma } from "../generated/prisma/client";
+import { eliminarVarias, insertarVarias } from "../db/escritura";
+import { ejecutorDe } from "../db/ejecutorPrisma";
 import { ErrorNoEncontrado } from "../errors/errorNoEncontrado.error";
 import { ErrorReglaDeNegocio } from "../errors/errorReglaDeNegocio.error";
 import type { GeneracionCarreraDTO, GeneracionCategoriaDTO } from "../dtos/resultadoCategoria.dto";
@@ -109,17 +111,18 @@ function calcular(
 
 // Reemplaza lo que hubiera de esa categoría en esa carrera (es idempotente)
 async function guardar(tx: Tx, carreraId: string, categoriaId: string, asignaciones: reglas.AsignacionCategoria[]) {
-    await tx.resultadoCategoria.deleteMany({
+    const ejecutor = ejecutorDe(tx);
+    const anteriores = await tx.resultadoCategoria.findMany({
         where: {
             categoriaId,
             resultado: { clasificacion: { inscripcion: { distanciaCarrera: { idCarrera: carreraId } } } },
         },
+        select: { id: true },
     });
+    await eliminarVarias(ejecutor, "ResultadoCategoria", anteriores.map((anterior) => anterior.id));
     if (asignaciones.length === 0) return;
 
-    await tx.resultadoCategoria.createMany({
-        data: asignaciones.map((a) => ({ resultadoId: a.resultadoId, categoriaId, puesto: a.puesto })),
-    });
+    await insertarVarias(ejecutor, "ResultadoCategoria", asignaciones.map((a) => ({ resultadoId: a.resultadoId, categoriaId, puesto: a.puesto })));
 }
 
 // Con categoriaId genera solo esa categoría (y falla si está mal configurada).
