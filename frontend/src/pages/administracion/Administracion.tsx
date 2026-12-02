@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Badge, Button, Card, Col, Container, Row, Table } from 'react-bootstrap'
-import { Award, Cpu, KeyRound, Pencil, Shapes, UserCog, type LucideIcon } from 'lucide-react'
+import { Award, Cpu, GitMerge, KeyRound, Pencil, Shapes, UserCog, type LucideIcon } from 'lucide-react'
 import type { EstadoUsuario, RolUsuario, UsuarioAdministracion } from '../../types/administracion'
 import { listarUsuarios } from '../../services/usuarioGestionService'
 import ClavesRespaldoModal from '../../components/modales/ClavesRespaldoModal'
@@ -32,6 +32,12 @@ const atajos: Atajo[] = [
     descripcion: 'Plantillas de premiación.',
     icon: Award,
     path: '/administrador/configuraciones/certificados',
+  },
+    {
+    titulo: 'Personas duplicadas',
+    descripcion: 'Fusión de personas con el mismo DNI.',
+    icon: GitMerge,
+    path: '/administrador/configuraciones/personas-duplicadas',
   },
 ]
 
