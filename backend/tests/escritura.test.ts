@@ -153,3 +153,34 @@ test("eliminarVarias borra solo los ids pedidos y los devuelve", async () => {
     assert.deepEqual(await eliminarVarias(ejecutor, "PlantillaCertificado", []), []);
     assert.deepEqual(await eliminarVarias(ejecutor, "PlantillaCertificado", [String(c.id)]), [c.id]);
 });
+
+test("consumir una clave: el segundo intento no cambia ninguna fila", async () => {
+    const { bd, ejecutor } = baseConMigraciones();
+    const clave = await insertar(ejecutor, "ClaveRespaldo", { usuarioId: "u1", claveCifrada: "cifrada", claveHash: "hash" });
+    assert.equal(clave.estado, "Disponible");
+
+    const consumir = () => actualizarDonde(ejecutor, "ClaveRespaldo", { id: String(clave.id), estado: "Disponible" }, { estado: "Utilizada", fechaHoraUso: AHORA });
+    assert.equal((await consumir()).length, 1);
+    assert.equal((await consumir()).length, 0);
+
+    const fila = bd.prepare(`SELECT estado, fechaHoraUso FROM "ClaveRespaldo" WHERE id = ?`).get(clave.id) as Record<string, unknown>;
+    assert.equal(fila.estado, "Utilizada");
+    assert.equal(fila.fechaHoraUso, "2026-11-30T15:00:00.000+00:00");
+});
+
+test("reemplazar claves: invalida solo las disponibles de la cuenta", async () => {
+    const { bd, ejecutor } = baseConMigraciones();
+    await insertarVarias(ejecutor, "ClaveRespaldo", [
+        { usuarioId: "u1", claveCifrada: "a", claveHash: "h1" },
+        { usuarioId: "u1", claveCifrada: "b", claveHash: "h2", estado: "Utilizada" },
+        { usuarioId: "u2", claveCifrada: "c", claveHash: "h3" },
+    ]);
+    const cambiadas = await actualizarDonde(ejecutor, "ClaveRespaldo", { usuarioId: "u1", estado: "Disponible" }, { estado: "Invalidada" });
+    assert.equal(cambiadas.length, 1);
+    const estados = bd.prepare(`SELECT claveHash, estado FROM "ClaveRespaldo" ORDER BY claveHash`).all();
+    assert.deepEqual(estados, [
+        { claveHash: "h1", estado: "Invalidada" },
+        { claveHash: "h2", estado: "Utilizada" },
+        { claveHash: "h3", estado: "Disponible" },
+    ]);
+});
