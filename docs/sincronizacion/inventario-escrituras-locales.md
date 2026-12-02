@@ -119,14 +119,14 @@ Se migra por riesgo creciente, un service por commit:
 | Oleada | Services | Estado |
 |---|---|---|
 | 1 | `registroModificacion`, `lecturaHuerfana`, `plantillaCertificado`, `certificados` | hecha |
-| 2 | `categoria`, `resultadoCategoria`, `usuarioGestion`, `claveRespaldo` | pendiente |
+| 2 | `categoria`, `resultadoCategoria`, `usuarioGestion`, `claveRespaldo` | hecha |
 | 3 | `dorsal`, `entregaKit`, `clasificacion`, `carreraEstado` | pendiente |
 | 4 | `inscripcionGestion` | pendiente |
 
-`claveRespaldo.consumir` (oleada 2) es el primer caso que depende del conteo: se resuelve con `actualizarDonde`, que devuelve las filas realmente cambiadas.
+`claveRespaldo.consumir` es el primer caso que dependía del conteo: se resolvió con `actualizarDonde`, que devuelve las filas realmente cambiadas. `categoria.eliminar` ahora borra primero los criterios, porque la base los protegía con `ON DELETE RESTRICT` y la cascada no existe sobre las vistas.
 
 ### 4. Decisiones tomadas
-- **Ids determinísticos (D):** UUIDv5 sobre la clave natural, para `Clasificacion` (`inscripcionId`), `UsuarioRol` (`usuarioId + rolAdministrativoId`) y `Dorsal` (`numero`). El módulo ya acepta un `id` explícito.
+- **Ids determinísticos (D):** UUIDv5 sobre la clave natural (`db/ids.ts`, `idDeterministico`), para `Clasificacion` (`inscripcionId`), `UsuarioRol` (`usuarioId + rolAdministrativoId`) y `Dorsal` (`numero`). `UsuarioRol` ya lo usa; `Clasificacion` y `Dorsal` entran en la oleada 3.
 - **`LecturaHuerfana`:** una fila por lectura, guardadas de a lotes en una sola operación (`bufferEscritura.ts`: hasta 50 lecturas o ~1 s). Al apagar la aplicación se vacía el buffer. Si el guardado falla se reintenta, con un tope de 5000 pendientes.
 
 ### 5. Pruebas
