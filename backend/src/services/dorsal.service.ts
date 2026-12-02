@@ -1,6 +1,9 @@
 //backend/src/services/dorsal.service.ts
 import { prisma } from "../config/prisma";
 import { Prisma } from "../generated/prisma/client";
+import { actualizar as actualizarFila, eliminar as eliminarFila, insertar } from "../db/escritura";
+import { ejecutorDe } from "../db/ejecutorPrisma";
+import { idDeterministico } from "../db/ids";
 import { ErrorNoEncontrado } from "../errors/errorNoEncontrado.error";
 import { ErrorReglaDeNegocio } from "../errors/errorReglaDeNegocio.error";
 import type {
@@ -37,10 +40,18 @@ const porNumero = (a: { numero: string }, b: { numero: string }) => Number(a.num
 
 // Piezas compartidas (las usa también la entrega de kits)
 
+// El número de dorsal no es único en la base: la unicidad la da el id, derivado del número (estrategia D)
+const idDorsal = (numero: string) => idDeterministico("Dorsal", numero);
+
+async function crearDorsal(tx: Tx, numero: string): Promise<DorsalConChip> {
+    const fila = await insertar(ejecutorDe(tx), "Dorsal", { id: idDorsal(numero), numero });
+    return { id: String(fila.id), numero, chip: null };
+}
+
 // El dorsal físico se reutiliza entre carreras: si no existe se crea
-export async function obtenerOCrearDorsal(tx: Tx, numero: string) {
+export async function obtenerOCrearDorsal(tx: Tx, numero: string): Promise<DorsalConChip> {
     const existente = await tx.dorsal.findFirst({ where: { numero }, include: conChip });
-    return existente ?? tx.dorsal.create({ data: { numero }, include: conChip });
+    return existente ?? crearDorsal(tx, numero);
 }
 
 // Integra el chip al dorsal: lo crea, o cambia el número si ya tenía uno
@@ -50,10 +61,11 @@ export async function asociarChip(tx: Tx, dorsal: DorsalConChip, numero: string)
     const enUso = await tx.chip.findFirst({ where: { numero, NOT: { dorsalId: dorsal.id } } });
     if (enUso) throw new ErrorReglaDeNegocio(`El chip ${numero} ya está asociado a otro dorsal.`);
 
+    const ejecutor = ejecutorDe(tx);
     if (dorsal.chip) {
-        await tx.chip.update({ where: { id: dorsal.chip.id }, data: { numero } });
+        await actualizarFila(ejecutor, "Chip", dorsal.chip.id, { numero });
     } else {
-        await tx.chip.create({ data: { numero, dorsalId: dorsal.id } });
+        await insertar(ejecutor, "Chip", { numero, dorsalId: dorsal.id });
     }
 }
 
@@ -72,15 +84,16 @@ export async function obtener(id: string): Promise<DorsalDTO> {
 }
 
 export async function crear(datos: CrearDorsal): Promise<DorsalDTO> {
-    return prisma.$transaction(async (tx) => {
+    const id = await prisma.$transaction(async (tx) => {
         const existente = await tx.dorsal.findFirst({ where: { numero: datos.numero } });
         if (existente) throw new ErrorReglaDeNegocio(`El dorsal ${datos.numero} ya existe.`);
 
-        const dorsal = await tx.dorsal.create({ data: { numero: datos.numero }, include: conChip });
+        const dorsal = await crearDorsal(tx, datos.numero);
         if (datos.chipNumero !== undefined) await asociarChip(tx, dorsal, datos.chipNumero);
-
-        return toDorsalDto(await tx.dorsal.findUniqueOrThrow({ where: { id: dorsal.id }, include: conChip }));
+        return dorsal.id;
     });
+
+    return obtener(id);
 }
 
 export async function cargarInventario(items: ItemInventario[]) {
@@ -93,7 +106,7 @@ export async function cargarInventario(items: ItemInventario[]) {
             if (existente) existentes++;
             else creados++;
 
-            const dorsal = existente ?? await tx.dorsal.create({ data: { numero: item.numero }, include: conChip });
+            const dorsal = existente ?? await crearDorsal(tx, item.numero);
             if (item.chipNumero !== undefined) await asociarChip(tx, dorsal, item.chipNumero);
         }
         return { creados, existentes };
@@ -101,14 +114,14 @@ export async function cargarInventario(items: ItemInventario[]) {
 }
 
 export async function vincularChip(dorsalId: string, chipNumero: string): Promise<DorsalDTO> {
-    return prisma.$transaction(async (tx) => {
+    await prisma.$transaction(async (tx) => {
         const dorsal = await tx.dorsal.findUnique({ where: { id: dorsalId }, include: conChip });
         if (!dorsal) throw new ErrorNoEncontrado("Dorsal no encontrado.");
 
         await asociarChip(tx, dorsal, chipNumero);
-
-        return toDorsalDto(await tx.dorsal.findUniqueOrThrow({ where: { id: dorsalId }, include: conChip }));
     });
+
+    return obtener(dorsalId);
 }
 
 export async function desvincularChip(dorsalId: string): Promise<DorsalDTO> {
@@ -117,11 +130,11 @@ export async function desvincularChip(dorsalId: string): Promise<DorsalDTO> {
         if (!dorsal) throw new ErrorNoEncontrado("Dorsal no encontrado.");
         if (!dorsal.chip) return toDorsalDto(dorsal); // ya no tenía chip
 
-        // Borrar el chip borra en cascada sus lecturas: si ya leyó algo, no se toca
+        // Sobre las vistas de PowerSync no hay cascada: si el chip ya leyó algo, no se toca (y no quedan lecturas sueltas)
         const lecturas = await tx.lecturaRFID.count({ where: { chipId: dorsal.chip.id } });
         if (lecturas > 0) throw new ErrorReglaDeNegocio("No se puede desvincular: el chip ya registró lecturas.");
 
-        await tx.chip.delete({ where: { id: dorsal.chip.id } });
+        await eliminarFila(ejecutorDe(tx), "Chip", dorsal.chip.id);
         return toDorsalDto({ ...dorsal, chip: null });
     });
 }
