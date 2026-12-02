@@ -47,6 +47,20 @@ export async function cargarResumenPersona(tx: Tx, personaId: string): Promise<P
                             idCarrera: true,
                             estado: true,
                             entregaKit: { select: { id: true } },
+                            clasificacion: { select: { id: true } },
+                            certificadoCarrera: { select: { id: true } },
+                            detalleCompra: {
+                                select: {
+                                    compra: {
+                                        select: {
+                                            id: true,
+                                            estado: true,
+                                            metodoPago: true,
+                                            detallesCompra: { select: { idDetalleProducto: true, cantidad: true } },
+                                        },
+                                    },
+                                },
+                            },
                         },
                     },
                 },
@@ -68,6 +82,16 @@ export async function cargarResumenPersona(tx: Tx, personaId: string): Promise<P
                 idCarrera: inscripcion.idCarrera,
                 estado: inscripcion.estado,
                 tieneEntregaKit: inscripcion.entregaKit !== null,
+                tieneClasificacion: inscripcion.clasificacion !== null,
+                tieneCertificado: inscripcion.certificadoCarrera !== null,
+                compra: {
+                    id: inscripcion.detalleCompra.compra.id,
+                    estado: inscripcion.detalleCompra.compra.estado,
+                    metodoPago: inscripcion.detalleCompra.compra.metodoPago,
+                    productos: inscripcion.detalleCompra.compra.detallesCompra.flatMap((detalle) =>
+                        detalle.idDetalleProducto ? [{ varianteId: detalle.idDetalleProducto, cantidad: detalle.cantidad }] : []
+                    ),
+                },
             })),
         },
         contactoDeCorredoresIds: persona.corredoresContactoEmergencia.map((corredor) => corredor.id),
