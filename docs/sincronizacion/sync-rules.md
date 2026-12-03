@@ -175,4 +175,5 @@ streams:
 ## A confirmar con la web
 
 - **Algoritmo de `passwordHash`:** el login local usa `bcrypt.compare`, así que la web debe generar los hashes con bcrypt (por ejemplo, `$2a$` o `$2b$`).
-- Emitir en el token de sincronización el claim rol (Administrador o Clasificador).
+- Configurar el servicio de PowerSync con la clave `POWERSYNC_JWT_SECRET` (HS256) y la audiencia del token. El token lo firma el backend local, no la web (decisión [08]); lleva el claim `rol` (`Administrador` o `Clasificador`).
+- Alojar el endpoint de subida de la cola (`integracion/subida-powersync-web.md`).

@@ -1,5 +1,7 @@
-
+//backend/src/services/categoria.service.ts
 import { prisma } from "../config/prisma";
+import { actualizar as actualizarFila, eliminar as eliminarFila, eliminarDonde, insertar } from "../db/escritura";
+import { enCola, escribir } from "../db/transaccion";
 import { ErrorNoEncontrado } from "../errors/errorNoEncontrado.error";
 import { ErrorReglaDeNegocio } from "../errors/errorReglaDeNegocio.error";
 import {
@@ -52,27 +54,32 @@ export async function obtenerPorId(id: string): Promise<CategoriaDTO> {
 }
 
 // Crea una categoría con sus criterios.
+const obtener = async (id: string) =>
+    toCategoriaDTO(await prisma.categoria.findUniqueOrThrow({ where: { id }, include: categoriaInclude }));
+
 export async function crear(datos: DatosCategoria): Promise<CategoriaDTO> {
-    const existente = await prisma.categoria.findFirst({
-        where: { nombre: datos.nombre },
+    // Leer, decidir y escribir van juntos en la cola: dos pedidos con el mismo nombre no pasan la verificación a la vez
+    const id = await enCola(async () => {
+        const existente = await prisma.categoria.findFirst({
+            where: { nombre: datos.nombre },
+        });
+
+        if (existente) {
+            throw new ErrorReglaDeNegocio(
+                "Ya existe una categoría con ese nombre."
+            );
+        }
+
+        return escribir(async (ejecutor) => {
+            const categoria = await insertar(ejecutor, "Categoria", { nombre: datos.nombre, descripcion: datos.descripcion });
+            for (const criterio of datos.criterios) {
+                await insertar(ejecutor, "CriterioCategoria", { ...criterio, categoriaId: String(categoria.id) });
+            }
+            return String(categoria.id);
+        });
     });
 
-    if (existente) {
-        throw new ErrorReglaDeNegocio(
-            "Ya existe una categoría con ese nombre."
-        );
-    }
-
-    const categoria = await prisma.categoria.create({
-        data: {
-            nombre: datos.nombre,
-            descripcion: datos.descripcion,
-            criterios: { create: datos.criterios },
-        },
-        include: categoriaInclude,
-    });
-
-    return toCategoriaDTO(categoria);
+    return obtener(id);
 }
 
 // Actualiza una categoría y sus criterios.
@@ -80,6 +87,11 @@ export async function actualizar(
     id: string,
     datos: DatosCategoria
 ): Promise<CategoriaDTO> {
+    await enCola(() => actualizarSinCola(id, datos));
+    return obtener(id);
+}
+
+async function actualizarSinCola(id: string, datos: DatosCategoria): Promise<void> {
     const categoriaActual = await prisma.categoria.findUnique({
         where: { id },
     });
@@ -104,27 +116,21 @@ export async function actualizar(
         );
     }
 
-    const categoria = await prisma.$transaction(async (tx) => {
-        await tx.criterioCategoria.deleteMany({
-            where: { categoriaId: id },
-        });
-
-        return tx.categoria.update({
-            where: { id },
-            data: {
-                nombre: datos.nombre,
-                descripcion: datos.descripcion,
-                criterios: { create: datos.criterios },
-            },
-            include: categoriaInclude,
-        });
+    await escribir(async (ejecutor) => {
+        await eliminarDonde(ejecutor, "CriterioCategoria", { categoriaId: id });
+        await actualizarFila(ejecutor, "Categoria", id, { nombre: datos.nombre, descripcion: datos.descripcion });
+        for (const criterio of datos.criterios) {
+            await insertar(ejecutor, "CriterioCategoria", { ...criterio, categoriaId: id });
+        }
     });
-
-    return toCategoriaDTO(categoria);
 }
 
 // Elimina una categoría si no es predeterminada ni tiene resultados asociados.
-export async function eliminar(id: string): Promise<void> {
+export function eliminar(id: string): Promise<void> {
+    return enCola(() => eliminarSinCola(id));
+}
+
+async function eliminarSinCola(id: string): Promise<void> {
     const categoria = await prisma.categoria.findUnique({
         where: { id },
     });
@@ -149,5 +155,9 @@ export async function eliminar(id: string): Promise<void> {
         );
     }
 
-    await prisma.categoria.delete({ where: { id } });
+    // Los criterios son parte de la categoría: se borran junto con ella (la base no lo hace sola)
+    await escribir(async (ejecutor) => {
+        await eliminarDonde(ejecutor, "CriterioCategoria", { categoriaId: id });
+        await eliminarFila(ejecutor, "Categoria", id);
+    });
 }
