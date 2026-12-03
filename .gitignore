@@ -42,3 +42,7 @@ dist-electron/
 *.db-journal
 
 release/
+
+backend/backups/
+*.db-shm
+*.db-wal

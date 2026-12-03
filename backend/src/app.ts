@@ -20,9 +20,11 @@ import resultadoCategoriaRoutes from './routes/resultadoCategoria.routes'
 import usuarioGestionRoutes from "./routes/usuarioGestion.routes"
 import plantillaCertificadoRoutes from "./routes/plantillaCertificado.routes"
 import actividadRoutes from "./routes/actividad.routes"
+import registroModificacionRoutes from './routes/registroModificacion.routes'
+import personaFusionRoutes from './routes/personaFusion.routes'
+import sincronizacionRoutes from './routes/sincronizacion.routes'
 import { registrarListenerResultadosCategoria } from "./listeners/resultadoCategoria.listener";
 import { registrarListenerClasificacionEnVivo } from "./listeners/clasificacionEnVivo.listener";
-import { iniciarMantenimientoClaves } from "./jobs/claveRespaldo.job";
 
 const isProduction = process.env.NODE_ENV === "production" || process.env.IS_PACKAGED === "true";
 
@@ -54,8 +56,11 @@ app.use("/api/carreras", carreraRoutes);
 app.use('/api', carreraEstadoRoutes)
 app.use('/api', clasificacionRoutes)
 app.use('/api', resultadoCategoriaRoutes)
+app.use('/api', registroModificacionRoutes)
 app.use("/api/categorias", categoriaRoutes);
 app.use("/api/claves-respaldo", claveRespaldoRoutes);
+app.use("/api/personas-duplicadas", personaFusionRoutes);
+app.use("/api/sincronizacion", sincronizacionRoutes);
 app.use("/api/usuarios", usuarioGestionRoutes);
 app.use("/api/plantillas-certificado", plantillaCertificadoRoutes);
 app.use('/api', actividadRoutes)
@@ -81,6 +86,5 @@ app.use(errorHandler);
 
 registrarListenerResultadosCategoria();
 registrarListenerClasificacionEnVivo();
-iniciarMantenimientoClaves();
 
 export default app

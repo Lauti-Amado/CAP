@@ -3,6 +3,9 @@ import { prisma } from "../config/prisma";
 import type { Prisma, Rol } from "../generated/prisma/client";
 import { ErrorQuitarPropioAdministrador } from "../errors/quitarPropioAdministrador.error";
 import { PaginaUsuariosDTO, ROLES_GESTIONABLES, UsuarioGestionDTO, toUsuarioGestionDto,} from "../dtos/usuarioGestion.dto";
+import { eliminarVarias, insertarVarias } from "../db/escritura";
+import { enCola, escribir } from "../db/transaccion";
+import { idDeterministico } from "../db/ids";
 import { ErrorNoEncontrado } from "../errors/errorNoEncontrado.error";
 import { toPaginaDto } from "../dtos/pagina.dto";
 
@@ -42,6 +45,11 @@ export async function obtener(id: string): Promise<UsuarioGestionDTO> {
 
 //Reemplaza los roles gestionables de un usuario, tocando solo los que cambian
 export async function actualizarRoles(id: string, rolesNuevos: Rol[], solicitanteId: string): Promise<UsuarioGestionDTO> {
+    await enCola(() => actualizarRolesSinCola(id, rolesNuevos, solicitanteId));
+    return obtener(id);
+}
+
+async function actualizarRolesSinCola(id: string, rolesNuevos: Rol[], solicitanteId: string): Promise<void> {
     const usuario = await prisma.usuario.findUnique({ where: { id }, include });
     if (!usuario) throw new ErrorNoEncontrado("Usuario no encontrado.");
 
@@ -57,17 +65,22 @@ export async function actualizarRoles(id: string, rolesNuevos: Rol[], solicitant
     const aQuitar = actuales.filter(ur => !deseados.has(ur.rolAdministrativo.rol));
     const aAgregar = [...deseados].filter(rol => !rolesActuales.has(rol));
 
-    await prisma.$transaction(async (tx) => {
+    //Se lee antes de escribir: con PowerSync Prisma no ve lo escrito dentro de la transacción
+    const rolesAdministrativos = aAgregar.length > 0
+        ? await prisma.rolAdministrativo.findMany({ where: { rol: { in: aAgregar } } })
+        : [];
+
+    await escribir(async (ejecutor) => {
         if (aQuitar.length > 0) {
-            await tx.usuarioRol.deleteMany({ where: { id: { in: aQuitar.map(ur => ur.id) } } });
+            await eliminarVarias(ejecutor, "UsuarioRol", aQuitar.map(ur => ur.id));
         }
-        if (aAgregar.length > 0) {
-            const rolesAdministrativos = await tx.rolAdministrativo.findMany({ where: { rol: { in: aAgregar } } });
-            await tx.usuarioRol.createMany({
-                data: rolesAdministrativos.map(ra => ({ usuarioId: id, rolAdministrativoId: ra.id })),
-            });
+        if (rolesAdministrativos.length > 0) {
+            // Id determinístico: el mismo rol para el mismo usuario es siempre la misma fila
+            await insertarVarias(ejecutor, "UsuarioRol", rolesAdministrativos.map(ra => ({
+                id: idDeterministico("UsuarioRol", id, ra.id),
+                usuarioId: id,
+                rolAdministrativoId: ra.id,
+            })));
         }
     });
-
-    return obtener(id);
 }

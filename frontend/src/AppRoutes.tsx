@@ -1,3 +1,4 @@
+//frontend/src/AppRoutes.tsx
 import { Routes, Route, Navigate } from 'react-router-dom';
 
 import { AuthProvider } from './context/AuthContext';
@@ -27,6 +28,8 @@ import Administracion from './pages/administracion/Administracion';
 import RolesPermisos from './pages/administracion/RolesPermisos';
 import ConfiguracionClasificaciones from './pages/administracion/categorias/ConfiguracionClasificaciones';
 import NuevaCategoria from './pages/administracion/categorias/NuevaCategoria';
+import PersonasDuplicadas from './pages/administracion/personasDuplicadas/PersonasDuplicadas';
+import DetalleDuplicado from './pages/administracion/personasDuplicadas/DetalleDuplicado';
 import ClasificacionManualDetalle from './pages/clasificacion/ClasificacionManualDetalle';
 import ModificarClasificacionCarrera from './pages/clasificacion/ModificarClasificacionCarrera';
 import { CarreraSeleccionProvider } from './context/SeleccionarCarreraContext';
@@ -112,6 +115,8 @@ export default function AppRoutes() {
                     <Route path="categorias/nueva" element={<NuevaCategoria />} />
                     <Route path="categorias/:id" element={<NuevaCategoria />} />
                     <Route path="certificados" element={<Certificates onEditorChange={() => { }} />} />
+                    <Route path="personas-duplicadas" element={<PersonasDuplicadas />} />
+                    <Route path="personas-duplicadas/:dni" element={<DetalleDuplicado />} />
                     <Route path=":id" element={<RolesPermisos />} />
                   </Route>
 
