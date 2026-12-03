@@ -3,7 +3,7 @@
 // escribir(): una transacción de Prisma (BASE_LOCAL=prisma) o una writeTransaction del SDK (BASE_LOCAL=powersync).
 // Una lectura de Prisma no ve lo escrito en una writeTransaction hasta que se confirma: no se lee entre escrituras.
 import type { Ejecutor } from "./escritura";
-import { modoBase } from "./baseLocal";
+import { modoBase } from "./modoBase";
 import { ejecutorDe } from "./ejecutorPrisma";
 import { ejecutorPowerSync } from "./ejecutorPowerSync";
 import { obtenerPowerSync } from "../sync/powersync";

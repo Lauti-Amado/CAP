@@ -8,11 +8,9 @@ import path from "node:path";
 import Database from "better-sqlite3";
 import { archivoDeLaBase, obtenerPowerSync } from "../sync/powersync";
 
-export type ModoBase = "prisma" | "powersync";
+import { modoBase } from "./modoBase";
 
-export function modoBase(): ModoBase {
-    return process.env.BASE_LOCAL === "powersync" ? "powersync" : "prisma";
-}
+export { modoBase, type ModoBase } from "./modoBase";
 
 // Una base creada por Prisma Migrate no sirve para PowerSync: no puede crear una vista donde ya hay una tabla real
 export function esBaseDePrisma(archivo: string): boolean {
