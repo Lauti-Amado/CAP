@@ -8,6 +8,10 @@ import { toInscripcionDetalleDto, toInscripcionListadoDto, toOpcionesInscripcion
 import { toPaginaDto, type PaginaDTO } from "../dtos/pagina.dto";
 import type { CrearInscripcion, ListadoInscripciones, ModificarInscripcion, CargarAptoMedico } from "../validations/inscripcionGestion.validations";
 import { requiereAptoMedico } from "../rules/aptoMedico.rules";
+import { randomUUID } from "node:crypto";
+import { actualizar as actualizarFila, actualizarDonde, insertar, type Ejecutor } from "../db/escritura";
+import { enCola, escribir } from "../db/transaccion";
+import { registrarModificacion } from "./registroModificacion.service";
 // Etapas de la carrera en las que se aceptan inscripciones presenciales
 const ESTADOS_INSCRIPCION: readonly EstadoCarrera[] = ["Activa", "Entrega_kits"];
 
@@ -101,10 +105,11 @@ export async function obtener(id: string): Promise<InscripcionDetalleDTO> {
 // Carga de apto médico para una inscripción existente
 export async function cargarAptoMedico(
     id: string,
-    datos: CargarAptoMedico
+    datos: CargarAptoMedico,
+    usuarioId: string
 ): Promise<InscripcionDetalleDTO> {
-    await prisma.$transaction(async (tx) => {
-        const inscripcion = await tx.inscripcion.findUnique({
+    await enCola(async () => {
+        const inscripcion = await prisma.inscripcion.findUnique({
             where: { id },
             include: {
                 corredor: true,
@@ -141,12 +146,21 @@ export async function cargarAptoMedico(
             );
         }
 
-        await tx.aptoMedico.create({
-            data: {
+        await escribir(async (ejecutor) => {
+            const apto = await insertar(ejecutor, "AptoMedico", {
                 aprobado: true,
                 fechaVencimiento: datos.fechaVencimiento,
                 corredorId: inscripcion.idCorredor,
-            },
+            });
+
+            await registrarModificacion(ejecutor, {
+                usuarioId,
+                carreraId: carrera.id,
+                entidad: "AptoMedico",
+                entidadId: String(apto.id),
+                accion: "Creacion",
+                cambios: [{ campo: "fechaVencimiento", anterior: null, nuevo: datos.fechaVencimiento }],
+            });
         });
     });
 
@@ -177,64 +191,128 @@ export async function buscarContactoEmergencia(dni: string): Promise<ContactoEme
     return { dni: persona.dni, nombre: persona.nombre, apellido: persona.apellido, telefono: persona.telefono };
 }
 
-async function obtenerOCrearEquipo(tx: Tx, equipo: { nombre: string; codigoEquipo?: string }) {
-    const codigoEquipo = equipo.codigoEquipo ?? null;
-    const existente = await tx.equipo.findFirst({ where: { nombre: equipo.nombre, codigoEquipo } });
-    return existente ?? tx.equipo.create({ data: { nombre: equipo.nombre, codigoEquipo } });
-}
-
 // Alta presencial
 
-type Tx = Prisma.TransactionClient;
+type DatosPersona = CrearInscripcion["contactoEmergencia"];
+type Escritura = (ejecutor: Ejecutor) => Promise<unknown>;
 
-// Si la persona ya es corredor se reutiliza tal cual: inscribirla no modifica sus datos.
-// Si no, se crea (reusando la Persona si ya existía, por ejemplo como contacto de otro corredor).
-async function obtenerOCrearCorredor(
-    tx: Tx,
-    corredor: CrearInscripcion["corredor"],
-    contacto: CrearInscripcion["contactoEmergencia"]
-) {
-    const persona = await tx.persona.findUnique({ where: { dni: corredor.dni }, include: { corredor: true } });
-    if (persona?.corredor) {
-        const personaContacto = await tx.persona.upsert({
-            where: { dni: contacto.dni },
-            update: {
-                nombre: contacto.nombre,
-                apellido: contacto.apellido,
-                telefono: contacto.telefono,
-            },
-            create: contacto,
-        });
+// Lo que una operación decide sobre personas, corredores, equipos y stock ANTES de escribir. Con PowerSync Prisma no ve
+// lo escrito dentro de la transacción: las lecturas se hacen acá (con Prisma, más lo ya decidido en esta operación) y las
+// escrituras se acumulan para aplicarlas todas juntas, en orden, dentro de escribir():
+//     const plan = new PlanInscripcion();
+//     const contactoId = await plan.guardarPersona(datos, false);
+//     await escribir(async (ejecutor) => { await plan.aplicar(ejecutor); ... });
+// Los ids de lo que se crea se generan acá, así se pueden usar en lo que viene después sin esperar a escribir.
+class PlanInscripcion {
+    private escrituras: Escritura[] = [];
+    private personas = new Map<string, string>(); // DNI -> id, de las personas ya vistas o creadas en esta operación
+    private equipos = new Map<string, { id: string; nombre: string; codigoEquipo: string | null }>();
+    private stocks = new Map<string, number>(); // lo ya escrito en esta operación, por si una variante aparece en más de una línea
 
-        return tx.corredor.update({
-            where: { id: persona.corredor.id },
-            data: { contactoEmergenciaId: personaContacto.id },
-        });
+    // Una sola persona por DNI (unique): se busca antes de escribir.
+    // Con `actualizar` se pisan los datos de contacto de la que ya existía.
+    async guardarPersona(datos: DatosPersona, actualizar: boolean): Promise<string> {
+        let id = this.personas.get(datos.dni);
+        let existia = id !== undefined;
+        if (id === undefined) {
+            id = (await prisma.persona.findUnique({ where: { dni: datos.dni }, select: { id: true } }))?.id;
+            existia = id !== undefined;
+        }
+
+        if (id === undefined) {
+            const nuevoId = randomUUID();
+            this.escrituras.push((ejecutor) => insertar(ejecutor, "Persona", { id: nuevoId, ...datos }));
+            this.personas.set(datos.dni, nuevoId);
+            return nuevoId;
+        }
+
+        this.personas.set(datos.dni, id);
+        const personaId = id;
+        if (actualizar && existia) {
+            this.escrituras.push((ejecutor) => actualizarFila(ejecutor, "Persona", personaId, { nombre: datos.nombre, apellido: datos.apellido, telefono: datos.telefono }));
+        }
+        return personaId;
     }
-    const personaContacto = await tx.persona.upsert({
-        where: { dni: contacto.dni },
-        update: {},
-        create: contacto,
-    });
 
-    const personaCorredor = persona ?? await tx.persona.create({
-        data: {
-            dni: corredor.dni,
-            nombre: corredor.nombre,
-            apellido: corredor.apellido,
-            telefono: corredor.telefono,
-        },
-    });
+    // Si la persona ya es corredor se reutiliza tal cual: inscribirla no modifica sus datos.
+    // Si no, se crea (reusando la Persona si ya existía, por ejemplo como contacto de otro corredor).
+    async obtenerOCrearCorredor(
+        corredor: CrearInscripcion["corredor"],
+        contacto: CrearInscripcion["contactoEmergencia"]
+    ): Promise<{ id: string; personaId: string }> {
+        const persona = await prisma.persona.findUnique({ where: { dni: corredor.dni }, include: { corredor: true } });
+        if (persona?.corredor) {
+            const corredorId = persona.corredor.id;
+            const contactoId = await this.guardarPersona(contacto, true);
+            this.escrituras.push((ejecutor) => actualizarFila(ejecutor, "Corredor", corredorId, { contactoEmergenciaId: contactoId }));
+            return { id: corredorId, personaId: persona.corredor.personaId };
+        }
+        const contactoId = await this.guardarPersona(contacto, false);
 
-    return tx.corredor.create({
-        data: {
+        let personaId = persona?.id;
+        if (personaId === undefined) {
+            const nuevaId = randomUUID();
+            personaId = nuevaId;
+            this.personas.set(corredor.dni, nuevaId);
+            this.escrituras.push((ejecutor) => insertar(ejecutor, "Persona", {
+                id: nuevaId,
+                dni: corredor.dni,
+                nombre: corredor.nombre,
+                apellido: corredor.apellido,
+                telefono: corredor.telefono,
+            }));
+        }
+
+        const corredorId = randomUUID();
+        const personaDelCorredor = personaId;
+        this.escrituras.push((ejecutor) => insertar(ejecutor, "Corredor", {
+            id: corredorId,
             fechaNacimiento: corredor.fechaNacimiento,
             sexo: corredor.sexo,
             discapacidad: corredor.discapacidad,
-            personaId: personaCorredor.id,
-            contactoEmergenciaId: personaContacto.id,
-        },
-    });
+            personaId: personaDelCorredor,
+            contactoEmergenciaId: contactoId,
+        }));
+        return { id: corredorId, personaId: personaDelCorredor };
+    }
+
+    async obtenerOCrearEquipo(equipo: { nombre: string; codigoEquipo?: string }) {
+        const codigoEquipo = equipo.codigoEquipo ?? null;
+        const clave = JSON.stringify([equipo.nombre, codigoEquipo]);
+        const conocido = this.equipos.get(clave);
+        if (conocido) return conocido;
+
+        const existente = await prisma.equipo.findFirst({ where: { nombre: equipo.nombre, codigoEquipo } });
+        if (existente) {
+            const fila = { id: existente.id, nombre: existente.nombre, codigoEquipo: existente.codigoEquipo };
+            this.equipos.set(clave, fila);
+            return fila;
+        }
+
+        const id = randomUUID();
+        this.escrituras.push((ejecutor) => insertar(ejecutor, "Equipo", { id, nombre: equipo.nombre, codigoEquipo }));
+        const fila = { id, nombre: equipo.nombre, codigoEquipo };
+        this.equipos.set(clave, fila);
+        return fila;
+    }
+
+    // Se descuenta o repone stock leyendo el valor actual y escribiendo el resultado (no hay "decrement" en SQL crudo).
+    // `stockLeido` evita volver a leer una variante que el llamador ya tiene.
+    async ajustarStock(varianteId: string, diferencia: number, stockLeido?: number) {
+        let actual = this.stocks.get(varianteId) ?? stockLeido;
+        if (actual === undefined) {
+            const variante = await prisma.productoVariante.findUnique({ where: { id: varianteId }, select: { stock: true } });
+            if (!variante) throw new ErrorNoEncontrado("El producto de la compra ya no existe.");
+            actual = variante.stock;
+        }
+        const nuevo = actual + diferencia;
+        this.stocks.set(varianteId, nuevo);
+        this.escrituras.push((ejecutor) => actualizarFila(ejecutor, "ProductoVariante", varianteId, { stock: nuevo }));
+    }
+
+    async aplicar(ejecutor: Ejecutor): Promise<void> {
+        for (const escritura of this.escrituras) await escritura(ejecutor);
+    }
 }
 
 export async function crear(
@@ -242,8 +320,10 @@ export async function crear(
     datos: CrearInscripcion,
     registradaPor: string
 ): Promise<InscripcionDetalleDTO> {
-    const inscripcionId = await prisma.$transaction(async (tx) => {
-        const carrera = await tx.carrera.findUnique({
+    // Leer, decidir y escribir juntos en la cola: dos altas simultáneas no se pisan el cupo ni el stock
+    const inscripcionId = await enCola(async () => {
+        const plan = new PlanInscripcion();
+        const carrera = await prisma.carrera.findUnique({
             where: { id: carreraId },
             include: { distanciaCarrera: { include: { distancia: true } } },
         });
@@ -276,15 +356,15 @@ export async function crear(
                 "El apto médico debe estar vigente hasta la fecha de la carrera."
             );
         }
-        const ocupados = await tx.inscripcion.count({ where: ocupanCupo(carreraId) });
+        const ocupados = await prisma.inscripcion.count({ where: ocupanCupo(carreraId) });
         if (ocupados >= carrera.participantesMax) {
             throw new ErrorReglaDeNegocio("La carrera alcanzó el cupo máximo.");
         }
 
-        const corredor = await obtenerOCrearCorredor(tx, datos.corredor, datos.contactoEmergencia);
+        const corredor = await plan.obtenerOCrearCorredor(datos.corredor, datos.contactoEmergencia);
 
         // NUna inscripción anulada se reactiva (la unique corredor+carrera no deja crear otra)
-        const previa = await tx.inscripcion.findUnique({
+        const previa = await prisma.inscripcion.findUnique({
             where: { idCorredor_idCarrera: { idCorredor: corredor.id, idCarrera: carreraId } },
         });
         if (previa && previa.estado !== "Anulada") {
@@ -292,7 +372,7 @@ export async function crear(
         }
 
         // Productos: se valida el stock y se descuenta
-        const variantes = await tx.productoVariante.findMany({
+        const variantes = await prisma.productoVariante.findMany({
             where: { id: { in: datos.productos.map((p) => p.varianteId) } },
             include: { producto: true },
         });
@@ -313,88 +393,84 @@ export async function crear(
                 );
             }
             montoProductos += variante.precio * cantidad;
-            await tx.productoVariante.update({
-                where: { id: variante.id },
-                data: { stock: { decrement: cantidad } },
-            });
+            await plan.ajustarStock(variante.id, -cantidad, variante.stock);
         }
 
         // La compra pertenece a la cuenta del corredor si la tiene; si no, a quien la registra
-        const cuenta = await tx.usuario.findUnique({
+        const cuenta = await prisma.usuario.findUnique({
             where: { personaId: corredor.personaId },
             select: { id: true },
         });
 
         const montoTotal = distanciaCarrera.precioDistancia + montoProductos;
 
-        // Una inscripción presencial se paga en el momento: la compra nace Pagada con su comprobante
-        const compra = await tx.compra.create({
-            data: {
+        const equipo = datos.equipo ? await plan.obtenerOCrearEquipo(datos.equipo) : null;
+        const { kilometraje, tipoDistancia } = distanciaCarrera.distancia;
+
+        return escribir(async (ejecutor) => {
+            // Personas, corredor, equipo y stock decididos arriba
+            await plan.aplicar(ejecutor);
+
+            // Una inscripción presencial se paga en el momento: la compra nace Pagada con su comprobante
+            const compra = await insertar(ejecutor, "Compra", {
                 montoTotal,
                 estado: "Pagada",
                 metodoPago: "Pago_presencial",
                 usuarioId: cuenta?.id ?? registradaPor,
-                comprobante: {
-                    create: {
-                        montoTotalPago: montoTotal,
-                        fechaHoraPago: new Date(),
-                        documentoTitularPago: datos.corredor.dni,
-                        nombreApellidoTitularPago: `${datos.corredor.nombre} ${datos.corredor.apellido}`,
-                    },
-                },
-            },
-        });
+            });
+            await insertar(ejecutor, "Comprobante", {
+                compraId: String(compra.id),
+                montoTotalPago: montoTotal,
+                fechaHoraPago: new Date(),
+                documentoTitularPago: datos.corredor.dni,
+                nombreApellidoTitularPago: `${datos.corredor.nombre} ${datos.corredor.apellido}`,
+            });
 
-        // Un DetalleCompra por la inscripción y uno por cada producto
-        const { kilometraje, tipoDistancia } = distanciaCarrera.distancia;
-        const detalleInscripcion = await tx.detalleCompra.create({
-            data: {
+            // Un DetalleCompra por la inscripción y uno por cada producto
+            const detalleInscripcion = await insertar(ejecutor, "DetalleCompra", {
                 tipo: "Inscripcion",
                 descripcion: `Inscripción ${carrera.nombre} ${kilometraje}K ${tipoDistancia}`,
                 monto: distanciaCarrera.precioDistancia,
                 cantidad: 1,
-                idCompra: compra.id,
-            },
-        });
-        for (const { variante, cantidad } of lineas) {
-            await tx.detalleCompra.create({
-                data: {
+                idCompra: String(compra.id),
+            });
+            for (const { variante, cantidad } of lineas) {
+                await insertar(ejecutor, "DetalleCompra", {
                     tipo: "Producto",
                     descripcion: `${variante.producto.nombreProducto} (${variante.nombreVariante})`,
                     monto: variante.precio, // unitario
                     cantidad,
-                    idCompra: compra.id,
+                    idCompra: String(compra.id),
                     idDetalleProducto: variante.id,
-                },
-            });
-        }
+                });
+            }
 
-        const equipo = datos.equipo ? await obtenerOCrearEquipo(tx, datos.equipo) : null;
+            const datosInscripcion = {
+                estado: "Pagada",
+                idDetalleCompra: String(detalleInscripcion.id),
+                idDistancia: distanciaCarrera.idDistancia,
+                equipoId: equipo?.id ?? null,
+            };
 
-        const datosInscripcion = {
-            estado: "Pagada",
-            idDetalleCompra: detalleInscripcion.id,
-            idDistancia: distanciaCarrera.idDistancia,
-            equipoId: equipo?.id ?? null,
-        } satisfies Prisma.InscripcionUncheckedUpdateInput;
+            let inscripcionNuevaId: string;
+            if (previa) {
+                await actualizarFila(ejecutor, "Inscripcion", previa.id, datosInscripcion);
+                inscripcionNuevaId = previa.id;
+            } else {
+                const fila = await insertar(ejecutor, "Inscripcion", { ...datosInscripcion, idCorredor: corredor.id, idCarrera: carreraId });
+                inscripcionNuevaId = String(fila.id);
+            }
 
-        const inscripcion = previa
-            ? await tx.inscripcion.update({ where: { id: previa.id }, data: datosInscripcion })
-            : await tx.inscripcion.create({
-                  data: { ...datosInscripcion, idCorredor: corredor.id, idCarrera: carreraId },
-              });
-
-        if (datos.aptoMedico) {
-            await tx.aptoMedico.create({
-                data: {
+            if (datos.aptoMedico) {
+                await insertar(ejecutor, "AptoMedico", {
                     aprobado: true,
                     fechaVencimiento: datos.aptoMedico.fechaVencimiento,
                     corredorId: corredor.id,
-                },
-            });
-        }
+                });
+            }
 
-        return inscripcion.id;
+            return inscripcionNuevaId;
+        });
     });
 
     return obtener(inscripcionId);
@@ -402,9 +478,9 @@ export async function crear(
 
 // Baja lógica
 
-export async function anular(id: string): Promise<void> {
-    await prisma.$transaction(async (tx) => {
-        const inscripcion = await tx.inscripcion.findUnique({
+export function anular(id: string, usuarioId: string): Promise<void> {
+    return enCola(async () => {
+        const inscripcion = await prisma.inscripcion.findUnique({
             where: { id },
             include: {
                 entregaKit: true,
@@ -422,31 +498,43 @@ export async function anular(id: string): Promise<void> {
 
         // Solo las compras presenciales se manejan acá: stock y reembolso de las web los gestiona el sistema web
         const { compra } = inscripcion.detalleCompra;
-        if (compra.metodoPago === "Pago_presencial") {
+        const plan = new PlanInscripcion();
+        const presencial = compra.metodoPago === "Pago_presencial";
+        if (presencial) {
             for (const detalle of compra.detallesCompra) {
                 if (!detalle.idDetalleProducto) continue;
-                await tx.productoVariante.update({
-                    where: { id: detalle.idDetalleProducto },
-                    data: { stock: { increment: detalle.cantidad } },
-                });
+                await plan.ajustarStock(detalle.idDetalleProducto, detalle.cantidad);
             }
-            await tx.compra.update({ where: { id: compra.id }, data: { estado: "Anulada" } });
         }
 
-        await tx.inscripcion.update({ where: { id }, data: { estado: "Anulada" } });
+        await escribir(async (ejecutor) => {
+            await plan.aplicar(ejecutor);
+            if (presencial) await actualizarFila(ejecutor, "Compra", compra.id, { estado: "Anulada" });
+
+            await actualizarFila(ejecutor, "Inscripcion", id, { estado: "Anulada" });
+
+            await registrarModificacion(ejecutor, {
+                usuarioId,
+                carreraId: inscripcion.idCarrera,
+                entidad: "Inscripcion",
+                entidadId: id,
+                accion: "Eliminacion",
+                cambios: [{ campo: "estado", anterior: inscripcion.estado, nuevo: "Anulada" }],
+            });
+        });
     });
 }
 
 // Modificación: el DNI queda bloqueado. Distancia y equipo solo se cambian antes de entregar el kit.
-export async function modificar(id: string, datos: ModificarInscripcion): Promise<InscripcionDetalleDTO> {
-    await prisma.$transaction(async (tx) => {
-        const inscripcion = await tx.inscripcion.findUnique({
+export async function modificar(id: string, datos: ModificarInscripcion, usuarioId: string): Promise<InscripcionDetalleDTO> {
+    await enCola(async () => {
+        const inscripcion = await prisma.inscripcion.findUnique({
             where: { id },
             include: {
                 detalleCompra: { include: { compra: true } },
                 equipo: true,
                 entregaKit: true,
-                corredor: { include: { persona: true , aptosMedicos: true } },
+                corredor: { include: { persona: true, aptosMedicos: true, contactoEmergencia: true } },
                 distanciaCarrera: { include: { distancia: true, carrera: true } },
             },
         });
@@ -508,7 +596,7 @@ export async function modificar(id: string, datos: ModificarInscripcion): Promis
             if (compra.metodoPago === "Pago_virtual") {
                 throw new ErrorReglaDeNegocio("No se puede cambiar la distancia de una inscripción pagada por la web.");
             }
-            const nueva = await tx.distanciaCarrera.findFirst({
+            const nueva = await prisma.distanciaCarrera.findFirst({
                 where: {
                     idCarrera: carrera.id,
                     distancia: { kilometraje: datos.distancia.kilometraje, tipoDistancia: datos.distancia.tipoDistancia },
@@ -518,59 +606,99 @@ export async function modificar(id: string, datos: ModificarInscripcion): Promis
             nuevaDistancia = { idDistancia: nueva.idDistancia, precioDistancia: nueva.precioDistancia };
         }
 
-        const equipo = datos.equipo ? await obtenerOCrearEquipo(tx, datos.equipo) : null;
+        const plan = new PlanInscripcion();
+        const equipo = datos.equipo ? await plan.obtenerOCrearEquipo(datos.equipo) : null;
+        const contactoId = await plan.guardarPersona(datos.contactoEmergencia, false);
 
-        // Datos personales
-        await tx.persona.update({
-            where: { id: inscripcion.corredor.personaId },
-            data: {
+        await escribir(async (ejecutor) => {
+            // Contacto de emergencia y equipo nuevos, decididos arriba
+            await plan.aplicar(ejecutor);
+
+            // Datos personales
+            await actualizarFila(ejecutor, "Persona", inscripcion.corredor.personaId, {
                 nombre: datos.corredor.nombre,
                 apellido: datos.corredor.apellido,
                 telefono: datos.corredor.telefono,
-            },
-        });
+            });
 
-        const contacto = await tx.persona.upsert({
-            where: { dni: datos.contactoEmergencia.dni },
-            update: {},
-            create: datos.contactoEmergencia,
-        });
-
-        await tx.corredor.update({
-            where: { id: inscripcion.idCorredor },
-            data: {
+            await actualizarFila(ejecutor, "Corredor", inscripcion.idCorredor, {
                 fechaNacimiento: datos.corredor.fechaNacimiento,
                 sexo: datos.corredor.sexo,
                 discapacidad: datos.corredor.discapacidad,
-                contactoEmergenciaId: contacto.id,
-            },
-        });
-
-        if (datos.aptoMedico) {
-            await tx.aptoMedico.create({
-                data: { aprobado: true, fechaVencimiento: datos.aptoMedico.fechaVencimiento, corredorId: inscripcion.idCorredor },
+                contactoEmergenciaId: contactoId,
             });
-        }
 
-        await tx.inscripcion.update({
-            where: { id },
-            data: {
-                ...(nuevaDistancia ? { idDistancia: nuevaDistancia.idDistancia } : {}),   // CAMBIO
+            if (datos.aptoMedico) {
+                const apto = await insertar(ejecutor, "AptoMedico", {
+                    aprobado: true,
+                    fechaVencimiento: datos.aptoMedico.fechaVencimiento,
+                    corredorId: inscripcion.idCorredor,
+                });
+                await registrarModificacion(ejecutor, {
+                    usuarioId,
+                    carreraId: carrera.id,
+                    entidad: "AptoMedico",
+                    entidadId: String(apto.id),
+                    accion: "Creacion",
+                    cambios: [{ campo: "fechaVencimiento", anterior: null, nuevo: datos.aptoMedico.fechaVencimiento }],
+                });
+            }
+
+            await actualizarFila(ejecutor, "Inscripcion", id, {
+                ...(nuevaDistancia ? { idDistancia: nuevaDistancia.idDistancia } : {}),
                 equipoId: equipo?.id ?? null,
-            },
-        });
-
-        if (nuevaDistancia) {   // CAMBIO: se ajusta el detalle, la compra y el comprobante
-            const montoTotal =
-                compra.montoTotal - inscripcion.distanciaCarrera.precioDistancia + nuevaDistancia.precioDistancia;
-
-            await tx.detalleCompra.update({
-                where: { id: inscripcion.idDetalleCompra },
-                data: { monto: nuevaDistancia.precioDistancia },
             });
-            await tx.compra.update({ where: { id: compra.id }, data: { montoTotal } });
-            await tx.comprobante.updateMany({ where: { compraId: compra.id }, data: { montoTotalPago: montoTotal } });
-        }
+
+            if (nuevaDistancia) { // se ajusta el detalle, la compra y el comprobante
+                const montoTotal =
+                    compra.montoTotal - inscripcion.distanciaCarrera.precioDistancia + nuevaDistancia.precioDistancia;
+
+                await actualizarFila(ejecutor, "DetalleCompra", inscripcion.idDetalleCompra, { monto: nuevaDistancia.precioDistancia });
+                await actualizarFila(ejecutor, "Compra", compra.id, { montoTotal });
+                await actualizarDonde(ejecutor, "Comprobante", { compraId: compra.id }, { montoTotalPago: montoTotal });
+
+                await registrarModificacion(ejecutor, {
+                    usuarioId,
+                    carreraId: carrera.id,
+                    entidad: "Inscripcion",
+                    entidadId: id,
+                    accion: "Modificacion",
+                    cambios: [{ campo: "montoTotal", anterior: compra.montoTotal, nuevo: montoTotal }],
+                });
+            }
+
+            // Trazabilidad: datos personales del corredor y de su contacto de emergencia
+            await registrarModificacion(ejecutor, {
+                usuarioId,
+                carreraId: carrera.id,
+                entidad: "Corredor",
+                entidadId: inscripcion.idCorredor,
+                accion: "Modificacion",
+                cambios: [
+                    { campo: "nombre", anterior: inscripcion.corredor.persona.nombre, nuevo: datos.corredor.nombre },
+                    { campo: "apellido", anterior: inscripcion.corredor.persona.apellido, nuevo: datos.corredor.apellido },
+                    { campo: "telefono", anterior: inscripcion.corredor.persona.telefono, nuevo: datos.corredor.telefono },
+                    { campo: "fechaNacimiento", anterior: inscripcion.corredor.fechaNacimiento, nuevo: datos.corredor.fechaNacimiento },
+                    { campo: "sexo", anterior: inscripcion.corredor.sexo, nuevo: datos.corredor.sexo },
+                    { campo: "discapacidad", anterior: inscripcion.corredor.discapacidad, nuevo: datos.corredor.discapacidad },
+                    { campo: "contactoEmergenciaDni", anterior: inscripcion.corredor.contactoEmergencia.dni, nuevo: datos.contactoEmergencia.dni },
+                ],
+            });
+
+            // Trazabilidad: distancia y equipo de la inscripción
+            await registrarModificacion(ejecutor, {
+                usuarioId,
+                carreraId: carrera.id,
+                entidad: "Inscripcion",
+                entidadId: id,
+                accion: "Modificacion",
+                cambios: [
+                    { campo: "distancia", anterior: `${distancia.kilometraje} ${distancia.tipoDistancia}`, nuevo: `${datos.distancia.kilometraje} ${datos.distancia.tipoDistancia}` },
+                    { campo: "equipo", anterior: inscripcion.equipo?.nombre, nuevo: equipo?.nombre },
+                    { campo: "codigoEquipo", anterior: inscripcion.equipo?.codigoEquipo, nuevo: equipo?.codigoEquipo },
+                ],
+            });
+        });
     });
 
     return obtener(id);

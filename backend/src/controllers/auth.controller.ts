@@ -1,6 +1,7 @@
 //backend/src/controllers/auth.controller.ts
 import { Request, Response } from "express";
 import * as authService from "../services/usuario.services";
+import { iniciarSincronizacionSegura } from "../sync/sesionSincronizacion";
 
 export async function login(req: Request, res: Response) {
     const resultado = await authService.login(req.body);
@@ -14,6 +15,7 @@ export async function login(req: Request, res: Response) {
         maxAge: 1000 * 60 * 60 * 24 * 30 //30 dias maximo
     });
     
+    iniciarSincronizacionSegura(resultado.usuario);
     return res.json(resultado.usuario); //No se devuelve el token! Lo tiene el header de la response
 }
 
@@ -46,5 +48,6 @@ export async function loginContingencia(req: Request, res: Response) {
         maxAge: 1000 * 60 * 60 * 2 //Igual que el JWT: 2 horas
     });
 
+    iniciarSincronizacionSegura(resultado.usuario);
     return res.json(resultado.usuario);
 }
