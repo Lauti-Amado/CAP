@@ -4,6 +4,7 @@
 import path from "node:path";
 import { PowerSyncDatabase } from "@powersync/node";
 import { modoBase } from "../db/modoBase";
+import { crearDisparadorTrasSync, duplicadosDetectados } from "./detectorDuplicados";
 import { POWERSYNC } from "../config/powersync";
 import { ConectorCap, type SesionSincronizacion } from "./conectorCap";
 import { colorDeSincronizacion, type EstadoSincronizacion } from "./estadoSincronizacion";
@@ -28,7 +29,12 @@ export function archivoDeLaBase(): { dbFilename: string; dbLocation: string } {
 }
 
 export function obtenerPowerSync(): PowerSyncDatabase {
-    base ??= new PowerSyncDatabase({ schema: crearEsquemaPowerSync(), database: archivoDeLaBase() });
+    if (!base) {
+        base = new PowerSyncDatabase({ schema: crearEsquemaPowerSync(), database: archivoDeLaBase() });
+        // Después de cada sincronización completada se revisa si quedó algún DNI repetido (solo avisa)
+        const disparar = crearDisparadorTrasSync();
+        base.registerListener({ statusChanged: (estado) => { disparar(estado); } });
+    }
     return base;
 }
 
@@ -73,6 +79,7 @@ export async function estadoSincronizacion(): Promise<EstadoSincronizacion> {
                 pendientesDeSubida: 0, error: null,
             }),
             ultimaSincronizacion: null,
+            ...duplicadosDetectados(),
         };
     }
 
@@ -87,5 +94,10 @@ export async function estadoSincronizacion(): Promise<EstadoSincronizacion> {
         pendientesDeSubida: (await base.getUploadQueueStats()).count,
         error: (estado.dataFlowStatus.uploadError ?? estado.dataFlowStatus.downloadError)?.message ?? null,
     };
-    return { ...datos, color: colorDeSincronizacion(datos), ultimaSincronizacion: estado.lastSyncedAt?.toISOString() ?? null };
+    return {
+        ...datos,
+        color: colorDeSincronizacion(datos),
+        ultimaSincronizacion: estado.lastSyncedAt?.toISOString() ?? null,
+        ...duplicadosDetectados(),
+    };
 }

@@ -5,6 +5,7 @@ import { prisma } from "./config/prisma";
 import { inicializarBaseLocal } from "./db/baseLocal";
 import { detenerSincronizacion } from "./sync/powersync";
 import { iniciarSincronizacionDeArranque } from "./sync/sesionSincronizacion";
+import { revisarDuplicadosAlArrancar } from "./sync/detectorDuplicados";
 import { cerrarClientes } from "./services/clasificacionEnVivo.service";
 import { vaciarLecturasHuerfanas } from "./services/lecturaHuerfana.service";
 
@@ -22,6 +23,8 @@ export const listo: Promise<void> = inicializarBaseLocal()
     });
     // Primer arranque sin usuarios locales: se sincroniza en segundo plano para que bajen los usuarios (no demora el arranque)
     void iniciarSincronizacionDeArranque();
+    // Revisa si ya hay DNI repetidos en la base local (solo avisa; con la base de Prisma no hace nada)
+    void revisarDuplicadosAlArrancar();
   })
   .catch((error) => {
     console.error("No se pudo preparar la base local", error);
