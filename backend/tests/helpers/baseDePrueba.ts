@@ -17,6 +17,7 @@ export function entornoDePrueba(modo: ModoDePrueba): string {
     process.env.BASE_LOCAL = modo;
     process.env.JWT_SECRET ??= "test";
     process.env.CLAVES_RESPALDO_SECRET = "00".repeat(32);
+    process.env.BACKUP_DIR = path.join(carpeta, "backups"); // el backup en Excel de la carrera escribe acá
     return carpeta;
 }
 
