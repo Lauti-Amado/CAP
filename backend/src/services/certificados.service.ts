@@ -1,5 +1,7 @@
 //backend/src/services/certificados.service.ts
 import { prisma } from "../config/prisma";
+import { actualizar, insertar } from "../db/escritura";
+import { enCola as enColaDeEscritura, escribir } from "../db/transaccion";
 import { ErrorNoEncontrado } from "../errors/errorNoEncontrado.error";
 import { ErrorReglaDeNegocio } from "../errors/errorReglaDeNegocio.error";
 import { inscripcionCertificadoInclude, toCandidatoCertificadoDto, type CandidatoCertificadoDTO, type InscripcionCertificado, type ResultadoEnvioCertificadoDTO, type ResultadoReintentoDTO,} from "../dtos/certificado.dto";
@@ -26,19 +28,21 @@ async function obtenerInscripcion(inscripcionId: string): Promise<InscripcionCer
     return inscripcion;
 }
 
-const enCola = (inscripcionId: string) =>
-    prisma.certificadoCarrera.upsert({
-        where: { inscripcionId },
-        create: { inscripcionId, enviado: false, url: "" },
-        update: {},
+// Una fila por inscripción (unique inscripcionId): se busca y se escribe dentro de la misma operación en cola,
+// así dos pedidos simultáneos no crean dos filas (la base local ya no tiene el unique)
+function guardarCertificado(inscripcionId: string, enviado: boolean): Promise<void> {
+    return enColaDeEscritura(async () => {
+        const existente = await prisma.certificadoCarrera.findUnique({ where: { inscripcionId }, select: { id: true, enviado: true } });
+        if (!existente) {
+            await escribir((ejecutor) => insertar(ejecutor, "CertificadoCarrera", { inscripcionId, enviado, url: "" }));
+        } else if (enviado && !existente.enviado) {
+            await escribir((ejecutor) => actualizar(ejecutor, "CertificadoCarrera", existente.id, { enviado: true }));
+        }
     });
+}
 
-const marcarEnviado = (inscripcionId: string) =>
-    prisma.certificadoCarrera.upsert({
-        where: { inscripcionId },
-        create: { inscripcionId, enviado: true, url: "" },
-        update: { enviado: true },
-    });
+const enCola = (inscripcionId: string) => guardarCertificado(inscripcionId, false);
+const marcarEnviado = (inscripcionId: string) => guardarCertificado(inscripcionId, true);
 
 // Socios que finalizaron la carrera (solo ellos pueden recibir certificado)
 export async function listarCandidatos(carreraId: string, busqueda?: string): Promise<CandidatoCertificadoDTO[]> {
