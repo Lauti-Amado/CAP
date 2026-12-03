@@ -2,7 +2,7 @@
 import { prisma } from "../config/prisma";
 import type { Prisma } from "../generated/prisma/client";
 import { actualizarDonde, insertar, insertarVarias } from "../db/escritura";
-import { ejecutorDe } from "../db/ejecutorPrisma";
+import { enCola, escribir } from "../db/transaccion";
 import { ErrorNoEncontrado } from "../errors/errorNoEncontrado.error";
 import type { ClaveRespaldoDTO, CuentaClavesDTO } from "../dtos/claveRespaldo.dto";
 import { cifrarClave, descifrarClave, generarClave, hashearClave } from "../utils/claveRespaldo.util";
@@ -89,13 +89,17 @@ function nuevaClave(usuarioId: string) {
     return { usuarioId, claveCifrada: cifrarClave(clave), claveHash: hashearClave(clave) };
 }
 
-async function crearClaves(usuarioId: string, cantidad: number): Promise<void> {   // MODIFICADO
-    await insertarVarias(ejecutorDe(prisma), "ClaveRespaldo", Array.from({ length: cantidad }, () => nuevaClave(usuarioId)));
+async function crearClaves(usuarioId: string, cantidad: number): Promise<void> {
+    await escribir((e) => insertarVarias(e, "ClaveRespaldo", Array.from({ length: cantidad }, () => nuevaClave(usuarioId))));
 }
 
 //Si una cuenta tiene menos claves disponibles que `minimo`, repone hasta CLAVES_POR_CUENTA.
 //No anula las existentes. Devuelve cuántas creó.
-export async function garantizarClaves(minimo: number): Promise<number> {
+export function garantizarClaves(minimo: number): Promise<number> {
+    return enCola(() => garantizarClavesSinCola(minimo));
+}
+
+async function garantizarClavesSinCola(minimo: number): Promise<number> {
     const cuentas = await prisma.usuario.findMany({
         where: cuentaElegible,
         select: {
@@ -118,7 +122,11 @@ export async function garantizarClaves(minimo: number): Promise<number> {
 
 //Consume la clave de forma atómica. Devuelve false si no existe, ya no está disponible,
 //pertenece a otra cuenta o la cuenta no puede usar claves
-export async function consumir(clave: string, usuarioId: string): Promise<boolean> {
+export function consumir(clave: string, usuarioId: string): Promise<boolean> {
+    return enCola(() => consumirSinCola(clave, usuarioId));
+}
+
+async function consumirSinCola(clave: string, usuarioId: string): Promise<boolean> {
     const registro = await prisma.claveRespaldo.findUnique({
         where: { claveHash: hashearClave(clave) },
     });
@@ -128,28 +136,28 @@ export async function consumir(clave: string, usuarioId: string): Promise<boolea
     if (elegible === 0) return false;
 
     //El where con estado evita que dos pedidos simultáneos usen la misma clave
-    return prisma.$transaction(async (tx) => {
-        const ejecutor = ejecutorDe(tx);
+    return escribir(async (ejecutor) => {
         // RETURNING confirma qué filas cambió: es lo que evita el doble uso
         const cambiadas = await actualizarDonde(ejecutor, "ClaveRespaldo", { id: registro.id, estado: "Disponible" }, { estado: "Utilizada", fechaHoraUso: new Date() });
         if (cambiadas.length !== 1) return false;
 
-        await insertar(ejecutor, "UsoClaveRespaldo", { claveId: registro.id });   // NUEVO
+        await insertar(ejecutor, "UsoClaveRespaldo", { claveId: registro.id });
         return true;
     });
 }
 
 //Anula las claves disponibles de una cuenta (por ejemplo, si se perdieron) y genera un juego nuevo
 export async function reemplazar(usuarioId: string): Promise<ClaveRespaldoDTO[]> {
-    const elegible = await prisma.usuario.count({ where: { id: usuarioId, ...cuentaElegible } });
-    if (elegible === 0) {
-        throw new ErrorReglaDeNegocio("La cuenta no puede usar claves de respaldo: debe ser un clasificador activo.");
-    }
+    await enCola(async () => {
+        const elegible = await prisma.usuario.count({ where: { id: usuarioId, ...cuentaElegible } });
+        if (elegible === 0) {
+            throw new ErrorReglaDeNegocio("La cuenta no puede usar claves de respaldo: debe ser un clasificador activo.");
+        }
 
-    await prisma.$transaction(async (tx) => {
-        const ejecutor = ejecutorDe(tx);
-        await actualizarDonde(ejecutor, "ClaveRespaldo", { usuarioId, estado: "Disponible" }, { estado: "Invalidada" });
-        await insertarVarias(ejecutor, "ClaveRespaldo", Array.from({ length: CLAVES_POR_CUENTA }, () => nuevaClave(usuarioId)));
+        await escribir(async (ejecutor) => {
+            await actualizarDonde(ejecutor, "ClaveRespaldo", { usuarioId, estado: "Disponible" }, { estado: "Invalidada" });
+            await insertarVarias(ejecutor, "ClaveRespaldo", Array.from({ length: CLAVES_POR_CUENTA }, () => nuevaClave(usuarioId)));
+        });
     });
 
     return listarPorCuenta(usuarioId);

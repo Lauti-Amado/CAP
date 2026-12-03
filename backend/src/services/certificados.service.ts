@@ -1,7 +1,7 @@
 //backend/src/services/certificados.service.ts
 import { prisma } from "../config/prisma";
 import { actualizar, insertar } from "../db/escritura";
-import { ejecutorDe } from "../db/ejecutorPrisma";
+import { enCola as enColaDeEscritura, escribir } from "../db/transaccion";
 import { ErrorNoEncontrado } from "../errors/errorNoEncontrado.error";
 import { ErrorReglaDeNegocio } from "../errors/errorReglaDeNegocio.error";
 import { inscripcionCertificadoInclude, toCandidatoCertificadoDto, type CandidatoCertificadoDTO, type InscripcionCertificado, type ResultadoEnvioCertificadoDTO, type ResultadoReintentoDTO,} from "../dtos/certificado.dto";
@@ -28,15 +28,15 @@ async function obtenerInscripcion(inscripcionId: string): Promise<InscripcionCer
     return inscripcion;
 }
 
-// Una fila por inscripción (unique inscripcionId): se busca antes de escribir, en la misma transacción
-async function guardarCertificado(inscripcionId: string, enviado: boolean): Promise<void> {
-    await prisma.$transaction(async (tx) => {
-        const ejecutor = ejecutorDe(tx);
-        const existente = await tx.certificadoCarrera.findUnique({ where: { inscripcionId }, select: { id: true, enviado: true } });
+// Una fila por inscripción (unique inscripcionId): se busca y se escribe dentro de la misma operación en cola,
+// así dos pedidos simultáneos no crean dos filas (la base local ya no tiene el unique)
+function guardarCertificado(inscripcionId: string, enviado: boolean): Promise<void> {
+    return enColaDeEscritura(async () => {
+        const existente = await prisma.certificadoCarrera.findUnique({ where: { inscripcionId }, select: { id: true, enviado: true } });
         if (!existente) {
-            await insertar(ejecutor, "CertificadoCarrera", { inscripcionId, enviado, url: "" });
+            await escribir((ejecutor) => insertar(ejecutor, "CertificadoCarrera", { inscripcionId, enviado, url: "" }));
         } else if (enviado && !existente.enviado) {
-            await actualizar(ejecutor, "CertificadoCarrera", existente.id, { enviado: true });
+            await escribir((ejecutor) => actualizar(ejecutor, "CertificadoCarrera", existente.id, { enviado: true }));
         }
     });
 }
