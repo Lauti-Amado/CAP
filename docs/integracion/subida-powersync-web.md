@@ -1,0 +1,42 @@
+# Subida de la cola de PowerSync a la web
+
+Complementa las decisiones [03] y [08]. Define qué recibe la web cuando un equipo local sube sus cambios. **Es una propuesta del lado de este sistema: falta acordarla con la web.**
+
+## Endpoint
+`POST {POWERSYNC_UPLOAD_URL}` con `Authorization: Bearer <token de sincronización>`.
+
+- El token es el mismo que usa el servicio de PowerSync (HS256, claims `sub`, `rol`, `aud`, `exp`). La web lo valida con la misma clave (`POWERSYNC_JWT_SECRET`) y toma de él quién sube. Solo se aceptan `Administrador` y `Clasificador`.
+
+## Cuerpo
+Una **transacción** de la cola local (todas las operaciones que el equipo escribió juntas):
+
+```json
+{
+  "operaciones": [
+    { "op": "PUT",    "tabla": "Persona",     "id": "uuid", "datos": { "dni": "30111222", "nombre": "Lucía" } },
+    { "op": "PATCH",  "tabla": "Inscripcion", "id": "uuid", "datos": { "estado": "Confirmada" } },
+    { "op": "DELETE", "tabla": "Inscripcion", "id": "uuid", "datos": null }
+  ]
+}
+```
+
+- `PUT`: fila completa (crear o reemplazar). `PATCH`: solo las columnas que cambiaron. `DELETE`: sin datos.
+- Los nombres de tabla y columna son los del schema compartido (`schema.prisma`). Las fechas son texto ISO 8601 y los booleanos llegan como `0` o `1`.
+- Las operaciones vienen **en el orden en que se escribieron**: la web debe aplicarlas en ese orden y **todas o ninguna** (una transacción de base de datos).
+
+## Respuesta
+| Respuesta | Qué hace el equipo local |
+|---|---|
+| `2xx` | Da la transacción por subida y sigue con la siguiente |
+| Cualquier otra (o sin conexión) | Reintenta con espera. La cola queda intacta y el semáforo pasa a rojo con el mensaje |
+
+## Reglas para la web
+- **Idempotencia:** un `PUT` con un `id` que ya existe se trata como actualización; un `DELETE` de una fila inexistente es éxito (ver `tablas-propias-en-web.md`). Un reintento tras un corte no debe duplicar ni fallar.
+- **Restricciones:** `UNIQUE`, claves foráneas y cascadas se verifican acá, porque son la única garantía entre varios equipos (decisión [03]).
+- **Rechazos:** responder error solo ante algo que el equipo no puede arreglar reintentando. Como la cola es FIFO, **un rechazo permanente frena todo lo que está detrás**. Ejemplo conocido: una `Persona` con `dni` repetido (ver `fusion-persona-dni-web.md`).
+- **Ids y fechas:** los envía el equipo local. No depender de defaults de la base.
+
+## Pendiente de acordar
+- Política ante un rechazo permanente: hoy la cola queda frenada y visible en rojo hasta que alguien lo resuelva. Alternativa: la web responde `2xx` e informa el rechazo en una tabla aparte, para no frenar la cola.
+- Formato exacto del cuerpo y de los códigos de error.
+- Dónde se valida el token en la web (misma clave o una verificación propia).

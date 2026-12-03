@@ -44,6 +44,7 @@ Todavía no se sabe si Prisma puede leer y escribir sobre esas vistas sin romper
 | 9 | Fila escrita en local en una tabla sin stream de descarga para ese rol (`UsoClaveRespaldo` en el Clasificador): ¿persiste o se elimina al subirse? | _pendiente (requiere el servicio de sync)_ |
 | 10 | Avisos en vivo (SSE): ¿`db.watch()` detecta escrituras del SDK, de Prisma y cambios por sync? | **OK para el SDK.** Prisma no puede escribir (ver 2). Lo que llega por sync: _pendiente (requiere el servicio de sync)_ |
 | 11 | Prisma Migrate primero y PowerSync después, sobre el mismo archivo | **FALLA:** `use DROP TABLE to delete table PlantillaCertificado`: PowerSync no puede crear una vista donde ya hay una tabla real |
+| 12 | Tablas "raw" de PowerSync (en lugar de vistas): ¿se pueden escribir desde una conexión común y evitar el cambio de ejecutor? | **FALLA:** también fallan al escribir desde una conexión común (`no such function: powersync_in_sync_operation`) y un `UNIQUE` real puede bloquear la sincronización. No evitan pasar las escrituras por el SDK |
 
 ## Opciones
 
@@ -58,7 +59,7 @@ Todavía no se sabe si Prisma puede leer y escribir sobre esas vistas sin romper
 
 La opción B queda descartada: Prisma no puede escribir sobre las vistas (verificación 2). Los resultados 6 y 11 muestran además que Prisma Migrate y PowerSync no pueden compartir el mismo archivo: el esquema local lo crea PowerSync.
 
-La opción C (raw tables) no se evaluó en el spike. Sus triggers de captura de escrituras también dependen de la extensión de PowerSync, por lo que habría que comprobar si Prisma podría escribir sobre esas tablas.
+La opción C (raw tables) se evaluó después del spike (verificación 12): sus triggers también dependen de la extensión de PowerSync y fallan al escribir desde una conexión común, así que no evita pasar las escrituras por el SDK.
 
 ## Consecuencias
 - **El esquema de la base local lo define el schema de PowerSync, no Prisma Migrate.** Prisma Migrate se usa solo para la base web. El schema de PowerSync debe derivarse de `schema.prisma` (`String`, enums y `DateTime` como `text`; `Boolean` e `Int` como `integer`; `Float` como `real`).
@@ -68,3 +69,4 @@ La opción C (raw tables) no se evaluó en el spike. Sus triggers de captura de 
 - **El `id` es único localmente**, así que la estrategia de ids determinísticos (D) de `restricciones-locales.md` es viable. El resto de las restricciones se reemplaza como indica ese documento.
 - **Los avisos en vivo (SSE)** pueden apoyarse en `db.watch()`, que detecta las escrituras del SDK. Falta comprobar los cambios que llegan por sync (verificación 10).
 - **Hay que rediseñar** la creación de la base local en desarrollo y el seed, porque Prisma Migrate ya no la crea.
+- **La conexión con el servicio de sincronización** (token, conector y estado) se resuelve en la decisión [08]: vive en el backend, sobre el mismo archivo que lee Prisma.

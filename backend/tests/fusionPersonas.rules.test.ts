@@ -1,8 +1,7 @@
 //backend/tests/fusionPersonas.rules.test.ts
-// Se ejecuta con: npm test
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { planificarFusion, tieneConflictos, type CorredorResumen, type InscripcionResumen, type PersonaResumen,} from "../src/rules/fusionPersonas.rules";
+import { elegirParDeFusion, planificarFusion, tieneConflictos, type CorredorResumen, type InscripcionResumen, type PersonaResumen,} from "../src/rules/fusionPersonas.rules";
 
 const persona = (id: string, parcial: Partial<PersonaResumen> = {}): PersonaResumen => ({
     id,
@@ -24,7 +23,16 @@ const inscripcion = (
     id: string,
     idCarrera: string,
     parcial: Partial<InscripcionResumen> = {}
-): InscripcionResumen => ({ id, idCarrera, estado: "Pagada", tieneEntregaKit: false, ...parcial });
+): InscripcionResumen => ({
+    id,
+    idCarrera,
+    estado: "Pagada",
+    tieneEntregaKit: false,
+    tieneClasificacion: false,
+    tieneCertificado: false,
+    compra: null,
+    ...parcial,
+});
 
 test("persona sin referencias: solo se elimina", () => {
     const plan = planificarFusion(persona("C"), persona("D"));
@@ -153,4 +161,67 @@ test("las eliminaciones van al final y la persona siempre al último", () => {
 
 test("ids iguales lanzan error", () => {
     assert.throws(() => planificarFusion(persona("C"), persona("C")), /no pueden ser la misma/);
+});
+// Resolución de inscripciones repetidas en una misma carrera
+const compraPresencial = { id: "cp", estado: "Pagada" as const, metodoPago: "Pago_presencial" as const, productos: [{ varianteId: "v1", cantidad: 2 }] };
+
+const conRepetida = (canonica: Partial<InscripcionResumen> = {}, duplicada: Partial<InscripcionResumen> = {}) => ({
+    canonica: persona("C", { corredor: corredor("kC", { inscripciones: [inscripcion("i1", "carrera1", canonica)] }) }),
+    duplicada: persona("D", { corredor: corredor("kD", { inscripciones: [inscripcion("i2", "carrera1", duplicada)] }) }),
+});
+
+test("resolver a favor de la canónica: descarta la inscripción del duplicado y no la repunta", () => {
+    const { canonica, duplicada } = conRepetida({}, { compra: compraPresencial });
+    const plan = planificarFusion(canonica, duplicada, { carrera1: "canonica" });
+    assert.equal(tieneConflictos(plan), false);
+    assert.deepEqual(plan.filter((o) => o.tipo === "descartarInscripcion"), [
+        { tipo: "descartarInscripcion", inscripcionId: "i2", carreraId: "carrera1", estado: "Pagada", compra: compraPresencial },
+    ]);
+    assert.equal(plan.some((o) => o.tipo === "repuntar" && o.tabla === "Inscripcion"), false);
+});
+
+test("resolver a favor de la duplicada: descarta primero la canónica y recién después repunta la duplicada", () => {
+    const { canonica, duplicada } = conRepetida({ compra: compraPresencial }, {});
+    const plan = planificarFusion(canonica, duplicada, { carrera1: "duplicada" });
+    const descartar = plan.findIndex((o) => o.tipo === "descartarInscripcion" && o.inscripcionId === "i1");
+    const repuntar = plan.findIndex((o) => o.tipo === "repuntar" && o.tabla === "Inscripcion" && o.id === "i2");
+    assert.equal(tieneConflictos(plan), false);
+    assert.ok(descartar >= 0 && repuntar > descartar);
+});
+
+test("la resolución de otra carrera no resuelve esta: sigue el conflicto", () => {
+    const { canonica, duplicada } = conRepetida();
+    const plan = planificarFusion(canonica, duplicada, { otraCarrera: "canonica" });
+    assert.equal(plan.some((o) => o.tipo === "conflicto" && o.motivo === "INSCRIPCION_REPETIDA_EN_CARRERA"), true);
+});
+
+test("no se descarta una inscripción con kit, clasificación o certificado: conflicto manual", () => {
+    for (const dato of ["tieneEntregaKit", "tieneClasificacion", "tieneCertificado"] as const) {
+        const { canonica, duplicada } = conRepetida({ [dato]: true }, {});
+        const plan = planificarFusion(canonica, duplicada, { carrera1: "duplicada" });
+        assert.equal(plan.some((o) => o.tipo === "conflicto" && o.motivo === "INSCRIPCION_DESCARTADA_CON_DATOS"), true, dato);
+        assert.equal(plan.some((o) => o.tipo === "descartarInscripcion"), false, dato);
+    }
+});
+
+// Elección del par a fusionar
+test("dos Personas: gana la más antigua por defecto", () => {
+    assert.deepEqual(elegirParDeFusion([{ id: "A" }, { id: "B" }]), { canonicaId: "A", duplicadaId: "B" });
+});
+
+test("dos Personas: el Administrador puede invertir con canonicaId o con duplicadaId", () => {
+    assert.deepEqual(elegirParDeFusion([{ id: "A" }, { id: "B" }], "B"), { canonicaId: "B", duplicadaId: "A" });
+    assert.deepEqual(elegirParDeFusion([{ id: "A" }, { id: "B" }], undefined, "A"), { canonicaId: "B", duplicadaId: "A" });
+});
+
+test("más de dos Personas: exige indicar el par", () => {
+    const tres = [{ id: "A" }, { id: "B" }, { id: "C" }];
+    assert.throws(() => elegirParDeFusion(tres), /más de dos/);
+    assert.deepEqual(elegirParDeFusion(tres, "A", "C"), { canonicaId: "A", duplicadaId: "C" });
+});
+
+test("rechaza ids ajenos al DNI, repetidos o una sola Persona", () => {
+    assert.throws(() => elegirParDeFusion([{ id: "A" }, { id: "B" }], "Z"), /no tiene ese DNI/);
+    assert.throws(() => elegirParDeFusion([{ id: "A" }, { id: "B" }], "A", "A"), /distintas/);
+    assert.throws(() => elegirParDeFusion([{ id: "A" }]), /No hay Personas duplicadas/);
 });
