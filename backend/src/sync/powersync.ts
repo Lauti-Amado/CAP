@@ -18,7 +18,7 @@ export function sincronizacionHabilitada(): boolean {
     return Boolean(POWERSYNC.url && POWERSYNC.urlSubida && configDesdeEntorno());
 }
 
-function archivoDeLaBase(): { dbFilename: string; dbLocation: string } {
+export function archivoDeLaBase(): { dbFilename: string; dbLocation: string } {
     const url = process.env.DATABASE_URL || "file:./dev.db";
     if (!url.startsWith("file:")) throw new Error(`DATABASE_URL no es un archivo SQLite: ${url}`);
     const completa = path.resolve(process.cwd(), url.slice("file:".length));
