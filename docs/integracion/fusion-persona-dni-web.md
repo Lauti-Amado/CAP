@@ -64,7 +64,6 @@ Está en `backend/src/rules/fusionPersonas.rules.ts`, `backend/src/rules/fusionS
 - **Sentencias:** `aSentencias(plan, ahora)` convierte el plan en SQL (`UPDATE` y `DELETE`, ambos con `RETURNING "id"`). Solo acepta las tablas y campos de una lista fija y completa `fechaHoraModificacion` (mismo formato de fecha que `db/escritura.ts`) en `Usuario`, `Inscripcion` y `Compra`, que son las tablas tocadas que la tienen. Rechaza un plan con conflictos.
 - **Ejecución:** `ejecutarSentencias(ejecutor, sentencias)` usa el `Ejecutor` de `db/escritura.ts`, corre las sentencias en orden y lanza un error si alguna no devuelve exactamente una fila. Dentro de una transacción (hoy Prisma, después `writeTransaction` del SDK), eso revierte todo. `ejecutarFusion(ejecutor, plan, usuarioId)` agrega la trazabilidad de cada inscripción eliminada.
 - **Tests:** `backend/tests/` (incluye fusiones completas contra un SQLite real; se ejecutan con `npm test`).
-- **Endpoints (solo Administrador):** `GET /api/personas-duplicadas` lista los DNI repetidos; `GET /api/personas-duplicadas/:dni` devuelve el par de Personas (por defecto gana la más antigua; se puede invertir con `?canonicaId=&duplicadaId=`), el resumen de cada una y los conflictos pendientes; `POST /api/personas-duplicadas/:dni/fusionar` recibe `{ canonicaId?, duplicadaId?, resoluciones }` y fusiona en una transacción. Si quedan conflictos sin resolver responde `409` con la lista y no escribe nada. Con más de dos Personas con el mismo DNI hay que indicar el par.
 
 Motivos de conflicto: `AMBAS_TIENEN_USUARIO`, `AMBOS_SON_SOCIOS`, `INSCRIPCION_REPETIDA_EN_CARRERA` (con la inscripción sugerida), `INSCRIPCION_DESCARTADA_CON_DATOS` y `CONTACTO_DE_EMERGENCIA_PROPIO`.
 
@@ -81,7 +80,8 @@ Los resuelven los Administradores. Mientras exista el conflicto, el detector y e
 
 ## Pendiente
 - **Capa de escritura local:** el pegamento con `powersync.writeTransaction` depende del refactor de la opción A (decisión [03]).
-- **Disparador:** correr el detector al arrancar la app y después de cada sincronización completada. Se puede reemplazar por `db.watch()` cuando se compruebe que avisa de los cambios que llegan por sync (decisión [03], verificación 10).
+- **Disparador (hecho, solo avisa):** `backend/src/sync/detectorDuplicados.ts` corre `buscarDnisDuplicados()` al arrancar el backend (solo con `BASE_LOCAL=powersync`) y cada vez que termina una sincronización (`statusChanged` del SDK con un `lastSyncedAt` nuevo y sin descarga en curso). Nunca fusiona ni modifica datos: deja `dniDuplicados` y `ultimaRevisionDuplicados` en `GET /api/sincronizacion/estado` para que el Administrador vea que hay duplicados y los resuelva desde su pantalla. Probado con una sincronización simulada; **falta comprobar el disparo con un servicio real** (junto con la verificación 10 de [03]). Se puede reemplazar por `db.watch()` si esa verificación resulta bien.
+- **Fusión automática (decisión pendiente):** fusionar sin intervención los casos sin conflicto, como dice el contrato ("el sistema local la detecta y ejecuta la fusión local"), borra datos sin supervisión. Se decide cuando la web ya cumpla su parte del contrato y se vea cómo llegan los duplicados reales.
 - **Pantalla del Administrador:** listar los conflictos y elegir la inscripción a conservar (hoy solo existe la lógica, sin endpoint).
 
 ## A coordinar con la web
