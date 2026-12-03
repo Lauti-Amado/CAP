@@ -4,6 +4,7 @@ import type { Server } from "node:http";
 import { prisma } from "./config/prisma";
 import { inicializarBaseLocal } from "./db/baseLocal";
 import { detenerSincronizacion } from "./sync/powersync";
+import { iniciarSincronizacionDeArranque } from "./sync/sesionSincronizacion";
 import { cerrarClientes } from "./services/clasificacionEnVivo.service";
 import { vaciarLecturasHuerfanas } from "./services/lecturaHuerfana.service";
 
@@ -19,6 +20,8 @@ export const listo: Promise<void> = inicializarBaseLocal()
     server = app.listen(PORT, "127.0.0.1", () => {
       console.log(`Servidor escuchando en http://127.0.0.1:${PORT}`);
     });
+    // Primer arranque sin usuarios locales: se sincroniza en segundo plano para que bajen los usuarios (no demora el arranque)
+    void iniciarSincronizacionDeArranque();
   })
   .catch((error) => {
     console.error("No se pudo preparar la base local", error);

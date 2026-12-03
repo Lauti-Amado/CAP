@@ -16,3 +16,28 @@ export function iniciarSincronizacionSegura(
     }
     return promesa.catch((error) => console.error("No se pudo iniciar la sincronización", error));
 }
+
+// Primer arranque del instalado (decisión [08]): la base local nace vacía y la sincronización solo empezaba al iniciar
+// sesión, pero sin usuarios locales nadie puede iniciar sesión. Si no hay ningún usuario, se sincroniza con un token de
+// dispositivo (rol Administrador, firmado con POWERSYNC_JWT_SECRET, que el backend ya tiene) hasta que bajen los usuarios.
+// Cuando alguien inicia sesión se reconecta con su propio token. No escribe nada, así que no sube nada a la web.
+export const SESION_DE_DISPOSITIVO: SesionSincronizacion = { id: "dispositivo", roles: ["Administrador"] };
+
+async function haySinUsuarios(): Promise<boolean> {
+    const { prisma } = await import("../config/prisma.js");
+    return (await prisma.usuario.count()) === 0;
+}
+
+export async function iniciarSincronizacionDeArranque(
+    sinUsuarios: () => Promise<boolean> = haySinUsuarios,
+    iniciar: (u: SesionSincronizacion) => Promise<void> = iniciarSincronizacion,
+): Promise<boolean> {
+    try {
+        if (!(await sinUsuarios())) return false;
+        await iniciar(SESION_DE_DISPOSITIVO);
+        return true;
+    } catch (error) {
+        console.error("No se pudo iniciar la sincronización de arranque", error);
+        return false;
+    }
+}
