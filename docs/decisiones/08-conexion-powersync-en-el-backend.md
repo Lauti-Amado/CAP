@@ -59,13 +59,13 @@ Además el login local debe seguir funcionando sin internet (`decisiones/01` y `
 - Cada operación **lee con Prisma, decide y escribe todo junto** dentro de un único `escribir(...)`: una `writeTransaction` del SDK. Prisma no ve lo escrito en esa transacción hasta que se confirma, así que no se lee entre escrituras (dentro de la transacción se usa `ejecutor.consultar`).
 - `enCola(...)` serializa en memoria las operaciones completas para que dos pedidos simultáneos no decidan sobre un estado viejo. No se anida: una operación que espera a otra dentro de la cola se bloquea.
 - Con `BASE_LOCAL=prisma` (valor por defecto) `escribir` usa `prisma.$transaction`, lo que permite volver atrás mientras se migran los services.
-- La base existente **no se migra**: se respalda como `<archivo>.prisma-<fecha>.bak` y se crea una nueva. En desarrollo alcanza con `npm run prisma:seed` (pendiente de migrar a la capa de escritura, paso 5).
+- La base existente **no se migra**: se respalda como `<archivo>.prisma-<fecha>.bak` y se crea una nueva. En desarrollo alcanza con `npm run prisma:seed-powersync` (el seed ya escribe por la capa de escritura).
 
 ## Pasos de la etapa 2
 1. ✅ Esquema de PowerSync generado desde `schema.prisma`, con test de coherencia contra las migraciones.
 2. ✅ Token de sincronización, conector (`fetchCredentials` y `uploadData`), instancia única y endpoint de estado.
 3. 🟡 Creación de la base local con PowerSync (`db/baseLocal.ts`, `BASE_LOCAL=powersync`): hecho el arranque (respalda la base vieja de Prisma como `.bak` y crea las vistas con `init()`), con test sobre una base real. Falta la integración con Electron (hoy `aplicarMigraciones`).
 4. 🟡 `Ejecutor` de PowerSync (`db/ejecutorPowerSync.ts`) y `escribir()`/`enCola()` (`db/transaccion.ts`): hechos y probados. Falta migrar los 14 services (~30 bloques `$transaction`) a `leer → decidir → escribir`, por oleadas.
-5. ⬜ Migrar `prisma/seed.ts` a la capa de escritura.
+5. ✅ Seed para PowerSync en `prisma/seed-powersync.ts` (`npm run prisma:seed-powersync`), idempotente y probado sobre una base PowerSync real. El `seed.ts` original sigue siendo el de Prisma hasta que se migren los services.
 6. ⬜ Llamar a `iniciarSincronizacion` desde el login (recién cuando 3 y 4 estén hechos: con tablas reales de Prisma, PowerSync no puede crear sus vistas).
 7. ⬜ Probar contra un servicio de PowerSync real y completar las verificaciones 8, 9 y 10 de [03].
