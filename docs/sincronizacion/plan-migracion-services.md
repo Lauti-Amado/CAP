@@ -48,6 +48,9 @@ Además: `lecturaHuerfana.service.ts` y `registroModificacion.service.ts` ya usa
 - **Ids determinísticos** (`utils/ids`): siguen valiendo para evitar duplicados al sincronizar (ver `restricciones-locales.md`).
 
 ## Estado
-- **Oleada 1 ✅** (rama `refactor/services-powersync-oleada-1`): `claveRespaldo`, `usuarioGestion`, `categoria` y `certificados` usan `escribir()` y `enCola()`. Los tres primeros tienen un test que recorre el service completo en los dos modos (`tests/*.service.prisma.test.ts` y `tests/*.service.powersync.test.ts`, con `tests/helpers/`). `certificados` no tiene test propio: depende del envío de correo (Brevo); se prueba en la oleada 3 junto con el resto del flujo de certificados.
-- Oleadas 2, 3 y 4: pendientes.
-- La rama no se mergea hasta después de la exposición.
+- **Oleadas 1 a 4 ✅** (rama `refactor/services-powersync-oleada-1`): todos los services escriben con `escribir()` y `enCola()`. Quedan `prisma.$transaction([...])` solo de lectura (`usuarioGestion.listar`, `inscripcionGestion.listar`) y la lectura previa de `personaFusion`.
+- Cada oleada tiene un escenario que corre completo en los dos modos (`tests/*.prisma.test.ts` y `tests/*.powersync.test.ts`, con `tests/helpers/`): claves de respaldo, usuarios y categorías, plantillas/resultados/dorsales/entrega de kits (`oleada2`), carrera completa iniciar → resultados → finalizar (`carrera`, que cubre `carreraEstado` y `clasificacion`), inscripciones con stock, concurrencia, reactivación y apto médico (`inscripciones`), y fusión de personas solo en modo PowerSync (con Prisma el DNI es único).
+- Sin test directo: `certificados.service` (depende del envío de correo, Brevo), `clasificacion.cambiarEstado` solo probado para Descalificado y no el caso `No_finalizo`.
+- `registrarModificacion` recibe solo un `Ejecutor`; se eliminó la sobrecarga transitoria con `Tx`.
+- Conexión: `index.ts` llama a `inicializarBaseLocal()` antes de escuchar y a `detenerSincronizacion()` al apagar; el login llama a `iniciarSincronizacion` (solo con `BASE_LOCAL=powersync`). Electron omite `aplicarMigraciones` en ese modo.
+- La rama **no se mergea hasta después de la exposición**. `BASE_LOCAL=prisma` sigue siendo el valor por defecto.
