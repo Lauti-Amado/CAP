@@ -2,7 +2,7 @@
 import { prisma } from "../config/prisma";
 import { crearBuffer } from "../db/bufferEscritura";
 import { insertarVarias, type Fila } from "../db/escritura";
-import { ejecutorDe } from "../db/ejecutorPrisma";
+import { escribir } from "../db/transaccion";
 
 export type LecturaHuerfanaEntrada = {
     codigoEpc: string;
@@ -13,7 +13,7 @@ export type LecturaHuerfanaEntrada = {
 
 // Cada lectura es una fila, pero se guardan de a lotes: el lector puede emitir muchas por segundo
 // y cada escritura suelta sería una transacción más en la cola de subida.
-const buffer = crearBuffer<Fila>((lote) => insertarVarias(ejecutorDe(prisma), "LecturaHuerfana", lote).then(() => undefined));
+const buffer = crearBuffer<Fila>((lote) => escribir((ejecutor) => insertarVarias(ejecutor, "LecturaHuerfana", lote)).then(() => undefined));
 
 // Registra una lectura cuyo EPC no pertenece a ningún chip asociado a un dorsal.
 // No se usa para clasificar: queda registrada solo para monitoreo y auditoría.
