@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Badge, Button, Card, Col, Container, Row, Table } from 'react-bootstrap'
-import { Award, Cpu, KeyRound, Pencil, Shapes, UserCog, type LucideIcon } from 'lucide-react'
+import { Award, Cpu, GitMerge, KeyRound, Pencil, Shapes, UserCog, type LucideIcon } from 'lucide-react'
 import type { EstadoUsuario, RolUsuario, UsuarioAdministracion } from '../../types/administracion'
 import { listarUsuarios } from '../../services/usuarioGestionService'
 import ClavesRespaldoModal from '../../components/modales/ClavesRespaldoModal'
@@ -32,6 +32,12 @@ const atajos: Atajo[] = [
     descripcion: 'Plantillas de premiación.',
     icon: Award,
     path: '/administrador/configuraciones/certificados',
+  },
+    {
+    titulo: 'Personas duplicadas',
+    descripcion: 'Fusión de personas con el mismo DNI.',
+    icon: GitMerge,
+    path: '/administrador/configuraciones/personas-duplicadas',
   },
 ]
 
@@ -94,9 +100,9 @@ function Administracion() {
       {/* =========================
           ACCESOS
       ========================= */}
-      <Row as="section" className="g-3 mb-3" aria-label="Accesos de administración">
+      <Row as="section" xs={1} sm={2} lg={4} className="g-3 mb-3" aria-label="Accesos de administración">
         {atajos.map(({ titulo, descripcion, icon: Icon, path }) => (
-          <Col xs={12} sm={6} xl={4} key={titulo}>
+          <Col key={titulo}>
             <Button
               variant="light"
               className="border shadow-sm h-100 w-100 p-3 text-start"
