@@ -9,9 +9,10 @@
     "prisma:migrate-deploy": "npx prisma migrate deploy",
     "prisma:migrate-reset": "npx prisma migrate reset --force",
     "prisma:seed": "npx prisma db seed",
-    "sync:generar-esquema": "tsx prisma/generar-esquema-powersync.ts",
     "prisma:seed-duplicados": "tsx prisma/seed-duplicados.ts",
     "prisma:seed-powersync": "tsx prisma/seed-powersync.ts",
+    "prisma:seed-duplicados-powersync": "tsx prisma/seed-duplicados-powersync.ts",
+    "sync:generar-esquema": "tsx prisma/generar-esquema-powersync.ts",
     "test": "tsx --test \"tests/**/*.test.ts\"",
     "typecheck:tests": "tsc -p tests/tsconfig.json",
     "typecheck:prisma": "tsc -p prisma/tsconfig.json"
@@ -36,7 +37,7 @@
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.5.0",
     "prisma": "^7.9.1",
     "tsx": "^4.23.0",
     "typescript": "^6.0.3"
