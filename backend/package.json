@@ -11,6 +11,7 @@
     "prisma:seed": "npx prisma db seed",
     "sync:generar-esquema": "tsx prisma/generar-esquema-powersync.ts",
     "prisma:seed-duplicados": "tsx prisma/seed-duplicados.ts",
+    "prisma:seed-powersync": "tsx prisma/seed-powersync.ts",
     "test": "tsx --test \"tests/**/*.test.ts\"",
     "typecheck:tests": "tsc -p tests/tsconfig.json",
     "typecheck:prisma": "tsc -p prisma/tsconfig.json"
