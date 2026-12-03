@@ -3,6 +3,7 @@
 // El frontend no se conecta a PowerSync: consulta el estado por GET /api/sincronizacion/estado.
 import path from "node:path";
 import { PowerSyncDatabase } from "@powersync/node";
+import { modoBase } from "../db/modoBase";
 import { POWERSYNC } from "../config/powersync";
 import { ConectorCap, type SesionSincronizacion } from "./conectorCap";
 import { colorDeSincronizacion, type EstadoSincronizacion } from "./estadoSincronizacion";
@@ -13,9 +14,10 @@ let base: PowerSyncDatabase | null = null;
 let sesion: SesionSincronizacion | null = null;
 let conectadoComo: string | null = null;
 
-// Hay que configurar el servicio, la clave con que se firma el token y dónde se suben los cambios
+// Solo con BASE_LOCAL=powersync (con Prisma las escrituras no pasan por el SDK y no habría nada que subir).
+// Además hay que configurar el servicio, la clave con que se firma el token y dónde se suben los cambios
 export function sincronizacionHabilitada(): boolean {
-    return Boolean(POWERSYNC.url && POWERSYNC.urlSubida && configDesdeEntorno());
+    return modoBase() === "powersync" && Boolean(POWERSYNC.url && POWERSYNC.urlSubida && configDesdeEntorno());
 }
 
 export function archivoDeLaBase(): { dbFilename: string; dbLocation: string } {
