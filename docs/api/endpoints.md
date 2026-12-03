@@ -121,7 +121,7 @@ Todas las rutas están implementadas y montadas en `backend/src/app.ts`. Esta li
 
 | Método | Ruta | Permiso | Propósito |
 |---|---|---|---|
-| `GET` | `/api/sincronizacion/estado` | Con sesión | Estado para el semáforo de la barra: gris, verde, amarillo o rojo, con la cola de subida y el último error |
+| `GET` | `/api/sincronizacion/estado` | Con sesión | Estado para el semáforo de la barra: gris, verde, amarillo o rojo, con la cola de subida y el último error. Incluye `dniDuplicados` (cantidad de DNI con más de una Persona, para avisar al Administrador) y `ultimaRevisionDuplicados` |
 
 ## Cómo mantener esta lista
 Al agregar, cambiar o eliminar una ruta, actualizar este archivo en el mismo commit. Para comprobar que coincide con el código, mirar las rutas declaradas en `backend/src/routes/*.routes.ts` y su montaje en `backend/src/app.ts`.
