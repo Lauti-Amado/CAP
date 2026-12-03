@@ -2,13 +2,12 @@
 import { prisma } from "../config/prisma";
 import type { Prisma } from "../generated/prisma/client";
 import { eliminarVarias, insertarVarias } from "../db/escritura";
-import { ejecutorDe } from "../db/ejecutorPrisma";
+import type { Ejecutor } from "../db/escritura";
+import { enCola, escribir } from "../db/transaccion";
 import { ErrorNoEncontrado } from "../errors/errorNoEncontrado.error";
 import { ErrorReglaDeNegocio } from "../errors/errorReglaDeNegocio.error";
 import type { GeneracionCarreraDTO, GeneracionCategoriaDTO } from "../dtos/resultadoCategoria.dto";
 import * as reglas from "./categoria.reglas";
-
-type Tx = Prisma.TransactionClient;
 
 const carreraSelect = {
     id: true,
@@ -26,8 +25,8 @@ type Calculo =
     | { ok: false; motivo: string };
 
 // Solo los que terminaron y tienen resultado (con o sin tiempo cargado)
-async function cargarParticipantes(tx: Tx, carreraId: string): Promise<ParticipanteDistancia[]> {
-    const resultados = await tx.resultado.findMany({
+async function cargarParticipantes(carreraId: string): Promise<ParticipanteDistancia[]> {
+    const resultados = await prisma.resultado.findMany({
         where: {
             clasificacion: {
                 estado: "Finalizo",
@@ -109,17 +108,22 @@ function calcular(
     };
 }
 
-// Reemplaza lo que hubiera de esa categoría en esa carrera (es idempotente)
-async function guardar(tx: Tx, carreraId: string, categoriaId: string, asignaciones: reglas.AsignacionCategoria[]) {
-    const ejecutor = ejecutorDe(tx);
-    const anteriores = await tx.resultadoCategoria.findMany({
+// Lo que hay que reemplazar de una categoría en una carrera: se lee antes de escribir (es idempotente)
+type Reemplazo = { categoriaId: string; anterioresIds: string[]; asignaciones: reglas.AsignacionCategoria[] };
+
+async function leerReemplazo(carreraId: string, categoriaId: string, asignaciones: reglas.AsignacionCategoria[]): Promise<Reemplazo> {
+    const anteriores = await prisma.resultadoCategoria.findMany({
         where: {
             categoriaId,
             resultado: { clasificacion: { inscripcion: { distanciaCarrera: { idCarrera: carreraId } } } },
         },
         select: { id: true },
     });
-    await eliminarVarias(ejecutor, "ResultadoCategoria", anteriores.map((anterior) => anterior.id));
+    return { categoriaId, anterioresIds: anteriores.map((anterior) => anterior.id), asignaciones };
+}
+
+async function guardar(ejecutor: Ejecutor, { categoriaId, anterioresIds, asignaciones }: Reemplazo) {
+    await eliminarVarias(ejecutor, "ResultadoCategoria", anterioresIds);
     if (asignaciones.length === 0) return;
 
     await insertarVarias(ejecutor, "ResultadoCategoria", asignaciones.map((a) => ({ resultadoId: a.resultadoId, categoriaId, puesto: a.puesto })));
@@ -127,23 +131,24 @@ async function guardar(tx: Tx, carreraId: string, categoriaId: string, asignacio
 
 // Con categoriaId genera solo esa categoría (y falla si está mal configurada).
 // Sin categoriaId genera todas: la que esté mal configurada se omite y se informa, sin frenar a las demás.
-async function generar(carreraId: string, categoriaId?: string): Promise<GeneracionCarreraDTO> {
-    return prisma.$transaction(async (tx) => {
-        const carrera = await tx.carrera.findUnique({ where: { id: carreraId }, select: carreraSelect });
+function generar(carreraId: string, categoriaId?: string): Promise<GeneracionCarreraDTO> {
+    return enCola(async () => {
+        const carrera = await prisma.carrera.findUnique({ where: { id: carreraId }, select: carreraSelect });
         if (!carrera) throw new ErrorNoEncontrado("Carrera no encontrada.");
         if (carrera.estado !== "Finalizada") {
             throw new ErrorReglaDeNegocio("Los resultados por categoría se generan cuando la carrera está finalizada.");
         }
 
-        const categorias = await tx.categoria.findMany({
+        const categorias = await prisma.categoria.findMany({
             where: categoriaId ? { id: categoriaId } : {},
             include: { criterios: true },
             orderBy: { nombre: "asc" },
         });
         if (categoriaId && categorias.length === 0) throw new ErrorNoEncontrado("Categoría no encontrada.");
 
-        const participantes = await cargarParticipantes(tx, carreraId);
+        const participantes = await cargarParticipantes(carreraId);
         const generadas: GeneracionCategoriaDTO[] = [];
+        const reemplazos: Reemplazo[] = [];
 
         for (const categoria of categorias) {
             const calculo = calcular(categoria, carrera, participantes);
@@ -158,12 +163,19 @@ async function generar(carreraId: string, categoriaId?: string): Promise<Generac
                 continue;
             }
 
-            await guardar(tx, carreraId, categoria.id, calculo.asignaciones);
+            reemplazos.push(await leerReemplazo(carreraId, categoria.id, calculo.asignaciones));
             generadas.push(calculo.dto);
         }
 
+        // Todas las categorías se reemplazan juntas: o se guardan todas o ninguna
+        if (reemplazos.length > 0) {
+            await escribir(async (ejecutor) => {
+                for (const reemplazo of reemplazos) await guardar(ejecutor, reemplazo);
+            });
+        }
+
         return { carreraId, categorias: generadas };
-    }, { timeout: 30_000 });
+    });
 }
 
 export function generarParaCategoria(carreraId: string, categoriaId: string): Promise<GeneracionCarreraDTO> {
