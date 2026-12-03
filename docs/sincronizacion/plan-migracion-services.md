@@ -46,3 +46,8 @@ Además: `lecturaHuerfana.service.ts` y `registroModificacion.service.ts` ya usa
 - **Lecturas dentro de la transacción** (resumen arriba) son lo más delicado; `inscripcionGestion` concentra la mayor parte.
 - **`rowsAffected` no confiable** sobre vistas: la capa de escritura ya usa `RETURNING`; no reintroducir conteos de filas.
 - **Ids determinísticos** (`utils/ids`): siguen valiendo para evitar duplicados al sincronizar (ver `restricciones-locales.md`).
+
+## Estado
+- **Oleada 1 ✅** (rama `refactor/services-powersync-oleada-1`): `claveRespaldo`, `usuarioGestion`, `categoria` y `certificados` usan `escribir()` y `enCola()`. Los tres primeros tienen un test que recorre el service completo en los dos modos (`tests/*.service.prisma.test.ts` y `tests/*.service.powersync.test.ts`, con `tests/helpers/`). `certificados` no tiene test propio: depende del envío de correo (Brevo); se prueba en la oleada 3 junto con el resto del flujo de certificados.
+- Oleadas 2, 3 y 4: pendientes.
+- La rama no se mergea hasta después de la exposición.
