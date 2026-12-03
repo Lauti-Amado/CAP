@@ -68,3 +68,4 @@ La opción C (raw tables) no se evaluó en el spike. Sus triggers de captura de 
 - **El `id` es único localmente**, así que la estrategia de ids determinísticos (D) de `restricciones-locales.md` es viable. El resto de las restricciones se reemplaza como indica ese documento.
 - **Los avisos en vivo (SSE)** pueden apoyarse en `db.watch()`, que detecta las escrituras del SDK. Falta comprobar los cambios que llegan por sync (verificación 10).
 - **Hay que rediseñar** la creación de la base local en desarrollo y el seed, porque Prisma Migrate ya no la crea.
+- **La conexión con el servicio de sincronización** (token, conector y estado) se resuelve en la decisión [08]: vive en el backend, sobre el mismo archivo que lee Prisma.
