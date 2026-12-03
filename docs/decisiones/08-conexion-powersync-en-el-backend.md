@@ -1,7 +1,7 @@
 # [08] - La conexión con PowerSync vive en el backend
 
 - **Afecta:** backend, frontend y servicio de PowerSync
-- **Estado:** propuesto; aplicado a medias (token, conector, estado y esquema; falta la creación de la base local, ver "Pasos de la etapa 2")
+- **Estado:** propuesto; aplicado a medias (token, conector, estado, esquema y base local con PowerSync; falta migrar los services, el seed y Electron, ver "Pasos de la etapa 2")
 
 ## Contexto y problemática
 La decisión [03] (opción A) establece que Prisma **lee** la base local y que las escrituras pasan por el SDK de PowerSync **sobre el mismo archivo SQLite**. Para conectarse al servicio de sincronización, el SDK necesita credenciales: un token que el servicio acepte y la URL del servicio.
@@ -55,11 +55,17 @@ Además el login local debe seguir funcionando sin internet (`decisiones/01` y `
 | `POWERSYNC_JWT_KID` | Identificador de la clave, si el servicio lo exige (opcional) |
 | `POWERSYNC_UPLOAD_URL` | Endpoint de la web que recibe la cola de subida |
 
+## Cómo se escribe con `BASE_LOCAL=powersync`
+- Cada operación **lee con Prisma, decide y escribe todo junto** dentro de un único `escribir(...)`: una `writeTransaction` del SDK. Prisma no ve lo escrito en esa transacción hasta que se confirma, así que no se lee entre escrituras (dentro de la transacción se usa `ejecutor.consultar`).
+- `enCola(...)` serializa en memoria las operaciones completas para que dos pedidos simultáneos no decidan sobre un estado viejo. No se anida: una operación que espera a otra dentro de la cola se bloquea.
+- Con `BASE_LOCAL=prisma` (valor por defecto) `escribir` usa `prisma.$transaction`, lo que permite volver atrás mientras se migran los services.
+- La base existente **no se migra**: se respalda como `<archivo>.prisma-<fecha>.bak` y se crea una nueva. En desarrollo alcanza con `npm run prisma:seed` (pendiente de migrar a la capa de escritura, paso 5).
+
 ## Pasos de la etapa 2
 1. ✅ Esquema de PowerSync generado desde `schema.prisma`, con test de coherencia contra las migraciones.
 2. ✅ Token de sincronización, conector (`fetchCredentials` y `uploadData`), instancia única y endpoint de estado.
-3. ⬜ Creación de la base local con PowerSync (hoy la crea Prisma Migrate, y [03] verificación 11 muestra que no se pueden mezclar): primer arranque, desarrollo y Electron.
-4. ⬜ `Ejecutor` de PowerSync (`ejecutar` y `consultar` sobre `execute` y `writeTransaction`) en lugar del de Prisma en `db/ejecutorPrisma.ts`.
+3. 🟡 Creación de la base local con PowerSync (`db/baseLocal.ts`, `BASE_LOCAL=powersync`): hecho el arranque (respalda la base vieja de Prisma como `.bak` y crea las vistas con `init()`), con test sobre una base real. Falta la integración con Electron (hoy `aplicarMigraciones`).
+4. 🟡 `Ejecutor` de PowerSync (`db/ejecutorPowerSync.ts`) y `escribir()`/`enCola()` (`db/transaccion.ts`): hechos y probados. Falta migrar los 14 services (~30 bloques `$transaction`) a `leer → decidir → escribir`, por oleadas.
 5. ⬜ Migrar `prisma/seed.ts` a la capa de escritura.
 6. ⬜ Llamar a `iniciarSincronizacion` desde el login (recién cuando 3 y 4 estén hechos: con tablas reales de Prisma, PowerSync no puede crear sus vistas).
 7. ⬜ Probar contra un servicio de PowerSync real y completar las verificaciones 8, 9 y 10 de [03].
