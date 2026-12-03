@@ -74,7 +74,9 @@ export async function inicializarBackend(): Promise<void> {
     process.env.CLAVES_RESPALDO_SECRET = secretos.CLAVES_RESPALDO_SECRET;
     process.env.BACKUP_DIR = path.join(app.getPath('documents'), 'CAP', 'backups');
 
-    aplicarMigraciones(dbPath, raiz);
+    // Con BASE_LOCAL=powersync el esquema lo crea PowerSync al arrancar el backend (inicializarBaseLocal):
+    // las migraciones de Prisma no se aplican (crearían tablas reales donde PowerSync necesita vistas).
+    if (process.env.BASE_LOCAL !== 'powersync') aplicarMigraciones(dbPath, raiz);
 
     // @ts-ignore - existe recién después de npm run build
     backend = await import('../backend/dist/index.js');
