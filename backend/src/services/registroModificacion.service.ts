@@ -5,17 +5,15 @@ import { ErrorNoEncontrado } from "../errors/errorNoEncontrado.error";
 import { toPaginaDto, type PaginaDTO } from "../dtos/pagina.dto";
 import type { RegistroModificacionDTO } from "../dtos/registroModificacion.dto";
 import { guardarModificaciones, type EntradaRegistro } from "../db/auditoria";
-import { ejecutorDe } from "../db/ejecutorPrisma";
+import type { Ejecutor } from "../db/escritura";
 import type { FiltrosRegistroModificacion } from "../validations/registroModificacion.validations";
-
-type Tx = Prisma.TransactionClient;
 
 export type { EntradaRegistro } from "../db/auditoria";
 
-// Guarda una fila por cada campo que cambió. Se llama DENTRO de la misma transacción que
-// hace la modificación: si esta falla, el registro tampoco queda; y si el registro falla, no se modifica nada.
-export async function registrarModificacion(tx: Tx, entrada: EntradaRegistro): Promise<void> {
-    await guardarModificaciones(ejecutorDe(tx), entrada);
+// Guarda una fila por cada campo que cambió. Se llama DENTRO de la misma escribir() que hace la modificación:
+// si esta falla, el registro tampoco queda; y si el registro falla, no se modifica nada.
+export async function registrarModificacion(ejecutor: Ejecutor, entrada: EntradaRegistro): Promise<void> {
+    await guardarModificaciones(ejecutor, entrada);
 }
 
 // Historial de modificaciones manuales de una carrera, de la más reciente a la más antigua

@@ -46,3 +46,11 @@ Además: `lecturaHuerfana.service.ts` y `registroModificacion.service.ts` ya usa
 - **Lecturas dentro de la transacción** (resumen arriba) son lo más delicado; `inscripcionGestion` concentra la mayor parte.
 - **`rowsAffected` no confiable** sobre vistas: la capa de escritura ya usa `RETURNING`; no reintroducir conteos de filas.
 - **Ids determinísticos** (`utils/ids`): siguen valiendo para evitar duplicados al sincronizar (ver `restricciones-locales.md`).
+
+## Estado
+- **Oleadas 1 a 4 ✅** (rama `refactor/services-powersync-oleada-1`): todos los services escriben con `escribir()` y `enCola()`. Quedan `prisma.$transaction([...])` solo de lectura (`usuarioGestion.listar`, `inscripcionGestion.listar`) y la lectura previa de `personaFusion`.
+- Cada oleada tiene un escenario que corre completo en los dos modos (`tests/*.prisma.test.ts` y `tests/*.powersync.test.ts`, con `tests/helpers/`): claves de respaldo, usuarios y categorías, plantillas/resultados/dorsales/entrega de kits (`oleada2`), carrera completa iniciar → resultados → finalizar (`carrera`, que cubre `carreraEstado` y `clasificacion`), inscripciones con stock, concurrencia, reactivación y apto médico (`inscripciones`), y fusión de personas solo en modo PowerSync (con Prisma el DNI es único).
+- `certificados.service` y los cambios manuales de estado (`No_finalizo`, `No_largo`, Descalificado) se prueban en `tests/certificados.service.*.test.ts` con el correo simulado (se reemplaza `fetch`; no se llama a Brevo): cola sin conexión, reintento con el servicio caído, envío único y solo a socios.
+- `registrarModificacion` recibe solo un `Ejecutor`; se eliminó la sobrecarga transitoria con `Tx`.
+- Conexión: `index.ts` llama a `inicializarBaseLocal()` antes de escuchar y a `detenerSincronizacion()` al apagar; el login llama a `iniciarSincronizacion` (solo con `BASE_LOCAL=powersync`). Electron omite `aplicarMigraciones` en ese modo.
+- La rama **no se mergea hasta después de la exposición**. `BASE_LOCAL=prisma` sigue siendo el valor por defecto.

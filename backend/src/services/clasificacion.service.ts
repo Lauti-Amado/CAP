@@ -12,7 +12,7 @@ import { toPaginaDto, type PaginaDTO } from "../dtos/pagina.dto";
 import type { FiltrosClasificacion, RegistrarResultado } from "../validations/clasificacion.validations";
 import * as reglas from "./clasificacion.reglas";
 import { actualizar as actualizarFila, esViolacionDeUnicidad, insertar, insertarVarias } from "../db/escritura";
-import { ejecutorDe } from "../db/ejecutorPrisma";
+import { enCola, escribir } from "../db/transaccion";
 import { idDeterministico } from "../db/ids";
 import { registrarModificacion } from "./registroModificacion.service";
 import { notificarClasificacionActualizada } from "../events/clasificacion.events";
@@ -71,40 +71,33 @@ function construirWhere(carreraId: string, filtros: FiltrosClasificacion): Prism
 
 // Crea la clasificación "Pendiente" de cada inscripción confirmada (con kit entregado) que todavía no la tenga.
 // Es idempotente: se puede llamar cuantas veces haga falta. Devuelve cuántas creó.
-export async function sincronizarPendientes(carreraId: string): Promise<number> {
-    const faltantes = await prisma.inscripcion.findMany({
-        where: {
-            estado: "Confirmada",
-            entregaKit: { isNot: null },
-            distanciaCarrera: { idCarrera: carreraId },
-            clasificacion: { is: null },
-        },
-        select: { id: true },
-    });
-    if (faltantes.length === 0) return 0;
+export function sincronizarPendientes(carreraId: string): Promise<number> {
+    // En cola: leer lo que falta y crearlo van juntos, así dos pedidos simultáneos no crean la misma clasificación
+    return enCola(async () => {
+        const faltantes = await prisma.inscripcion.findMany({
+            where: {
+                estado: "Confirmada",
+                entregaKit: { isNot: null },
+                distanciaCarrera: { idCarrera: carreraId },
+                clasificacion: { is: null },
+            },
+            select: { id: true },
+        });
+        if (faltantes.length === 0) return 0;
 
-    try {
-        // Se vuelve a mirar dentro de la transacción: otra request pudo crear alguna entre la consulta y la escritura
-        return await prisma.$transaction(async (tx) => {
-            const existentes = await tx.clasificacion.findMany({
-                where: { inscripcionId: { in: faltantes.map((inscripcion) => inscripcion.id) } },
-                select: { inscripcionId: true },
-            });
-            const yaCreadas = new Set(existentes.map((clasificacion) => clasificacion.inscripcionId));
-            const aCrear = faltantes.filter((inscripcion) => !yaCreadas.has(inscripcion.id));
-
+        try {
             // Id determinístico: la misma inscripción da siempre la misma clasificación
-            await insertarVarias(ejecutorDe(tx), "Clasificacion", aCrear.map((inscripcion) => ({
+            await escribir((ejecutor) => insertarVarias(ejecutor, "Clasificacion", faltantes.map((inscripcion) => ({
                 id: idDeterministico("Clasificacion", inscripcion.id),
                 inscripcionId: inscripcion.id,
-            })));
-            return aCrear.length;
-        });
-    } catch (error) {
-        // Otra request ya las creó en simultáneo
-        if (esViolacionDeUnicidad(error)) return 0;
-        throw error;
-    }
+            }))));
+            return faltantes.length;
+        } catch (error) {
+            // Otra request ya las creó en simultáneo
+            if (esViolacionDeUnicidad(error)) return 0;
+            throw error;
+        }
+    });
 }
 
 // Todas las clasificaciones de una carrera paginadas, con filtros opcionales
@@ -170,8 +163,8 @@ export async function obtenerPorId(id: string): Promise<ClasificacionDTO> {
 
 // Cambio manual de estado (por ejemplo, descalificar a un corredor)
 export async function cambiarEstado(id: string, nuevoEstado: EstadoClasificacion, usuarioId: string): Promise<ClasificacionDTO> {
-    const carreraId = await prisma.$transaction(async (tx) => {
-        const clasificacion = await tx.clasificacion.findUnique({
+    const carreraId = await enCola(async () => {
+        const clasificacion = await prisma.clasificacion.findUnique({
             where: { id },
             include: {
                 resultado: { select: { id: true } },
@@ -189,15 +182,17 @@ export async function cambiarEstado(id: string, nuevoEstado: EstadoClasificacion
             const cambio = reglas.evaluarCambioEstado(clasificacion.estado, nuevoEstado, clasificacion.resultado !== null);
             if (!cambio.permitido) throw new ErrorReglaDeNegocio(cambio.motivo);
 
-            await actualizarFila(ejecutorDe(tx), "Clasificacion", id, { estado: nuevoEstado });
+            await escribir(async (ejecutor) => {
+                await actualizarFila(ejecutor, "Clasificacion", id, { estado: nuevoEstado });
 
-            await registrarModificacion(tx, {
-                usuarioId,
-                carreraId: carrera.id,
-                entidad: "Clasificacion",
-                entidadId: id,
-                accion: "Modificacion",
-                cambios: [{ campo: "estado", anterior: clasificacion.estado, nuevo: nuevoEstado }],
+                await registrarModificacion(ejecutor, {
+                    usuarioId,
+                    carreraId: carrera.id,
+                    entidad: "Clasificacion",
+                    entidadId: id,
+                    accion: "Modificacion",
+                    cambios: [{ campo: "estado", anterior: clasificacion.estado, nuevo: nuevoEstado }],
+                });
             });
         }
 
@@ -217,8 +212,8 @@ export async function registrarResultado(
     usuarioId: string,
     ahora: Date = new Date()
 ): Promise<ClasificacionDTO> {
-    const carreraId = await prisma.$transaction(async (tx) => {
-        const clasificacion = await tx.clasificacion.findUnique({
+    const carreraId = await enCola(async () => {
+        const clasificacion = await prisma.clasificacion.findUnique({
             where: { id },
             include: {
                 resultado: true,
@@ -265,7 +260,7 @@ export async function registrarResultado(
             throw new ErrorReglaDeNegocio("La carrera ya finalizó: informá el tiempo de llegada o enviá null para registrarlo sin tiempo.");
         }
 
-        const totalParticipantes = await tx.clasificacion.count({
+        const totalParticipantes = await prisma.clasificacion.count({
             where: deDistancia(inscripcion.idCarrera, inscripcion.idDistancia),
         });
         if (!reglas.puestoEnRango(datos.puestoGeneral, totalParticipantes)) {
@@ -278,14 +273,14 @@ export async function registrarResultado(
             clasificacion: deDistancia(inscripcion.idCarrera, inscripcion.idDistancia),
         } satisfies Prisma.ResultadoWhereInput;
 
-        const puestoTomado = await tx.resultado.findFirst({
+        const puestoTomado = await prisma.resultado.findFirst({
             where: { ...otrosResultados, puestoGeneral: datos.puestoGeneral },
             select: { id: true },
         });
                 if (puestoTomado) throw new ErrorReglaDeNegocio(`El puesto ${datos.puestoGeneral} ya fue asignado a otro corredor de esta distancia.`);
 
         if (tiempoLlegada !== null) {
-            const tiempoTomado = await tx.resultado.findFirst({
+            const tiempoTomado = await prisma.resultado.findFirst({
                 where: { ...otrosResultados, tiempoLlegada },
                 select: { id: true },
             });
@@ -294,40 +289,41 @@ export async function registrarResultado(
 
         const estadoResultado = datos.estado ?? clasificacion.resultado?.estado ?? "Oficial";
 
-        // Una sola fila por clasificación (unique clasificacionId): se usa lo que ya se leyó en esta transacción
-        const ejecutor = ejecutorDe(tx);
+        // Una sola fila por clasificación (unique clasificacionId): se usa lo que ya se leyó antes de escribir
         const valoresResultado = { tiempoLlegada, puestoGeneral: datos.puestoGeneral, estado: estadoResultado };
-        let resultadoId: string;
-        if (clasificacion.resultado) {
-            resultadoId = clasificacion.resultado.id;
-            await actualizarFila(ejecutor, "Resultado", resultadoId, valoresResultado, { ahora });
-        } else {
-            resultadoId = String((await insertar(ejecutor, "Resultado", { id: idDeterministico("Resultado", id), clasificacionId: id, ...valoresResultado }, { ahora })).id);
-        }
-        await actualizarFila(ejecutor, "Clasificacion", id, { estado: "Finalizo" }, { ahora });
+        await escribir(async (ejecutor) => {
+            let resultadoId: string;
+            if (clasificacion.resultado) {
+                resultadoId = clasificacion.resultado.id;
+                await actualizarFila(ejecutor, "Resultado", resultadoId, valoresResultado, { ahora });
+            } else {
+                resultadoId = String((await insertar(ejecutor, "Resultado", { id: idDeterministico("Resultado", id), clasificacionId: id, ...valoresResultado }, { ahora })).id);
+            }
+            await actualizarFila(ejecutor, "Clasificacion", id, { estado: "Finalizo" }, { ahora });
 
-        // Trazabilidad: qué cambió en el resultado y en el estado de la clasificación
-        await registrarModificacion(tx, {
-            usuarioId,
-            carreraId: carrera.id,
-            entidad: "Resultado",
-            entidadId: resultadoId,
-            accion: clasificacion.resultado ? "Modificacion" : "Creacion",
-            cambios: [
-                { campo: "tiempoLlegada", anterior: clasificacion.resultado?.tiempoLlegada, nuevo: tiempoLlegada },
-                { campo: "puestoGeneral", anterior: clasificacion.resultado?.puestoGeneral, nuevo: datos.puestoGeneral },
-                { campo: "estado", anterior: clasificacion.resultado?.estado, nuevo: estadoResultado },
-            ],
-            ahora,
-        });
-        await registrarModificacion(tx, {
-            usuarioId,
-            carreraId: carrera.id,
-            entidad: "Clasificacion",
-            entidadId: id,
-            accion: "Modificacion",
-            cambios: [{ campo: "estado", anterior: clasificacion.estado, nuevo: "Finalizo" }],
-            ahora,
+            // Trazabilidad: qué cambió en el resultado y en el estado de la clasificación
+            await registrarModificacion(ejecutor, {
+                usuarioId,
+                carreraId: carrera.id,
+                entidad: "Resultado",
+                entidadId: resultadoId,
+                accion: clasificacion.resultado ? "Modificacion" : "Creacion",
+                cambios: [
+                    { campo: "tiempoLlegada", anterior: clasificacion.resultado?.tiempoLlegada, nuevo: tiempoLlegada },
+                    { campo: "puestoGeneral", anterior: clasificacion.resultado?.puestoGeneral, nuevo: datos.puestoGeneral },
+                    { campo: "estado", anterior: clasificacion.resultado?.estado, nuevo: estadoResultado },
+                ],
+                ahora,
+            });
+            await registrarModificacion(ejecutor, {
+                usuarioId,
+                carreraId: carrera.id,
+                entidad: "Clasificacion",
+                entidadId: id,
+                accion: "Modificacion",
+                cambios: [{ campo: "estado", anterior: clasificacion.estado, nuevo: "Finalizo" }],
+                ahora,
+            });
         });
 
         return carrera.id;

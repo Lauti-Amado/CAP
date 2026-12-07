@@ -3,7 +3,7 @@ import { prisma } from "../config/prisma";
 import { ErrorNoEncontrado } from "../errors/errorNoEncontrado.error";
 import { ErrorReglaDeNegocio } from "../errors/errorReglaDeNegocio.error";
 import { actualizar as actualizarFila, eliminar as eliminarFila, insertar } from "../db/escritura";
-import { ejecutorDe } from "../db/ejecutorPrisma";
+import { enCola, escribir } from "../db/transaccion";
 import { toPlantillaCertificadoDto, type PlantillaCertificadoDTO } from "../dtos/plantillaCertificado.dto";
 import type { DatosPlantillaCertificado } from "../validations/plantillaCertificado.validations";
 
@@ -18,16 +18,16 @@ const obtener = async (id: string) => toPlantillaCertificadoDto(await prisma.pla
 
 // La primera plantilla que se crea queda activa
 export async function crear(datos: DatosPlantillaCertificado): Promise<PlantillaCertificadoDTO> {
-    const id = await prisma.$transaction(async (tx) => {
-        const hayActiva = (await tx.plantillaCertificado.count({ where: { activa: true } })) > 0;
-        const fila = await insertar(ejecutorDe(tx), "PlantillaCertificado", { ...datos, activa: !hayActiva });
+    const id = await enCola(async () => {
+        const hayActiva = (await prisma.plantillaCertificado.count({ where: { activa: true } })) > 0;
+        const fila = await escribir((ejecutor) => insertar(ejecutor, "PlantillaCertificado", { ...datos, activa: !hayActiva }));
         return String(fila.id);
     });
     return obtener(id);
 }
 
 export async function actualizar(id: string, datos: DatosPlantillaCertificado): Promise<PlantillaCertificadoDTO> {
-    if (!(await actualizarFila(ejecutorDe(prisma), "PlantillaCertificado", id, datos))) {
+    if (!(await escribir((ejecutor) => actualizarFila(ejecutor, "PlantillaCertificado", id, datos)))) {
         throw new ErrorNoEncontrado("Plantilla no encontrada.");
     }
     return obtener(id);
@@ -35,26 +35,27 @@ export async function actualizar(id: string, datos: DatosPlantillaCertificado): 
 
 // Solo una activa a la vez: si el id no existe se revierte todo
 export async function activar(id: string): Promise<PlantillaCertificadoDTO> {
-    await prisma.$transaction(async (tx) => {
-        const ejecutor = ejecutorDe(tx);
-        if (!(await actualizarFila(ejecutor, "PlantillaCertificado", id, { activa: true }))) {
-            throw new ErrorNoEncontrado("Plantilla no encontrada.");
-        }
-        const otras = await tx.plantillaCertificado.findMany({ where: { activa: true, NOT: { id } }, select: { id: true } });
-        for (const otra of otras) await actualizarFila(ejecutor, "PlantillaCertificado", otra.id, { activa: false });
+    await enCola(async () => {
+        const otras = await prisma.plantillaCertificado.findMany({ where: { activa: true, NOT: { id } }, select: { id: true } });
+        await escribir(async (ejecutor) => {
+            if (!(await actualizarFila(ejecutor, "PlantillaCertificado", id, { activa: true }))) {
+                throw new ErrorNoEncontrado("Plantilla no encontrada.");
+            }
+            for (const otra of otras) await actualizarFila(ejecutor, "PlantillaCertificado", otra.id, { activa: false });
+        });
     });
     return obtener(id);
 }
 
-export async function eliminar(id: string): Promise<void> {
-    await prisma.$transaction(async (tx) => {
-        const plantilla = await tx.plantillaCertificado.findUnique({ where: { id } });
+export function eliminar(id: string): Promise<void> {
+    return enCola(async () => {
+        const plantilla = await prisma.plantillaCertificado.findUnique({ where: { id } });
         if (!plantilla) throw new ErrorNoEncontrado("Plantilla no encontrada.");
         if (plantilla.activa) throw new ErrorReglaDeNegocio("No se puede eliminar la plantilla en uso.");
-        if ((await tx.plantillaCertificado.count()) === 1) {
+        if ((await prisma.plantillaCertificado.count()) === 1) {
             throw new ErrorReglaDeNegocio("No se puede eliminar la última plantilla.");
         }
-        await eliminarFila(ejecutorDe(tx), "PlantillaCertificado", id);
+        await escribir((ejecutor) => eliminarFila(ejecutor, "PlantillaCertificado", id));
     });
 }
 

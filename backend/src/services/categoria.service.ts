@@ -1,7 +1,7 @@
 //backend/src/services/categoria.service.ts
 import { prisma } from "../config/prisma";
 import { actualizar as actualizarFila, eliminar as eliminarFila, eliminarDonde, insertar } from "../db/escritura";
-import { ejecutorDe } from "../db/ejecutorPrisma";
+import { enCola, escribir } from "../db/transaccion";
 import { ErrorNoEncontrado } from "../errors/errorNoEncontrado.error";
 import { ErrorReglaDeNegocio } from "../errors/errorReglaDeNegocio.error";
 import {
@@ -58,8 +58,9 @@ const obtener = async (id: string) =>
     toCategoriaDTO(await prisma.categoria.findUniqueOrThrow({ where: { id }, include: categoriaInclude }));
 
 export async function crear(datos: DatosCategoria): Promise<CategoriaDTO> {
-    const id = await prisma.$transaction(async (tx) => {
-        const existente = await tx.categoria.findFirst({
+    // Leer, decidir y escribir van juntos en la cola: dos pedidos con el mismo nombre no pasan la verificación a la vez
+    const id = await enCola(async () => {
+        const existente = await prisma.categoria.findFirst({
             where: { nombre: datos.nombre },
         });
 
@@ -69,12 +70,13 @@ export async function crear(datos: DatosCategoria): Promise<CategoriaDTO> {
             );
         }
 
-        const ejecutor = ejecutorDe(tx);
-        const categoria = await insertar(ejecutor, "Categoria", { nombre: datos.nombre, descripcion: datos.descripcion });
-        for (const criterio of datos.criterios) {
-            await insertar(ejecutor, "CriterioCategoria", { ...criterio, categoriaId: String(categoria.id) });
-        }
-        return String(categoria.id);
+        return escribir(async (ejecutor) => {
+            const categoria = await insertar(ejecutor, "Categoria", { nombre: datos.nombre, descripcion: datos.descripcion });
+            for (const criterio of datos.criterios) {
+                await insertar(ejecutor, "CriterioCategoria", { ...criterio, categoriaId: String(categoria.id) });
+            }
+            return String(categoria.id);
+        });
     });
 
     return obtener(id);
@@ -85,6 +87,11 @@ export async function actualizar(
     id: string,
     datos: DatosCategoria
 ): Promise<CategoriaDTO> {
+    await enCola(() => actualizarSinCola(id, datos));
+    return obtener(id);
+}
+
+async function actualizarSinCola(id: string, datos: DatosCategoria): Promise<void> {
     const categoriaActual = await prisma.categoria.findUnique({
         where: { id },
     });
@@ -109,20 +116,21 @@ export async function actualizar(
         );
     }
 
-    await prisma.$transaction(async (tx) => {
-        const ejecutor = ejecutorDe(tx);
+    await escribir(async (ejecutor) => {
         await eliminarDonde(ejecutor, "CriterioCategoria", { categoriaId: id });
         await actualizarFila(ejecutor, "Categoria", id, { nombre: datos.nombre, descripcion: datos.descripcion });
         for (const criterio of datos.criterios) {
             await insertar(ejecutor, "CriterioCategoria", { ...criterio, categoriaId: id });
         }
     });
-
-    return obtener(id);
 }
 
 // Elimina una categoría si no es predeterminada ni tiene resultados asociados.
-export async function eliminar(id: string): Promise<void> {
+export function eliminar(id: string): Promise<void> {
+    return enCola(() => eliminarSinCola(id));
+}
+
+async function eliminarSinCola(id: string): Promise<void> {
     const categoria = await prisma.categoria.findUnique({
         where: { id },
     });
@@ -148,8 +156,7 @@ export async function eliminar(id: string): Promise<void> {
     }
 
     // Los criterios son parte de la categoría: se borran junto con ella (la base no lo hace sola)
-    await prisma.$transaction(async (tx) => {
-        const ejecutor = ejecutorDe(tx);
+    await escribir(async (ejecutor) => {
         await eliminarDonde(ejecutor, "CriterioCategoria", { categoriaId: id });
         await eliminarFila(ejecutor, "Categoria", id);
     });

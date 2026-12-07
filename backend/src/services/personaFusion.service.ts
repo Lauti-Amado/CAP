@@ -6,8 +6,14 @@ import { prisma } from "../config/prisma";
 import type { Prisma } from "../generated/prisma/client";
 import { ErrorNoEncontrado } from "../errors/errorNoEncontrado.error";
 import { ErrorReglaDeNegocio } from "../errors/errorReglaDeNegocio.error";
-import { ejecutorDe } from "../db/ejecutorPrisma";
-import { elegirParDeFusion, planificarFusion, type OperacionFusion, type PersonaResumen, type ResolucionesInscripcion,} from "../rules/fusionPersonas.rules";
+import { enCola, escribir } from "../db/transaccion";
+import {
+    elegirParDeFusion,
+    planificarFusion,
+    type OperacionFusion,
+    type PersonaResumen,
+    type ResolucionesInscripcion,
+} from "../rules/fusionPersonas.rules";
 import { ejecutarFusion } from "../utils/ejecutarFusion.util";
 
 type Tx = Prisma.TransactionClient;
@@ -139,20 +145,23 @@ export async function previsualizar(dni: string, canonicaId?: string, duplicadaI
 
 export type ResultadoFusion = { fusionada: true } | { fusionada: false; conflictos: Conflicto[] };
 
-// Todo en una transacción (estrategia T): se vuelve a leer dentro de ella, y si quedan conflictos sin resolver no se escribe nada
-export async function fusionar(dni: string, datos: DatosFusion, usuarioId: string): Promise<ResultadoFusion> {
-    return prisma.$transaction(async (tx) => {
-        const personas = await listarPersonasPorDni(tx, dni);
-        const par = elegirPar(personas, datos.canonicaId, datos.duplicadaId);
+// Todo en una operación en cola (estrategia T): se lee, se planifica y se escribe todo junto; si quedan conflictos
+// sin resolver no se escribe nada
+export function fusionar(dni: string, datos: DatosFusion, usuarioId: string): Promise<ResultadoFusion> {
+    return enCola(async (): Promise<ResultadoFusion> => {
+        const plan = await prisma.$transaction(async (tx) => {
+            const personas = await listarPersonasPorDni(tx, dni);
+            const par = elegirPar(personas, datos.canonicaId, datos.duplicadaId);
 
-        const canonica = await cargarResumenPersona(tx, par.canonicaId);
-        const duplicada = await cargarResumenPersona(tx, par.duplicadaId);
-        const plan = planificarFusion(canonica, duplicada, datos.resoluciones);
+            const canonica = await cargarResumenPersona(tx, par.canonicaId);
+            const duplicada = await cargarResumenPersona(tx, par.duplicadaId);
+            return planificarFusion(canonica, duplicada, datos.resoluciones);
+        });
 
         const conflictos = plan.filter((operacion): operacion is Conflicto => operacion.tipo === "conflicto");
         if (conflictos.length > 0) return { fusionada: false, conflictos };
 
-        await ejecutarFusion(ejecutorDe(tx), plan, usuarioId);
+        await escribir((ejecutor) => ejecutarFusion(ejecutor, plan, usuarioId));
         return { fusionada: true };
     });
 }
