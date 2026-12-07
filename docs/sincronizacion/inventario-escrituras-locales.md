@@ -25,7 +25,7 @@ Toda escritura pasa de `tx.modelo.operacion({...})` a SQL parametrizado sobre el
 7. **Trazabilidad.** `registrarModificacion` recibe el `tx` del SDK y escribe en la misma `writeTransaction`.
 
 ## Inventario
-Oleada: orden de migración propuesto (ver estrategia).
+Oleada: orden de migración al módulo de escritura (ver estrategia).
 
 | Oleada | Ubicación | Función | Tabla | Operación | Observaciones |
 |---|---|---|---|---|---|
@@ -96,40 +96,62 @@ Oleada: orden de migración propuesto (ver estrategia).
 
 ## Estrategia
 
-### 1. Un único módulo de escritura
-Se crea `backend/src/db/escritura.ts` con un contrato mínimo que los services usan en lugar de `tx.modelo.*`:
+### 1. Un único módulo de escritura, con el ejecutor intercambiable
+`backend/src/db/escritura.ts` es la única puerta de escritura. Los services dejan de usar `tx.modelo.*` y llaman a `insertar`, `insertarVarias`, `actualizar`, `actualizarDonde`, `eliminar` y `eliminarDonde`. El módulo:
 
-- `transaccion(fn)`: envuelve `writeTransaction` del SDK y le pasa un contexto con las mismas lecturas y escrituras.
-- `insertar(tabla, fila)`: completa `id` (UUID, o el determinístico que se le pase), `fechaHoraCreacion` y `fechaHoraModificacion`, y convierte los tipos.
-- `actualizar(tabla, id, cambios)`: completa `fechaHoraModificacion` y devuelve la fila con `RETURNING`.
-- `eliminar(tabla, id)`: devuelve si borró algo con `RETURNING`.
-- `ahora`: se inyecta como parámetro para poder testear sin reloj.
+- completa `id` (UUID, o el determinístico que se le pase), las fechas (`@default(now())` y `@updatedAt`) y los defaults de negocio, según `backend/src/db/tablas.ts`;
+- convierte los tipos (`Date` a texto ISO con `+00:00`, `Boolean` a `0/1`);
+- confirma las filas afectadas con `RETURNING`.
 
-Los defaults de negocio (`estado`, `activa`, `stock`...) viven en un mapa por tabla dentro de ese módulo, derivado de `schema.prisma`, de modo que haya un solo lugar donde mantenerlos.
+`tablas.ts` se deriva de `schema.prisma` y un test falla si dejan de coincidir.
 
-### 2. Migración por oleadas, un service por commit
-Se migra por riesgo creciente, y cada oleada es una rama que deja el sistema funcionando:
+El SQL se ejecuta a través de un `Ejecutor`. Hoy es `ejecutorPrisma.ts`, que usa la misma conexión y la misma transacción del cliente de Prisma que reciba (`prisma` o el `tx` de un `$transaction`), sobre las tablas reales. Cuando la base local pase a ser de PowerSync, se reemplaza por un ejecutor del SDK y los services no cambian.
 
-| Oleada | Services | Motivo |
+### 2. Por qué no se migra "service por service" contra PowerSync
+La base local solo puede ser de uno: si PowerSync crea sus vistas, todas las tablas pasan a ser vistas y Prisma deja de poder escribir en cualquiera (decisión [03], verificaciones 6 y 11). Por eso la migración se hace en dos etapas:
+
+1. **Los services pasan al módulo de escritura**, con el ejecutor de Prisma. El sistema sigue funcionando en cada commit.
+2. **Se cambia el ejecutor** a PowerSync junto con la creación de la base local (esquema de PowerSync derivado de `schema.prisma`), el seed y el aplicador de migraciones de Electron. Las lecturas que deciden una escritura (chequeos T) pasan a hacerse con el `tx` del SDK.
+
+### 3. Oleadas de la etapa 1
+Se migra por riesgo creciente, un service por commit:
+
+| Oleada | Services | Estado |
 |---|---|---|
-| 1 | `registroModificacion`, `lecturaHuerfana`, `plantillaCertificado`, `certificados` | Sin FKs ni relaciones o muy aisladas. Valida el módulo, los tipos y los defaults. `registroModificacion` primero porque lo usan todos los demás |
-| 2 | `categoria`, `resultadoCategoria`, `usuarioGestion`, `claveRespaldo` | Borrar y recrear conjuntos; `claveRespaldo.consumir` es el primer caso que depende de `RETURNING` |
-| 3 | `dorsal`, `entregaKit`, `clasificacion`, `carreraEstado` | Núcleo de la carrera. Cascada manual de `chip.delete` y escrituras anidadas de `EjecucionCarrera` |
-| 4 | `inscripcionGestion` | El más grande (25 escrituras, 5 transacciones, escrituras anidadas y fusión de personas). Se hace al final, con el módulo ya probado |
+| 1 | `registroModificacion`, `lecturaHuerfana`, `plantillaCertificado`, `certificados` | hecha |
+| 2 | `categoria`, `resultadoCategoria`, `usuarioGestion`, `claveRespaldo` | hecha |
+| 3 | `dorsal`, `entregaKit`, `clasificacion`, `carreraEstado` | hecha |
+| 4 | `inscripcionGestion` | hecha |
 
-`seed.ts` y la creación de la base local en desarrollo se rediseñan antes de la oleada 2, porque Prisma Migrate deja de crear la base.
+`claveRespaldo.consumir` es el primer caso que dependía del conteo: se resolvió con `actualizarDonde`, que devuelve las filas realmente cambiadas. `categoria.eliminar` ahora borra primero los criterios, porque la base los protegía con `ON DELETE RESTRICT` y la cascada no existe sobre las vistas.
 
-### 3. Pruebas
-- Reglas puras: ya cubiertas con `node:test`.
-- Por cada oleada: un test del módulo de escritura contra una base real de PowerSync en modo local (sin `connect()`), como en el spike. Debe cubrir tipos, defaults, `RETURNING` y que la fila entra a la cola de subida (`getNextCrudTransaction`).
-- Casos críticos a cubrir sí o sí: doble `consumir` de una clave, `sincronizarPendientes` repetido, `chip.delete` con lecturas, `deshacerEntrega`.
+**La etapa 1 está completa:** ninguna escritura de `backend/src` usa `prisma.*` o `tx.*` directamente; todas pasan por `db/escritura.ts`. Falta la etapa 2 (cambiar el ejecutor) y `prisma/seed.ts`, que todavía escribe con Prisma.
 
-### 4. Qué no se resuelve acá
+Notas de la oleada 4:
+- Las escrituras anidadas se separaron en inserts con el id del padre (`Compra` y su `Comprobante`).
+- `decrement` e `increment` del stock pasan a leer el valor actual y escribir el resultado, con un mapa que acumula lo ya escrito si una variante aparece en más de una línea. Con dos equipos vendiendo el último producto sin conexión, el conflicto es de la política S (restricciones-locales.md), no de esta capa.
+- `Persona` busca por DNI antes de escribir (`guardarPersona`). Mantiene ids aleatorios: la unificación entre equipos la resuelve la fusión por DNI (`fusion-persona-dni-web.md`).
+
+Notas de la oleada 3:
+- `chip.delete` no necesitó cascada manual: `desvincularChip` ya rechazaba el borrado si el chip tenía lecturas.
+- `sincronizarPendientes` vuelve a mirar qué clasificaciones faltan dentro de la transacción y, si otra request ganó la carrera, reconoce el error de unicidad con `esViolacionDeUnicidad` (reemplaza el código `P2002` de Prisma).
+- Los upserts de `Resultado` y `EjecucionCarrera` se resuelven con la lectura previa de la misma transacción.
+- Los servicios que devolvían un DTO armado dentro de la transacción ahora devuelven solo el id y releen con Prisma al confirmar. Así, al cambiar de ejecutor, no queda ninguna lectura que dependa de ver escrituras sin confirmar.
+
+### 4. Decisiones tomadas
+- **Ids determinísticos (D):** UUIDv5 sobre la clave natural (`db/ids.ts`, `idDeterministico`), para `Clasificacion` (`inscripcionId`), `UsuarioRol` (`usuarioId + rolAdministrativoId`) y `Dorsal` (`numero`). `UsuarioRol` ya lo usa; `Clasificacion`, `Dorsal`, `Resultado` y `EjecucionCarrera` también (oleada 3).
+- **`LecturaHuerfana`:** una fila por lectura, guardadas de a lotes en una sola operación (`bufferEscritura.ts`: hasta 50 lecturas o ~1 s). Al apagar la aplicación se vacía el buffer. Si el guardado falla se reintenta, con un tope de 5000 pendientes.
+
+### 5. Pruebas
+- `tests/escritura.test.ts`: el módulo contra una base SQLite con las migraciones reales (tipos, defaults, `RETURNING`, lotes, inyección de nombres) y la coincidencia de `tablas.ts` con `schema.prisma`.
+- `tests/escritura.prisma.test.ts`: lo que escribe el módulo lo lee Prisma con los tipos correctos, los filtros de fecha funcionan y la escritura respeta `$transaction`. Requiere `npx prisma generate`.
+- `tests/bufferEscritura.test.ts`: lotes, tiempo de espera, orden y reintentos.
+- Al cambiar de ejecutor se repite la misma batería contra una base de PowerSync en modo local, incluida la cola de subida (`getNextCrudTransaction`).
+- Casos críticos a cubrir al migrarlos: doble `consumir` de una clave, `sincronizarPendientes` repetido, `chip.delete` con lecturas, `deshacerEntrega`.
+
+### 6. Qué no se resuelve acá
 - Verificaciones 8, 9 y 10 de la decisión [03] (requieren el servicio de sync).
 - Política de conflicto de las restricciones marcadas S: ver `restricciones-locales.md` y `fusion-persona-dni-web.md`.
 - Ejecutor de la fusión de personas.
 - Escritura automática de resultados desde RFID (sin usuario): decisión [07].
-
-## Puntos a decidir antes de la oleada 1
-- **Cómo se genera el id determinístico (D)** para `Clasificacion`, `UsuarioRol` y `Dorsal`: UUIDv5 sobre qué clave natural. Cambia el valor del `id`, no la lógica de negocio.
-- **Si `lecturaHuerfana` escribe una fila por lectura** a la cola de subida o se agrupa. Hoy es una fila por lectura.
+- La conexión a PowerSync (`connect()` y el token): la instancia de `PowerSyncDatabase` y su conector se definen aparte.

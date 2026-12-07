@@ -1,6 +1,8 @@
 //backend/src/services/entregaKit.service.ts
 import { prisma } from "../config/prisma";
 import type { EstadoCarrera, Prisma } from "../generated/prisma/client";
+import { actualizar as actualizarFila, eliminarDonde, insertar } from "../db/escritura";
+import { ejecutorDe } from "../db/ejecutorPrisma";
 import { ErrorNoEncontrado } from "../errors/errorNoEncontrado.error";
 import { ErrorReglaDeNegocio } from "../errors/errorReglaDeNegocio.error";
 import { toEntregaKitDto, toEntregaRecienteDto, toCorredorEntregaKitDto, type EntregaKitDTO, type EntregaRecienteDTO, type CorredorEntregaKitDTO,} from "../dtos/dorsal.dto";
@@ -85,7 +87,7 @@ export function motivosNoHabilitado(i: InscripcionParaEntrega): string[] {
 // Casos de uso
 
 export async function entregarKit(inscripcionId: string, datos: EntregarKit, usuarioId: string): Promise<EntregaKitDTO> {
-    return prisma.$transaction(async (tx) => {
+    const entregaId = await prisma.$transaction(async (tx) => {
         const inscripcion = await tx.inscripcion.findUnique({
             where: { id: inscripcionId },
             include: inscripcionParaEntregaInclude,
@@ -111,18 +113,16 @@ export async function entregarKit(inscripcionId: string, datos: EntregarKit, usu
 
         if (datos.chipNumero !== undefined) await asociarChip(tx, dorsal, datos.chipNumero);
 
-        const entrega = await tx.entregaKit.create({
-            data: { inscripcionId, dorsalId: dorsal.id },
-            include: conDorsal,
-        });
-        await tx.inscripcion.update({ where: { id: inscripcionId }, data: { estado: "Confirmada" } });
+        const ejecutor = ejecutorDe(tx);
+        const entrega = await insertar(ejecutor, "EntregaKit", { inscripcionId, dorsalId: dorsal.id });
+        await actualizarFila(ejecutor, "Inscripcion", inscripcionId, { estado: "Confirmada" });
 
         const carreraId = inscripcion.distanciaCarrera.idCarrera;
         await registrarModificacion(tx, {
             usuarioId,
             carreraId,
             entidad: "EntregaKit",
-            entidadId: entrega.id,
+            entidadId: String(entrega.id),
             accion: "Creacion",
             cambios: [
                 { campo: "dorsal", anterior: null, nuevo: datos.numero },
@@ -138,8 +138,10 @@ export async function entregarKit(inscripcionId: string, datos: EntregarKit, usu
             cambios: [{ campo: "estado", anterior: inscripcion.estado, nuevo: "Confirmada" }],
         });
 
-        return toEntregaKitDto(entrega);
+        return String(entrega.id);
     });
+
+    return toEntregaKitDto(await prisma.entregaKit.findUniqueOrThrow({ where: { id: entregaId }, include: conDorsal }));
 }
 
 export async function obtenerEntrega(inscripcionId: string): Promise<EntregaKitDTO> {
@@ -169,8 +171,9 @@ export async function deshacerEntrega(inscripcionId: string, usuarioId: string):
     // El Dorsal y su Chip se conservan: son piezas físicas reutilizables
     const entregaKit = inscripcion.entregaKit; // ya se verificó arriba que existe
     await prisma.$transaction(async (tx) => {
-        await tx.entregaKit.delete({ where: { inscripcionId } });
-        await tx.inscripcion.update({ where: { id: inscripcionId }, data: { estado: "Pagada" } });
+        const ejecutor = ejecutorDe(tx);
+        await eliminarDonde(ejecutor, "EntregaKit", { inscripcionId });
+        await actualizarFila(ejecutor, "Inscripcion", inscripcionId, { estado: "Pagada" });
 
         const carreraId = inscripcion.distanciaCarrera.idCarrera;
         await registrarModificacion(tx, {

@@ -11,6 +11,9 @@ import { clasificacionInclude, toClasificacionDto, type ClasificacionDTO, type C
 import { toPaginaDto, type PaginaDTO } from "../dtos/pagina.dto";
 import type { FiltrosClasificacion, RegistrarResultado } from "../validations/clasificacion.validations";
 import * as reglas from "./clasificacion.reglas";
+import { actualizar as actualizarFila, esViolacionDeUnicidad, insertar, insertarVarias } from "../db/escritura";
+import { ejecutorDe } from "../db/ejecutorPrisma";
+import { idDeterministico } from "../db/ids";
 import { registrarModificacion } from "./registroModificacion.service";
 import { notificarClasificacionActualizada } from "../events/clasificacion.events";
 
@@ -81,13 +84,25 @@ export async function sincronizarPendientes(carreraId: string): Promise<number> 
     if (faltantes.length === 0) return 0;
 
     try {
-        const { count } = await prisma.clasificacion.createMany({
-            data: faltantes.map((inscripcion) => ({ inscripcionId: inscripcion.id })),
+        // Se vuelve a mirar dentro de la transacción: otra request pudo crear alguna entre la consulta y la escritura
+        return await prisma.$transaction(async (tx) => {
+            const existentes = await tx.clasificacion.findMany({
+                where: { inscripcionId: { in: faltantes.map((inscripcion) => inscripcion.id) } },
+                select: { inscripcionId: true },
+            });
+            const yaCreadas = new Set(existentes.map((clasificacion) => clasificacion.inscripcionId));
+            const aCrear = faltantes.filter((inscripcion) => !yaCreadas.has(inscripcion.id));
+
+            // Id determinístico: la misma inscripción da siempre la misma clasificación
+            await insertarVarias(ejecutorDe(tx), "Clasificacion", aCrear.map((inscripcion) => ({
+                id: idDeterministico("Clasificacion", inscripcion.id),
+                inscripcionId: inscripcion.id,
+            })));
+            return aCrear.length;
         });
-        return count;
     } catch (error) {
         // Otra request ya las creó en simultáneo
-        if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") return 0;
+        if (esViolacionDeUnicidad(error)) return 0;
         throw error;
     }
 }
@@ -155,7 +170,7 @@ export async function obtenerPorId(id: string): Promise<ClasificacionDTO> {
 
 // Cambio manual de estado (por ejemplo, descalificar a un corredor)
 export async function cambiarEstado(id: string, nuevoEstado: EstadoClasificacion, usuarioId: string): Promise<ClasificacionDTO> {
-    const { dto, carreraId } = await prisma.$transaction(async (tx) => {
+    const carreraId = await prisma.$transaction(async (tx) => {
         const clasificacion = await tx.clasificacion.findUnique({
             where: { id },
             include: {
@@ -174,7 +189,7 @@ export async function cambiarEstado(id: string, nuevoEstado: EstadoClasificacion
             const cambio = reglas.evaluarCambioEstado(clasificacion.estado, nuevoEstado, clasificacion.resultado !== null);
             if (!cambio.permitido) throw new ErrorReglaDeNegocio(cambio.motivo);
 
-            await tx.clasificacion.update({ where: { id }, data: { estado: nuevoEstado } });
+            await actualizarFila(ejecutorDe(tx), "Clasificacion", id, { estado: nuevoEstado });
 
             await registrarModificacion(tx, {
                 usuarioId,
@@ -186,10 +201,10 @@ export async function cambiarEstado(id: string, nuevoEstado: EstadoClasificacion
             });
         }
 
-        const actualizada = await tx.clasificacion.findUniqueOrThrow({ where: { id }, include: clasificacionInclude });
-        return { dto: toClasificacionDto(actualizada), carreraId: carrera.id };
+        return carrera.id;
     });
 
+    const dto = toClasificacionDto(await prisma.clasificacion.findUniqueOrThrow({ where: { id }, include: clasificacionInclude }));
     notificarClasificacionActualizada({ carreraId });
     return dto;
 }
@@ -202,7 +217,7 @@ export async function registrarResultado(
     usuarioId: string,
     ahora: Date = new Date()
 ): Promise<ClasificacionDTO> {
-        const { dto, carreraId } = await prisma.$transaction(async (tx) => {
+    const carreraId = await prisma.$transaction(async (tx) => {
         const clasificacion = await tx.clasificacion.findUnique({
             where: { id },
             include: {
@@ -279,19 +294,24 @@ export async function registrarResultado(
 
         const estadoResultado = datos.estado ?? clasificacion.resultado?.estado ?? "Oficial";
 
-        const resultadoGuardado = await tx.resultado.upsert({
-            where: { clasificacionId: id },
-            create: { clasificacionId: id, tiempoLlegada, puestoGeneral: datos.puestoGeneral, estado: estadoResultado },
-            update: { tiempoLlegada, puestoGeneral: datos.puestoGeneral, estado: estadoResultado },
-        });
-        await tx.clasificacion.update({ where: { id }, data: { estado: "Finalizo" } });
+        // Una sola fila por clasificación (unique clasificacionId): se usa lo que ya se leyó en esta transacción
+        const ejecutor = ejecutorDe(tx);
+        const valoresResultado = { tiempoLlegada, puestoGeneral: datos.puestoGeneral, estado: estadoResultado };
+        let resultadoId: string;
+        if (clasificacion.resultado) {
+            resultadoId = clasificacion.resultado.id;
+            await actualizarFila(ejecutor, "Resultado", resultadoId, valoresResultado, { ahora });
+        } else {
+            resultadoId = String((await insertar(ejecutor, "Resultado", { id: idDeterministico("Resultado", id), clasificacionId: id, ...valoresResultado }, { ahora })).id);
+        }
+        await actualizarFila(ejecutor, "Clasificacion", id, { estado: "Finalizo" }, { ahora });
 
         // Trazabilidad: qué cambió en el resultado y en el estado de la clasificación
         await registrarModificacion(tx, {
             usuarioId,
             carreraId: carrera.id,
             entidad: "Resultado",
-            entidadId: resultadoGuardado.id,
+            entidadId: resultadoId,
             accion: clasificacion.resultado ? "Modificacion" : "Creacion",
             cambios: [
                 { campo: "tiempoLlegada", anterior: clasificacion.resultado?.tiempoLlegada, nuevo: tiempoLlegada },
@@ -310,10 +330,10 @@ export async function registrarResultado(
             ahora,
         });
 
-        const actualizada = await tx.clasificacion.findUniqueOrThrow({ where: { id }, include: clasificacionInclude });
-        return { dto: toClasificacionDto(actualizada), carreraId: carrera.id };
+        return carrera.id;
     });
 
+    const dto = toClasificacionDto(await prisma.clasificacion.findUniqueOrThrow({ where: { id }, include: clasificacionInclude }));
     notificarClasificacionActualizada({ carreraId });
     return dto;
 }
