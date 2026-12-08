@@ -82,8 +82,8 @@ const Resultados: React.FC = () => {
         const puestoNum = typeof atleta.puesto === 'number' ? atleta.puesto : Number(atleta.puesto);
         const colorPuesto =
           puestoNum === 1 ? '#16a34a' :
-          puestoNum === 2 ? '#0d9488' :
-          puestoNum === 3 ? '#ca8a04' : '';
+            puestoNum === 2 ? '#0d9488' :
+              puestoNum === 3 ? '#ca8a04' : '';
         return (
           <strong style={{ color: colorPuesto }}>
             {atleta.puesto}
@@ -135,8 +135,8 @@ const Resultados: React.FC = () => {
         );
       },
     },
-    { titulo: 'T. NETO', key: 'tiempoNeto', render: (atleta) => <span className="text-secondary text-end d-block">{atleta.tiempoNeto}</span> },
-    { titulo: 'T. OFICIAL', key: 'tiempoOficial', render: (atleta) => <strong className="text-end d-block">{atleta.tiempoOficial}</strong> },
+    { titulo: 'T. NETO', key: 'tiempoNeto', alinear: 'right', render: (atleta) => <span className="text-secondary text-end d-block">{atleta.tiempoNeto}</span> },
+    { titulo: 'T. OFICIAL', key: 'tiempoOficial', alinear: 'right', render: (atleta) => <strong className="text-end d-block">{atleta.tiempoOficial}</strong> },
   ];
 
   // FUNCIONES DE EXPORTACIÓN
