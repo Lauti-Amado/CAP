@@ -1,7 +1,7 @@
 //frontend/src/pages/certificados/Certificates.tsx
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
-import { Award, Eye, FilePenLine, Plus, Save, Trash2, X, ZoomIn, ZoomOut } from 'lucide-react'
-import { Alert, Badge, Button, ButtonGroup, Card, Col, Form, ListGroup, Row, Spinner } from 'react-bootstrap'
+import { Award, Eye, FilePenLine, Plus, Save, Trash2, X } from 'lucide-react'
+import { Alert, Badge, Button, Card, Col, Form, ListGroup, Row, Spinner } from 'react-bootstrap'
 import { certificatePreview, crearPlantillaNueva, dynamicFields, type CertificateTemplate } from './certificateData'
 import ConfirmacionModal from '../../components/modales/ConfirmacionModal'
 import { ApiError } from '../../services/apiService'
@@ -373,11 +373,6 @@ function CertificateEditor({ initial, onClose }: { initial: CertificateTemplate;
           <div className="w-100">
             <CertificateCanvas template={template} editor />
           </div>
-          <ButtonGroup size="sm" className="position-absolute bottom-0 end-0 m-3 bg-white">
-            <Button variant="outline-secondary" aria-label="Alejar"><ZoomOut size={13} /></Button>
-            <Button variant="outline-secondary" disabled>85%</Button>
-            <Button variant="outline-secondary" aria-label="Acercar"><ZoomIn size={13} /></Button>
-          </ButtonGroup>
         </Col>
       </Row>
     </div>
