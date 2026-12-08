@@ -83,3 +83,20 @@ export type RegistrarResultadoBody = {
   tiempoLlegada?: number | null
   estado?: string
 }
+
+export type FilaImportacionResultado = {
+  filaNumero: number
+  puesto?: number | null
+  dorsal?: string | null
+  dni?: string | null
+  tiempoLlegada?: number | null
+}
+
+export type ImportarResultadosBody = {
+  distancia?: number
+  filas: FilaImportacionResultado[]
+}
+
+export type ImportarResultadosResponse = {
+  importados: number
+}

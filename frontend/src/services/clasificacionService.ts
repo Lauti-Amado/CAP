@@ -5,6 +5,8 @@ import type {
   ClasificacionTiempoRealDTO,
   EstadoManualClasificacion,
   FiltrosClasificacion,
+  ImportarResultadosBody,
+  ImportarResultadosResponse,
   PaginaClasificacion,
   RegistrarResultadoBody,
 } from '../types/clasificacionApi'
@@ -79,6 +81,17 @@ export function registrarResultadoClasificacion(
 ): Promise<ClasificacionDTO> {
   return apiFetch<ClasificacionDTO>(`/clasificaciones/${id}/resultado`, {
     method: 'PUT',
+    body: JSON.stringify(datos),
+  })
+}
+
+/** Importa masivamente tiempos / resultados desde un archivo Excel parseado */
+export function importarResultadosClasificacion(
+  carreraId: string,
+  datos: ImportarResultadosBody
+): Promise<ImportarResultadosResponse> {
+  return apiFetch<ImportarResultadosResponse>(`/carreras/${carreraId}/clasificacion/importar`, {
+    method: 'POST',
     body: JSON.stringify(datos),
   })
 }

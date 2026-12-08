@@ -9,7 +9,7 @@ import { ErrorNoEncontrado } from "../errors/errorNoEncontrado.error";
 import { ErrorReglaDeNegocio } from "../errors/errorReglaDeNegocio.error";
 import { clasificacionInclude, toClasificacionDto, type ClasificacionDTO, type ClasificacionTiempoRealDTO} from "../dtos/clasificacion.dto";
 import { toPaginaDto, type PaginaDTO } from "../dtos/pagina.dto";
-import type { FiltrosClasificacion, RegistrarResultado } from "../validations/clasificacion.validations";
+import type { FiltrosClasificacion, ImportarResultados, RegistrarResultado } from "../validations/clasificacion.validations";
 import * as reglas from "./clasificacion.reglas";
 import { actualizar as actualizarFila, esViolacionDeUnicidad, insertar, insertarVarias } from "../db/escritura";
 import { enCola, escribir } from "../db/transaccion";
@@ -332,4 +332,83 @@ export async function registrarResultado(
     const dto = toClasificacionDto(await prisma.clasificacion.findUniqueOrThrow({ where: { id }, include: clasificacionInclude }));
     notificarClasificacionActualizada({ carreraId });
     return dto;
+}
+
+// Importación masiva de resultados/tiempos desde Excel (por DNI/Dorsal o por posición->puesto)
+export async function importarResultados(
+    carreraId: string,
+    datos: ImportarResultados
+): Promise<{ importados: number }> {
+    const carrera = await carreraConClasificaciones(carreraId);
+    if (!reglas.carreraAdmiteClasificacion(carrera.estado)) {
+        throw new ErrorReglaDeNegocio("La carrera no está en curso ni finalizada.");
+    }
+
+    const importados = await prisma.$transaction(async (tx) => {
+        const clasificaciones = await tx.clasificacion.findMany({
+            where: deCarrera(carreraId),
+            select: {
+                id: true,
+                estado: true,
+                resultado: {
+                    select: {
+                        puestoGeneral: true,
+                        tiempoLlegada: true,
+                        estado: true,
+                    },
+                },
+                inscripcion: {
+                    select: {
+                        estado: true,
+                        idDistancia: true,
+                        distanciaCarrera: { select: { distancia: { select: { kilometraje: true } } } },
+                        corredor: { select: { persona: { select: { dni: true } } } },
+                        entregaKit: { select: { dorsal: { select: { numero: true } } } },
+                    },
+                },
+            },
+        });
+
+        const paraImportar: reglas.ClasificacionParaImportar[] = clasificaciones.map((c) => ({
+            id: c.id,
+            estado: c.estado,
+            idDistancia: c.inscripcion.idDistancia,
+            kilometraje: c.inscripcion.distanciaCarrera.distancia.kilometraje,
+            inscripcionEstado: c.inscripcion.estado,
+            dorsal: c.inscripcion.entregaKit?.dorsal.numero ?? null,
+            dni: c.inscripcion.corredor.persona.dni,
+            resultado: c.resultado,
+        }));
+
+        const plan = reglas.planificarImportacionResultados(paraImportar, datos.filas, datos.distancia);
+        if (!plan.ok) {
+            throw new ErrorReglaDeNegocio(plan.motivo);
+        }
+
+        for (const op of plan.operaciones) {
+            await tx.resultado.upsert({
+                where: { clasificacionId: op.clasificacionId },
+                create: {
+                    clasificacionId: op.clasificacionId,
+                    puestoGeneral: op.puestoGeneral,
+                    tiempoLlegada: op.tiempoLlegada,
+                    estado: op.estadoResultado,
+                },
+                update: {
+                    puestoGeneral: op.puestoGeneral,
+                    tiempoLlegada: op.tiempoLlegada,
+                    estado: op.estadoResultado,
+                },
+            });
+            await tx.clasificacion.update({
+                where: { id: op.clasificacionId },
+                data: { estado: "Finalizo" },
+            });
+        }
+
+        return plan.operaciones.length;
+    }, { timeout: 30_000 });
+
+    notificarClasificacionActualizada({ carreraId });
+    return { importados };
 }

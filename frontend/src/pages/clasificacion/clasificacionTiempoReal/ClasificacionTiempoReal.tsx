@@ -1,6 +1,6 @@
 //frontend/src/pages/clasificacion/clasificacionTiempoReal/ClasificacionTiempoReal.tsx
 
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Alert,
@@ -19,6 +19,7 @@ import {
   Layers,
   Pencil,
   Search,
+  Upload,
   UserMinus,
   UserX,
 } from 'lucide-react'
@@ -37,10 +38,12 @@ import { useClasificacionEnVivo } from '../../../hooks/useClasificacionEnVivo'
 
 import {
   cambiarEstadoClasificacion,
+  importarResultadosClasificacion,
   obtenerClasificacionTiempoReal,
   type ClasificacionDTO,
   type ClasificacionTiempoRealDTO,
 } from '../../../services/clasificacionService'
+import { parsearExcelResultados } from '../../../utils/importarResultadosExcel'
 
 import type {
   LlegadaAtleta,
@@ -154,6 +157,8 @@ const ClasificacionTiempoReal: React.FC = () => {
   const [aviso, setAviso] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [cargando, setCargando] = useState(true)
+  const [importando, setImportando] = useState(false)
+  const inputArchivoRef = useRef<HTMLInputElement | null>(null)
 
   // `silencioso`: recarga sin mostrar el indicador de carga (actualizaciones en vivo)
   const cargarDatos = useCallback(async (silencioso = false) => {
@@ -296,6 +301,35 @@ const ClasificacionTiempoReal: React.FC = () => {
     }
   }
 
+  const handleImportarTiempos = async (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const archivo = event.target.files?.[0]
+    event.target.value = ''
+    if (!archivo || !carreraId) return
+
+    setImportando(true)
+    setError(null)
+    setAviso(null)
+
+    try {
+      const filas = await parsearExcelResultados(archivo)
+      const res = await importarResultadosClasificacion(carreraId, { filas })
+      await cargarDatos()
+      setAviso(
+        `Se importaron ${res.importados} tiempo${res.importados === 1 ? '' : 's'} correctamente.`
+      )
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudieron importar los tiempos desde el archivo Excel.'
+      )
+    } finally {
+      setImportando(false)
+    }
+  }
+
   const termino = busqueda.toLowerCase().trim()
 
   const llegadasFiltradas = llegadas.filter((llegada) =>
@@ -427,9 +461,30 @@ const ClasificacionTiempoReal: React.FC = () => {
               onClick={() => setMostrarCargaManual(true)}
             >
               <Pencil size={15} aria-hidden="true" />
-              Cargar tiempo manual
+              Cargar puesto manual
             </Button>
           )}
+
+          <input
+            ref={inputArchivoRef}
+            type="file"
+            accept=".xlsx,.xls,.csv"
+            className="d-none"
+            onChange={(e) => void handleImportarTiempos(e)}
+          />
+          <Button
+            variant="outline-success"
+            className="d-inline-flex align-items-center gap-2"
+            disabled={!carreraId || importando}
+            onClick={() => inputArchivoRef.current?.click()}
+          >
+            {importando ? (
+              <Spinner animation="border" size="sm" aria-hidden="true" />
+            ) : (
+              <Upload size={15} aria-hidden="true" />
+            )}
+            {importando ? 'Importando tiempos...' : 'Importar tiempos'}
+          </Button>
 
           <Button
             variant="outline-secondary"

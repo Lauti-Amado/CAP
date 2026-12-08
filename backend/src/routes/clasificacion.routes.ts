@@ -4,7 +4,7 @@ import * as clasificacionController from "../controllers/clasificacion.controlle
 import { authenticate, authorize } from "../middlewares/auth.middleware";
 import { validate, validateParams } from "../middlewares/validate.middleware";
 import { idParamSchema } from "../validations/id.validations";
-import { cambiarEstadoClasificacionSchema, registrarResultadoSchema } from "../validations/clasificacion.validations";
+import { cambiarEstadoClasificacionSchema, importarResultadosSchema, registrarResultadoSchema } from "../validations/clasificacion.validations";
 
 const router = Router();
 
@@ -34,5 +34,9 @@ router.patch("/clasificaciones/:id",
 //PUT resultado (tiempo, puesto y estado) de una clasificación
 router.put("/clasificaciones/:id/resultado",
     ...protegido, validateParams(idParamSchema), validate(registrarResultadoSchema), clasificacionController.putResultado);
+
+//POST importar tiempos / resultados masivos desde Excel
+router.post("/carreras/:id/clasificacion/importar",
+    ...protegido, validateParams(idParamSchema), validate(importarResultadosSchema), clasificacionController.postImportar);
 
 export default router;

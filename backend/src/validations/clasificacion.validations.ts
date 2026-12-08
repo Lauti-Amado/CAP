@@ -43,6 +43,21 @@ export const registrarResultadoSchema = z.object({
     estado: z.enum(EstadoResultado).optional(),
 }).strict();
 
+export const filaImportacionResultadoSchema = z.object({
+    filaNumero: z.number().int().positive(),
+    puesto: z.number().int().positive().max(INT_MAX).nullable().optional(),
+    dorsal: z.string().trim().max(50).nullable().optional(),
+    dni: z.string().trim().max(30).nullable().optional(),
+    tiempoLlegada: z.number().int().positive().max(INT_MAX).nullable().optional(),
+}).strict();
+
+export const importarResultadosSchema = z.object({
+    distancia: z.number().positive().optional(),
+    filas: z.array(filaImportacionResultadoSchema).min(1, "El archivo no contiene filas para importar.").max(5000),
+}).strict();
+
 export type FiltrosClasificacion = z.infer<typeof clasificacionCarreraQuerySchema>;
 export type CambiarEstadoClasificacion = z.infer<typeof cambiarEstadoClasificacionSchema>;
 export type RegistrarResultado = z.infer<typeof registrarResultadoSchema>;
+export type FilaImportacionResultado = z.infer<typeof filaImportacionResultadoSchema>;
+export type ImportarResultados = z.infer<typeof importarResultadosSchema>;
