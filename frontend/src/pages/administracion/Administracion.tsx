@@ -6,6 +6,7 @@ import { Award, Cpu, GitMerge, KeyRound, Pencil, Shapes, UserCog, type LucideIco
 import type { EstadoUsuario, RolUsuario, UsuarioAdministracion } from '../../types/administracion'
 import { listarUsuarios } from '../../services/usuarioGestionService'
 import ClavesRespaldoModal from '../../components/modales/ClavesRespaldoModal'
+import { useDniDuplicados } from '../../hooks/useDniDuplicados'
 
 type Atajo = {
   titulo: string
@@ -13,6 +14,8 @@ type Atajo = {
   icon: LucideIcon
   path?: string // sin path = pantalla todavía no creada
 }
+
+const RUTA_PERSONAS_DUPLICADAS = '/administrador/configuraciones/personas-duplicadas'
 
 const atajos: Atajo[] = [
   {
@@ -37,7 +40,7 @@ const atajos: Atajo[] = [
     titulo: 'Personas duplicadas',
     descripcion: 'Fusión de personas con el mismo DNI.',
     icon: GitMerge,
-    path: '/administrador/configuraciones/personas-duplicadas',
+    path: RUTA_PERSONAS_DUPLICADAS,
   },
 ]
 
@@ -55,6 +58,7 @@ const celda = 'px-3 py-3'
 
 function Administracion() {
   const navigate = useNavigate()
+  const dniDuplicados = useDniDuplicados()
   const [mostrarClaves, setMostrarClaves] = useState(false)
   const [paginaActual, setPaginaActual] = useState(1)
   const [usuarios, setUsuarios] = useState<UsuarioAdministracion[]>([])
@@ -101,21 +105,33 @@ function Administracion() {
           ACCESOS
       ========================= */}
       <Row as="section" xs={1} sm={2} lg={4} className="g-3 mb-3" aria-label="Accesos de administración">
-        {atajos.map(({ titulo, descripcion, icon: Icon, path }) => (
+        {atajos.map(({ titulo, descripcion, icon: Icon, path }) => {
+          // El detector avisa cuántos DNI están repetidos; la fusión se hace en la pantalla de destino
+          const aviso = path === RUTA_PERSONAS_DUPLICADAS ? dniDuplicados : 0
+
+          return (
           <Col key={titulo}>
             <Button
               variant="light"
               className="border shadow-sm h-100 w-100 p-3 text-start"
               onClick={() => path && navigate(path)}
             >
-              <span className="d-inline-flex rounded bg-primary-subtle text-primary p-2 mb-3">
-                <Icon size={18} aria-hidden="true" />
+              <span className="d-flex justify-content-between align-items-start mb-3">
+                <span className="d-inline-flex rounded bg-primary-subtle text-primary p-2">
+                  <Icon size={18} aria-hidden="true" />
+                </span>
+                {aviso > 0 && (
+                  <Badge pill bg="warning" text="dark" title={`${aviso} DNI con más de una persona`}>
+                    {aviso} para revisar
+                  </Badge>
+                )}
               </span>
               <span className="d-block h6 fw-bold mb-1">{titulo}</span>
               <span className="d-block text-secondary small">{descripcion}</span>
             </Button>
           </Col>
-        ))}
+          )
+        })}
       </Row>
 
       {/* =========================
