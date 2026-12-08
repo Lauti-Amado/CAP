@@ -25,7 +25,6 @@ import personaFusionRoutes from './routes/personaFusion.routes'
 import sincronizacionRoutes from './routes/sincronizacion.routes'
 import { registrarListenerResultadosCategoria } from "./listeners/resultadoCategoria.listener";
 import { registrarListenerClasificacionEnVivo } from "./listeners/clasificacionEnVivo.listener";
-import { iniciarMantenimientoClaves } from "./jobs/claveRespaldo.job";
 
 const isProduction = process.env.NODE_ENV === "production" || process.env.IS_PACKAGED === "true";
 
@@ -87,6 +86,5 @@ app.use(errorHandler);
 
 registrarListenerResultadosCategoria();
 registrarListenerClasificacionEnVivo();
-iniciarMantenimientoClaves();
 
 export default app
