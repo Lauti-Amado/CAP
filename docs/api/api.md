@@ -1,5 +1,5 @@
 # API
-Actualmente, el backend tiene conectadas las rutas de autenticación bajo el prefijo `/api/auth`, definidas en `usuario.routes.ts`. Los endpoints de carreras, corredores, inscripciones, entrega de kits, clasificación y datos auxiliares documentados en este README representan las rutas previstas para el desarrollo. Para implementarlas, será necesario incorporar las rutas, los controladores y los servicios correspondientes. Por lo tanto, los endpoints propuestos no deben considerarse implementados hasta que se encuentren integrados en el backend.
+El backend expone todas las rutas bajo el prefijo `/api`, montadas en `backend/src/app.ts` y definidas en `backend/src/routes/`. La lista completa, con permisos y parámetros, está en [`endpoints.md`](endpoints.md) y refleja lo que está implementado.
 
 ## Convención de endpoints de la API
 
@@ -35,6 +35,5 @@ Para consultar un recurso específico, se utilizará su identificador en la ruta
 
 - Mantener una nomenclatura uniforme en todos los módulos.
 
-- Documentar los parámetros, las respuestas y los permisos correspondientes a cada endpoint a medida que se implementen.
-
-Importante: las rutas de esta sección son propuestas de diseño y no implican que los endpoints ya estén implementados.
+- Documentar los parámetros, las respuestas y los permisos de cada endpoint en `endpoints.md` en el mismo commit que lo agrega.
+- Las acciones que no son un simple CRUD llevan el verbo como último tramo (por ejemplo `POST /api/carreras/{id}/iniciar` o `POST /api/personas-duplicadas/{dni}/fusionar`).

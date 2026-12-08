@@ -56,19 +56,33 @@ Los atributos del Corredor (`fechaNacimiento`, `sexo`, `discapacidad`) se toman 
 3. En la siguiente descarga llega la canónica; el sistema local la detecta y ejecuta la fusión local.
 
 ### Implementación local
-Está en `backend/src/rules/fusionPersonas.rules.ts` y `backend/src/services/personaFusion.service.ts`.
+Está en `backend/src/rules/fusionPersonas.rules.ts`, `backend/src/rules/fusionSentencias.rules.ts`, `backend/src/utils/ejecutarSentencias.util.ts`, `backend/src/utils/ejecutarFusion.util.ts` y `backend/src/services/personaFusion.service.ts`.
 
 - **Detector:** `buscarDnisDuplicados()` agrupa las Personas por `dni` y devuelve las que aparecen más de una vez.
-- **Foto de cada Persona:** `cargarResumenPersona(tx, id)` lee la Persona con su usuario, corredor, afiliación, aptos médicos, inscripciones (con su kit entregado) y los corredores que la tienen como contacto de emergencia.
-- **Plan:** `planificarFusion(canonica, duplicada)` es una función pura. Recibe esas dos fotos y devuelve la lista ordenada de operaciones (`repuntar`, `eliminar`, `conflicto`), sin tocar la base. Si el plan contiene algún `conflicto`, no se ejecuta ninguna operación (`tieneConflictos`). Las eliminaciones van siempre al final y la Persona duplicada es lo último.
-- **Tests:** `backend/tests/fusionPersonas.rules.test.ts` (14 casos; se ejecutan con `npm test`).
+- **Foto de cada Persona:** `cargarResumenPersona(tx, id)` lee la Persona con su usuario, corredor, afiliación, aptos médicos, inscripciones (con su kit, clasificación, certificado y compra) y los corredores que la tienen como contacto de emergencia.
+- **Plan:** `planificarFusion(canonica, duplicada, resoluciones)` es una función pura que devuelve la lista ordenada de operaciones (`repuntar`, `eliminar`, `descartarInscripcion`, `conflicto`). Si el plan contiene algún `conflicto`, no se ejecuta ninguna operación (`tieneConflictos`). Las eliminaciones van al final y la Persona duplicada es lo último.
+- **Sentencias:** `aSentencias(plan, ahora)` convierte el plan en SQL (`UPDATE` y `DELETE`, ambos con `RETURNING "id"`). Solo acepta las tablas y campos de una lista fija y completa `fechaHoraModificacion` (mismo formato de fecha que `db/escritura.ts`) en `Usuario`, `Inscripcion` y `Compra`, que son las tablas tocadas que la tienen. Rechaza un plan con conflictos.
+- **Ejecución:** `ejecutarSentencias(ejecutor, sentencias)` usa el `Ejecutor` de `db/escritura.ts`, corre las sentencias en orden y lanza un error si alguna no devuelve exactamente una fila. Dentro de una transacción (hoy Prisma, después `writeTransaction` del SDK), eso revierte todo. `ejecutarFusion(ejecutor, plan, usuarioId)` agrega la trazabilidad de cada inscripción eliminada.
+- **Tests:** `backend/tests/` (incluye fusiones completas contra un SQLite real; se ejecutan con `npm test`).
 
-Motivos de conflicto: `AMBAS_TIENEN_USUARIO`, `AMBOS_SON_SOCIOS`, `INSCRIPCION_REPETIDA_EN_CARRERA` (con la inscripción sugerida) y `CONTACTO_DE_EMERGENCIA_PROPIO`.
+Motivos de conflicto: `AMBAS_TIENEN_USUARIO`, `AMBOS_SON_SOCIOS`, `INSCRIPCION_REPETIDA_EN_CARRERA` (con la inscripción sugerida), `INSCRIPCION_DESCARTADA_CON_DATOS` y `CONTACTO_DE_EMERGENCIA_PROPIO`.
+
+## Conflictos manuales
+Los resuelven los Administradores. Mientras exista el conflicto, el detector y el plan lo vuelven a calcular, por lo que no hace falta guardarlo en una tabla: un listado de solo lectura para el Administrador lo muestra.
+
+### Resolución de `INSCRIPCION_REPETIDA_EN_CARRERA`
+`@@unique([idCorredor, idCarrera])` impide dejar la inscripción descartada como `Anulada` en el mismo corredor, y la cola de subida de PowerSync es FIFO (una violación de unicidad en la web la frena). Por eso el Administrador elige qué inscripción conserva por carrera (`resoluciones`: `{ [idCarrera]: "canonica" | "duplicada" }`) y la otra se **elimina**:
+
+- Si es una compra `Pago_presencial` (`En_proceso` o `Pagada`): se repone el stock de sus productos y la `Compra` pasa a `Anulada`, igual que `anular()` en `inscripcionGestion.service.ts`. El pago queda registrado en la compra. En las compras web el stock y el reembolso los gestiona el sistema web.
+- Si la inscripción descartada tiene kit entregado, clasificación o certificado, no se elimina: queda como conflicto `INSCRIPCION_DESCARTADA_CON_DATOS` (no hay cascada en las vistas de PowerSync y no se pierden datos en silencio).
+- Se registra en `RegistroModificacion` (acción `Eliminacion`) con el Administrador que resolvió.
+- Si la inscripción conservada era la del corredor duplicado, se repunta después de eliminar la otra.
 
 ## Pendiente
-- **Ejecutor del plan:** escribe con el SDK de PowerSync dentro de una `writeTransaction` (decisión [03], opción A). Depende de la capa de escritura local.
-- **Disparador al sincronizar:** una consulta del detector observada con `db.watch()`. Falta comprobar que avise de los cambios que llegan por sync (decisión [03], verificación 10).
-- **Registro de conflictos manuales:** decidir dónde se guardan hasta que una persona los resuelva.
+- **Capa de escritura local:** el pegamento con `powersync.writeTransaction` depende del refactor de la opción A (decisión [03]).
+- **Disparador (hecho, solo avisa):** `backend/src/sync/detectorDuplicados.ts` corre `buscarDnisDuplicados()` al arrancar el backend (solo con `BASE_LOCAL=powersync`) y cada vez que termina una sincronización (`statusChanged` del SDK con un `lastSyncedAt` nuevo y sin descarga en curso). Nunca fusiona ni modifica datos: deja `dniDuplicados` y `ultimaRevisionDuplicados` en `GET /api/sincronizacion/estado` para que el Administrador vea que hay duplicados y los resuelva desde su pantalla. Probado con una sincronización simulada; **falta comprobar el disparo con un servicio real** (junto con la verificación 10 de [03]). Se puede reemplazar por `db.watch()` si esa verificación resulta bien.
+- **Fusión automática (decisión pendiente):** fusionar sin intervención los casos sin conflicto, como dice el contrato ("el sistema local la detecta y ejecuta la fusión local"), borra datos sin supervisión. Se decide cuando la web ya cumpla su parte del contrato y se vea cómo llegan los duplicados reales.
+- **Pantalla del Administrador:** listar los conflictos y elegir la inscripción a conservar (hoy solo existe la lógica, sin endpoint).
 
 ## A coordinar con la web
 - Implementar el contrato de ambos casos: el vínculo al registrarse una cuenta (caso principal) y la traducción de ids ante un DNI duplicado (caso excepcional).
