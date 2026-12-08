@@ -16,6 +16,9 @@ export type ColorSincronizacion = "gris" | "verde" | "amarillo" | "rojo";
 export type EstadoSincronizacion = DatosSincronizacion & {
     color: ColorSincronizacion;
     ultimaSincronizacion: string | null;
+    // DNI con más de una Persona (el detector solo avisa; la fusión la hace el Administrador)
+    dniDuplicados: number;
+    ultimaRevisionDuplicados: string | null;
 };
 
 // gris: no hay sincronización configurada o nadie inició sesión todavía
