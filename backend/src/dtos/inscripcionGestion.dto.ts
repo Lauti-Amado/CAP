@@ -27,7 +27,7 @@ export type InscripcionListadoDTO = {
     id: string;
     estado: EstadoInscripcion;
     fechaHoraCreacion: Date;
-    corredor: { nombre: string; apellido: string; dni: string };
+    corredor: { nombre: string; apellido: string; dni: string, fechaNacimiento:string | null};
     carrera: { id: string; nombre: string };
     distancia: { kilometraje: number; tipoDistancia: TipoDistancia };
     pago: { pagado: boolean; metodo: MetodoPago };
@@ -127,7 +127,9 @@ export function toInscripcionListadoDto(i: InscripcionListadoPrisma): Inscripcio
         id: i.id,
         estado: i.estado,
         fechaHoraCreacion: i.fechaHoraCreacion,
-        corredor: { nombre: persona.nombre, apellido: persona.apellido, dni: persona.dni },
+        corredor: { nombre: persona.nombre, apellido: persona.apellido, dni: persona.dni, fechaNacimiento: i.corredor.fechaNacimiento
+                ? i.corredor.fechaNacimiento.toISOString()
+                : null,  },
         carrera: { id: carrera.id, nombre: carrera.nombre },
         distancia: { kilometraje: distancia.kilometraje, tipoDistancia: distancia.tipoDistancia },
         pago: { pagado: estaPagada(i.detalleCompra.compra), metodo: i.detalleCompra.compra.metodoPago },
