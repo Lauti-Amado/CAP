@@ -15,6 +15,7 @@ export type InscripcionListadoDTO = {
     nombre: string
     apellido: string
     dni: string
+    fechaNacimiento: string | null
   }
   carrera: {
     id: string

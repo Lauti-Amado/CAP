@@ -216,10 +216,14 @@ function Inscripciones() {
       render: (inscripcion) => inscripcion.distancia.tipoDistancia,
     },
     {
-      titulo: 'Fecha',
-      key: 'fechaHoraCreacion',
+      titulo: 'Fecha de nacimiento',
+      key: 'fechaNacimiento',
       render: (inscripcion) =>
-        new Date(inscripcion.fechaHoraCreacion).toLocaleDateString('es-AR'),
+        inscripcion.corredor.fechaNacimiento
+          ? new Date(inscripcion.corredor.fechaNacimiento).toLocaleDateString('es-AR', {
+              timeZone: 'UTC',
+            })
+          : '-',
     },
     {
       titulo: 'Pago',
