@@ -166,6 +166,7 @@ export default function GrandPrix() {
       {
         titulo: 'Puntos Totales',
         key: 'points',
+        alinear: 'right',
         render: (runner) => (
           <div className="text-end">
             <strong style={{ color: '#06763d', fontSize: '0.8rem' }}>
