@@ -1,5 +1,6 @@
-//backend/tests/seed.powersync.test.ts
-// El seed corre sobre una base creada por PowerSync (BASE_LOCAL=powersync) y es idempotente: Prisma lee, el SDK escribe.
+// backend/tests/seed.powersync.test.ts
+// El seed unificado corre sobre una base creada por PowerSync (BASE_LOCAL=powersync), cubre todos
+// los estados del dominio usando los services del proyecto y es 100% idempotente.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -10,7 +11,8 @@ const carpeta = mkdtempSync(path.join(os.tmpdir(), "cap-seed-"));
 process.env.DATABASE_URL = `file:${path.join(carpeta, "local.db")}`;
 process.env.BASE_LOCAL = "powersync";
 process.env.JWT_SECRET ??= "test";
-process.env.CLAVES_RESPALDO_SECRET ??= "test";
+process.env.CLAVES_RESPALDO_SECRET ??= "00".repeat(32);
+process.env.BACKUP_DIR = path.join(carpeta, "backups");
 
 let prisma: typeof import("../src/config/prisma.js").prisma;
 let detener: () => Promise<void>;
@@ -33,33 +35,92 @@ after(async () => {
 async function conteos() {
     return {
         personas: await prisma.persona.count(),
+        corredores: await prisma.corredor.count(),
         usuarios: await prisma.usuario.count(),
         roles: await prisma.usuarioRol.count(),
+        afiliaciones: await prisma.afiliacion.count(),
+        aptosMedicos: await prisma.aptoMedico.count(),
         carreras: await prisma.carrera.count(),
+        ejecuciones: await prisma.ejecucionCarrera.count(),
         distanciasCarrera: await prisma.distanciaCarrera.count(),
         inscripciones: await prisma.inscripcion.count(),
         compras: await prisma.compra.count(),
+        comprobantes: await prisma.comprobante.count(),
+        entregasKit: await prisma.entregaKit.count(),
+        dorsales: await prisma.dorsal.count(),
+        chips: await prisma.chip.count(),
+        lectoresRfid: await prisma.lectorRFID.count(),
+        lecturasRfid: await prisma.lecturaRFID.count(),
+        lecturasHuerfanas: await prisma.lecturaHuerfana.count(),
+        clasificaciones: await prisma.clasificacion.count(),
         resultados: await prisma.resultado.count(),
+        resultadosCategoria: await prisma.resultadoCategoria.count(),
+        certificados: await prisma.certificadoCarrera.count(),
+        plantillas: await prisma.plantillaCertificado.count(),
         variantes: await prisma.productoVariante.count(),
+        categorias: await prisma.categoria.count(),
         criterios: await prisma.criterioCategoria.count(),
+        registrosModificacion: await prisma.registroModificacion.count(),
     };
 }
 
-test("el seed completa la base y Prisma lee lo que escribió el SDK", async () => {
+test("el seed completa todos los estados del dominio y Prisma lee lo que escribió el SDK", async () => {
     await sembrar();
     const c = await conteos();
-    assert.deepEqual(c, { personas: 9, usuarios: 4, roles: 6, carreras: 3, distanciasCarrera: 7, inscripciones: 5, compras: 5, resultados: 2, variantes: 15, criterios: 17 });
+    assert.ok(c.carreras === 7, `se esperaban 7 carreras (una por estado), hay ${c.carreras}`);
+    assert.ok(c.resultados >= 35, `se esperaban >= 35 resultados, hay ${c.resultados}`);
+    assert.ok(c.resultadosCategoria > 0, "debe generar resultados por categoría en la carrera finalizada");
+    assert.ok(c.lecturasRfid > 0, "debe registrar lecturas RFID de chips");
+    assert.ok(c.lecturasHuerfanas === 2, "debe registrar lecturas RFID huérfanas");
+
+    // Todos los estados de Carrera representados
+    const estadosCarrera = new Set((await prisma.carrera.findMany({ select: { estado: true } })).map((x) => x.estado));
+    assert.deepEqual(
+        estadosCarrera,
+        new Set(["Creada", "Publicada", "Activa", "Entrega_kits", "En_curso", "Finalizada", "Cancelada"])
+    );
+
+    // Todos los estados de Inscripcion representados
+    const estadosInscripcion = new Set(
+        (await prisma.inscripcion.findMany({ select: { estado: true } })).map((x) => x.estado)
+    );
+    assert.deepEqual(estadosInscripcion, new Set(["En_proceso", "Pagada", "Anulada", "Confirmada"]));
+
+    // Todos los estados de Compra representados
+    const estadosCompra = new Set((await prisma.compra.findMany({ select: { estado: true } })).map((x) => x.estado));
+    assert.deepEqual(estadosCompra, new Set(["En_proceso", "Pagada", "Expirada", "Anulada", "Reembolsada"]));
+
+    // Todos los estados de Clasificacion representados
+    const estadosClasificacion = new Set(
+        (await prisma.clasificacion.findMany({ select: { estado: true } })).map((x) => x.estado)
+    );
+    assert.deepEqual(
+        estadosClasificacion,
+        new Set(["Pendiente", "Finalizo", "No_finalizo", "No_largo", "Descalificado"])
+    );
+
+    // Todos los estados de Resultado representados (y casos con y sin tiempo parcial)
+    const resultados = await prisma.resultado.findMany({ select: { estado: true, tiempoLlegada: true } });
+    assert.deepEqual(new Set(resultados.map((r) => r.estado)), new Set(["Oficial", "En_revision"]));
+    assert.ok(resultados.some((r) => r.tiempoLlegada !== null), "debe haber resultados con tiempo");
+    assert.ok(resultados.some((r) => r.tiempoLlegada === null), "debe haber puestos manuales sin tiempo aún");
+
+    // Todos los estados de Usuario y credenciales clave preservadas
+    const estadosUsuario = new Set((await prisma.usuario.findMany({ select: { estado: true } })).map((u) => u.estado));
+    assert.deepEqual(estadosUsuario, new Set(["Activo", "Inactivo"]));
 
     const admin = await prisma.usuario.findUniqueOrThrow({ where: { email: "admin@cap.test" }, include: { persona: true } });
     assert.equal(admin.estado, "Activo");
     assert.ok(admin.fechaHoraCreacion instanceof Date);
     assert.equal(admin.persona.dni, "21212121");
 
-    const finalizada = await prisma.carrera.findUniqueOrThrow({ where: { fechaHoraCarrera: new Date("2026-10-18T08:00:00.000Z") } });
+    const finalizada = await prisma.carrera.findUniqueOrThrow({
+        where: { fechaHoraCarrera: new Date("2026-10-18T08:00:00.000Z") },
+    });
     assert.equal(finalizada.estado, "Finalizada");
 });
 
-test("correr el seed de nuevo no duplica nada", async () => {
+test("correr el seed de nuevo no duplica nada (idempotente)", async () => {
     const antes = await conteos();
     await sembrar();
     assert.deepEqual(await conteos(), antes);

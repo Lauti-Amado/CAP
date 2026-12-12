@@ -47,6 +47,9 @@ export const TABLAS = {
     Lugar: { ahora: [], actualizadas: [], valores: {} },
     UsuarioRol: { ahora: [], actualizadas: [], valores: {} },
     EjecucionCarrera: { ahora: [], actualizadas: [], valores: {} },
+    EntidadEmisora: { ahora: [], actualizadas: [], valores: {} },
+    LectorRFID: { ahora: [], actualizadas: [], valores: {} },
+    LecturaRFID: { ahora: [], actualizadas: [], valores: {} },
 } as const satisfies Record<string, DefaultsTabla>;
 
 export type NombreTabla = keyof typeof TABLAS;
