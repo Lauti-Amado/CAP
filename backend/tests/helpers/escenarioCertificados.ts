@@ -22,8 +22,11 @@ export async function recorrerCertificados(): Promise<void> {
     const inscripcionDe = (dni: string) => prisma.inscripcion.findFirstOrThrow({
         where: { idCarrera: villera.id, corredor: { persona: { dni } } },
     });
-    const bianca = await inscripcionDe("22222222"); // única socia del seed
+    const bianca = await inscripcionDe("22222222"); // socia del seed en Maratón Villera
     const lucas = await inscripcionDe("33333333");
+
+    const yaEnCurso = await prisma.carrera.findFirst({ where: { estado: "En_curso" } });
+    if (yaEnCurso) await estado.finalizar(yaEnCurso.id, new Date("2026-12-12T10:30:00.000Z"));
 
     await entregas.entregarKit(bianca.id, { numero: "801" }, admin.id);
     await entregas.entregarKit(lucas.id, { numero: "802" }, admin.id);

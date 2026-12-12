@@ -19,14 +19,21 @@ export async function recorrerCarrera(): Promise<void> {
     const bianca = await inscripcionDe("22222222");
     const lucas = await inscripcionDe("33333333");
 
+    // El seed incluye una carrera en cada EstadoCarrera (incluida una En_curso) y entregas previas en Villera.
+    // Cerramos la carrera En_curso sembrada para poder iniciar Maratón Villera respetando la regla de negocio.
+    const yaEnCurso = await prisma.carrera.findFirst({ where: { estado: "En_curso" } });
+    if (yaEnCurso) await estado.finalizar(yaEnCurso.id, new Date("2026-12-12T10:30:00.000Z"));
+
+    const kitsPrevios = await prisma.entregaKit.count({ where: { inscripcion: { idCarrera: villera.id } } });
     await entregas.entregarKit(bianca.id, { numero: "701" }, admin.id);
     await entregas.entregarKit(lucas.id, { numero: "702" }, admin.id);
+    const totalEsperado = kitsPrevios + 2;
 
     // ---- Inicio: la carrera pasa a En_curso y cada corredor con kit tiene su clasificación Pendiente ----
     const inicio = new Date("2027-06-22T08:00:00.000Z");
     const iniciada = await estado.iniciar(villera.id, inicio);
     assert.equal(iniciada.estado, "En_curso");
-    assert.equal(await prisma.clasificacion.count({ where: { estado: "Pendiente", inscripcion: { idCarrera: villera.id } } }), 2);
+    assert.equal(await prisma.clasificacion.count({ where: { estado: "Pendiente", inscripcion: { idCarrera: villera.id } } }), totalEsperado);
     const ejecucion = await prisma.ejecucionCarrera.findUniqueOrThrow({ where: { carreraId: villera.id } });
     assert.equal(ejecucion.fechaHoraInicio.toISOString(), inicio.toISOString());
     assert.equal(ejecucion.fechaHoraFin, null);
@@ -34,10 +41,10 @@ export async function recorrerCarrera(): Promise<void> {
     // Sincronizar de nuevo no duplica (idempotente), ni siquiera en simultáneo
     const repetidas = await Promise.all([clasificacion.sincronizarPendientes(villera.id), clasificacion.sincronizarPendientes(villera.id)]);
     assert.deepEqual(repetidas, [0, 0]);
-    assert.equal(await prisma.clasificacion.count({ where: { inscripcion: { idCarrera: villera.id } } }), 2);
+    assert.equal(await prisma.clasificacion.count({ where: { inscripcion: { idCarrera: villera.id } } }), totalEsperado);
 
-    const lista = await clasificacion.listarPorCarrera(villera.id, { pagina: 1, limite: 10 } as never);
-    assert.equal(lista.datos.length, 2);
+    const lista = await clasificacion.listarPorCarrera(villera.id, { pagina: 1, limite: 50 } as never);
+    assert.equal(lista.datos.length, totalEsperado);
 
     // ---- Resultados ----
     const clasifDe = async (inscripcionId: string) => (await prisma.clasificacion.findUniqueOrThrow({ where: { inscripcionId } })).id;

@@ -1,644 +1,759 @@
-import { prisma } from "../src/config/prisma";
-import { Rol, Sexo, TipoDistancia, EstadoCarrera, EstadoInscripcion, EstadoCompra, MetodoPago, TipoDetalle, EstadoClasificacion, EstadoResultado } from "../src/generated/prisma/client";
-import bcrypt from "bcrypt";
+// backend/prisma/seed.ts
+// Poblamiento integral e idempotente de la base de datos del sistema CAP.
+//
+// Principios de diseño:
+// 1. Los datos declarativos viven separados en `./seed-data.ts`.
+// 2. Siempre que existe un caso de uso en `src/services/`, se invoca esa función de negocio
+//    para crear entidades o transicionar estados (categorías, plantillas, roles, dorsales/chips,
+//    inscripciones presenciales, aptos médicos, entrega de kits, inicio/cierre de carrera,
+//    clasificaciones manuales/RFID, resultados por categoría y lecturas RFID huérfanas).
+// 3. Solo cuando NO existe función en los services de este sistema (por pertenecer al sistema web
+//    o a integraciones aún pendientes), se escribe mediante la capa local `escribir()` dejando un
+//    comentario explícito `// TO DO: implementar funcion para ...`.
+// 4. Al apoyarse en services + `escribir()`, esta misma función `sembrar()` funciona tanto con
+//    `BASE_LOCAL=prisma` como con `BASE_LOCAL=powersync`.
+
 import "dotenv/config";
+import bcrypt from "bcrypt";
+import { prisma } from "../src/config/prisma";
+import { escribir } from "../src/db/transaccion";
+import { actualizar, insertar } from "../src/db/escritura";
+import { idDeterministico } from "../src/db/ids";
+import {
+    EstadoCarrera,
+    EstadoCompra,
+    EstadoUsuario,
+    MetodoPago,
+    Rol,
+    TipoDetalle,
+} from "../src/generated/prisma/client";
+import { ROLES_GESTIONABLES } from "../src/dtos/usuarioGestion.dto";
 
-const usuarios = [
-    {
-        email: process.env.SEED_EMAIL_CORREDOR ?? "corredor@cap.test",
-        password: "Corredor1234", 
-        rolesAdministrativos: [],
-        persona: { dni: "22222222", nombre: "Bianca", apellido: "Petz", telefono: "2210000000" },
-        corredor: { fechaNacimiento: new Date('2005-02-22'), sexo: Sexo.Femenino,
-            contactoEmergencia: { dni: "99999999", nombre: "Kiara", apellido: "Petz", telefono: "2210000099" }
-        }
-    },
-    { 
-        email: "admin@cap.test", 
-        password: "Admin1234", 
-        rolesAdministrativos: [Rol.Administrador, Rol.Clasificador],
-        persona: { dni: "21212121", nombre: "Bianca", apellido: "Petz", telefono: "2210000022" },
-        corredor: null
-    },
-    { 
-        email: "clasificador@cap.test", 
-        password: "Clasificador1234", 
-        rolesAdministrativos: [Rol.Clasificador],
-        persona: { dni: "44444444", nombre: "Bianca", apellido: "Clasificadora", telefono: "2210000003" },
-        corredor: null
-    },
-    { 
-        email: "superadmin@cap.test", 
-        password: "Superadmin1234", 
-        rolesAdministrativos: [Rol.Administrador, Rol.Tesorero, Rol.Clasificador],
-        persona: { dni: "00000000", nombre: "Cuca", apellido: "Cap", telefono: "2210000004" },
-        corredor: null
-    }
-];
+import * as categoriaService from "../src/services/categoria.service";
+import * as plantillaCertificadoService from "../src/services/plantillaCertificado.service";
+import * as usuarioGestionService from "../src/services/usuarioGestion.service";
+import * as dorsalService from "../src/services/dorsal.service";
+import * as inscripcionGestionService from "../src/services/inscripcionGestion.service";
+import * as entregaKitService from "../src/services/entregaKit.service";
+import * as carreraEstadoService from "../src/services/carreraEstado.service";
+import * as clasificacionService from "../src/services/clasificacion.service";
+import * as resultadoCategoriaService from "../src/services/resultadoCategoria.service";
+import * as lecturaHuerfanaService from "../src/services/lecturaHuerfana.service";
+import { detenerMonitoreoBackup } from "../src/services/backupService";
 
-const localidades = [
-    { codigoPostal: "1900", nombre: "La Plata" },
-    { codigoPostal: "1923", nombre: "Berisso" },
-    { codigoPostal: "1925", nombre: "Ensenada" }
-];
+import {
+    ACCIONES_CLASIFICACION_SEED,
+    CARRERAS_SEED,
+    CATEGORIAS_SEED,
+    CERTIFICADOS_SEED,
+    CORREDORES_SIN_USUARIO_SEED,
+    DISTANCIAS_SEED,
+    ENTIDADES_EMISORAS_SEED,
+    INSCRIPCIONES_ONLINE_SEED,
+    INSCRIPCIONES_PRESENCIALES_SEED,
+    INVENTARIO_DORSALES_SEED,
+    LECTORES_RFID_SEED,
+    LECTURAS_HUERFANAS_SEED,
+    LOCALIDADES_SEED,
+    LUGARES_SEED,
+    PLANTILLAS_CERTIFICADO_SEED,
+    PRODUCTOS_SEED,
+    ROLES_ADMINISTRATIVOS_SEED,
+    USUARIOS_SEED,
+    type CarreraSeed,
+    type DatosCorredorPerfilSeed,
+    type DatosPersonaSeed,
+} from "./seed-data";
 
-const lugares = [
-    { nombre: "Paseo del Bosque", localidadNombre: "La Plata" },
-    { nombre: "Club Villa San Carlos", localidadNombre: "Berisso" }
-];
+const strId = (fila: Record<string, unknown>) => String(fila.id);
 
-const carreras = [
-    { 
-        nombre: "Las Tres Ciudades", 
-        fechaHoraCarrera: new Date('2027-03-19T08:00:00.000Z'), 
-        fechaHoraEntregaKits: new Date('2027-03-18T08:00:00.000Z'),
-        imagenUrl: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS8EjCtKb-4OPjBvQIZ2uHzh4WcEoBhY6XW1wCpQz4P8C61G18Nz3flBs4&s=10", 
-        descripcion: "La Media Maratón mas antigua de la Provincia.", 
-        participantesMax: 1500, 
-        lugarNombre: "Paseo del Bosque",
-        estado: EstadoCarrera.Activa,
-    },
-    { 
-        nombre: "Maratón Villera", 
-        fechaHoraCarrera: new Date('2027-06-22T08:00:00.000Z'),
-        fechaHoraEntregaKits: new Date('2027-06-21T10:00:00.000Z'),
-        imagenUrl: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcScWSQ8Qa-Gq_f8YeoQRu2JVESzFOZJoUlTgii_QXdu5e7asJWpG5284I_G&s=10", 
-        descripcion: "En el marco de los festejos por los 100 años del Club Atlético Villa San Carlos, la Maratón Villera!", 
-        participantesMax: 500, 
-        lugarNombre: "Club Villa San Carlos",
-        estado: EstadoCarrera.Entrega_kits,
-    },
-    {
-        nombre: "Carrera de Prueba (Finalizada)",
-        fechaHoraCarrera: new Date('2026-10-18T08:00:00.000Z'),
-        fechaHoraEntregaKits: new Date('2026-10-17T10:00:00.000Z'),
-        imagenUrl: "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcScWSQ8Qa-Gq_f8YeoQRu2JVESzFOZJoUlTgii_QXdu5e7asJWpG5284I_G&s=10",
-        descripcion: "Carrera finalizada para probar resultados y certificados.",
-        participantesMax: 100,
-        lugarNombre: "Paseo del Bosque",
-        estado: EstadoCarrera.Finalizada,
-    },
-];
+// ============================================================================
+// HELPERS PARA ENTIDADES SIN SERVICE PROVENIENTES DEL SISTEMA WEB
+// ============================================================================
 
-const distancias = [
-    { kilometraje: 21, tipoDistancia: TipoDistancia.Competitiva },
-    { kilometraje: 21, tipoDistancia: TipoDistancia.Participativa },
-    { kilometraje: 10, tipoDistancia: TipoDistancia.Competitiva },
-    { kilometraje: 10, tipoDistancia: TipoDistancia.Participativa },
-    { kilometraje: 5,  tipoDistancia: TipoDistancia.Competitiva },
-    { kilometraje: 5,  tipoDistancia: TipoDistancia.Participativa },
-];
+async function asegurarPersona(datos: DatosPersonaSeed): Promise<string> {
+    const existente = await prisma.persona.findUnique({ where: { dni: datos.dni } });
+    if (existente) return existente.id;
 
-const distanciasCarreras = [
-    { fechaHoraCarrera: new Date('2027-03-19T08:00:00.000Z'), kilometraje: 21, tipoDistancia: TipoDistancia.Competitiva, precioDistancia: 30000 },
-    { fechaHoraCarrera: new Date('2027-03-19T08:00:00.000Z'), kilometraje: 21, tipoDistancia: TipoDistancia.Participativa, precioDistancia: 20000 },
-    { fechaHoraCarrera: new Date('2027-03-19T08:00:00.000Z'), kilometraje: 10, tipoDistancia: TipoDistancia.Competitiva, precioDistancia: 20000 },
-    { fechaHoraCarrera: new Date('2027-03-19T08:00:00.000Z'), kilometraje: 10, tipoDistancia: TipoDistancia.Participativa, precioDistancia: 15000 },
-    { fechaHoraCarrera: new Date('2027-06-22T08:00:00.000Z'), kilometraje: 5,  tipoDistancia: TipoDistancia.Competitiva, precioDistancia: 15000 },
-    { fechaHoraCarrera: new Date('2027-06-22T08:00:00.000Z'), kilometraje: 5,  tipoDistancia: TipoDistancia.Participativa, precioDistancia: 15000 },
-        { fechaHoraCarrera: new Date('2026-10-18T08:00:00.000Z'), kilometraje: 5, tipoDistancia: TipoDistancia.Competitiva, precioDistancia: 15000 },
-];
-
-const productos = [
-    {
-        nombreProducto: "Remera Recicle Cross",
-        imagenUrl: "/recursosHomeP/remeraRecicle.png",
-        variantes: [
-            { nombreVariante: "Talle XS", precio: 12500, stock: 50 },
-            { nombreVariante: "Talle S", precio: 12500, stock: 50 },
-            { nombreVariante: "Talle M", precio: 12500, stock: 50 },
-            { nombreVariante: "Talle L", precio: 12500, stock: 50 },
-            { nombreVariante: "Talle XL", precio: 12500, stock: 50 }
-        ]
-    },
-    {
-        nombreProducto: "Remera Atulp",
-        imagenUrl: "/recursosHomeP/remeraAtulp.jpg",
-        variantes: [
-            { nombreVariante: "Talle XS", precio: 11000, stock: 50 },
-            { nombreVariante: "Talle S", precio: 11000, stock: 50 },
-            { nombreVariante: "Talle M", precio: 11000, stock: 50 },
-            { nombreVariante: "Talle L", precio: 11000, stock: 50 },
-            { nombreVariante: "Talle XL", precio: 11000, stock: 50 }
-        ]
-    },
-    {
-        nombreProducto: "Remera Carrera de la Mujer",
-        imagenUrl: "/recursosHomeP/remeraMujer.png",
-        variantes: [
-            { nombreVariante: "Talle XS", precio: 12000, stock: 50 },
-            { nombreVariante: "Talle S", precio: 12000, stock: 50 },
-            { nombreVariante: "Talle M", precio: 12000, stock: 50 },
-            { nombreVariante: "Talle L", precio: 12000, stock: 50 },
-            { nombreVariante: "Talle XL", precio: 12000, stock: 50 }            
-        ]
-    }
-];
-
-// Ajustar a la realidad del CAP
-const rangosEdad = [
-  "14 a 17", "18 a 24", "25 a 29", "30 a 34", "35 a 39", "40 a 44",
-  "45 a 49", "50 a 54", "55 a 59", "60 a 64", "65 a 69", "70 a 99",
-];
-
-async function seedCategorias() {
-   // Categoría de rangos de edad (si ya existe, solo se agregan los rangos que falten)
-  const edadExistente = await prisma.categoria.findFirst({
-    where: { nombre: "Edad CAP" },
-    include: { criterios: true },
-  });
-
-  if (!edadExistente) {
-    await prisma.categoria.create({
-      data: {
-        nombre: "Edad CAP",
-        descripcion: "Clasificación por rango de edad (cada 5 años).",
-        criterios: { create: rangosEdad.map((valor) => ({ nombre: "edad", valor })) },
-      },
-    });
-  } else {
-    const cargados = new Set(edadExistente.criterios.map((c) => c.valor));
-    const faltantes = rangosEdad.filter((valor) => !cargados.has(valor));
-    if (faltantes.length > 0) {
-      await prisma.criterioCategoria.createMany({
-        data: faltantes.map((valor) => ({ nombre: "edad", valor, categoriaId: edadExistente.id })),
-      });
-    }
-  }
-
-    // Categoría de sexo: la "general" separada en masculino y femenino
-  const sexoExistente = await prisma.categoria.findFirst({ where: { nombre: "Sexo" } });
-
-  if (!sexoExistente) {
-    await prisma.categoria.create({
-      data: {
-        nombre: "Sexo",
-        descripcion: "Clasificación general separada por sexo.",
-        criterios: {
-          create: [
-            { nombre: "sexo", valor: Sexo.Masculino },
-            { nombre: "sexo", valor: Sexo.Femenino },
-          ],
-        },
-      },
-    });
-  }
-
-  // Categoría de discapacidades
-  const discapacidadesExistente = await prisma.categoria.findFirst({
-    where: { nombre: "Discapacidades" },
-  });
-
-  if (!discapacidadesExistente) {
-    await prisma.categoria.create({
-      data: {
-        nombre: "Discapacidades",
-        descripcion: "Clasificación por tipo de discapacidad.",
-        criterios: {
-          create: [
-            {
-              nombre: "Discapacidad general",
-              valor: "Discapacidad_general",
-            },
-            {
-              nombre: "Discapacidad visual",
-              valor: "Discapacidad_visual",
-            },
-            {
-              nombre: "Discapacidad silla",
-              valor: "Discapacidad_silla",
-            },
-          ],
-        },
-      },
-    });
-  }
+    // TO DO: implementar funcion en service para crear Persona fuera de una inscripcion presencial
+    const creada = await escribir((e) => insertar(e, "Persona", datos));
+    return strId(creada);
 }
 
-async function seedPlantillaCertificado() {
-    if ((await prisma.plantillaCertificado.count()) > 0) return;
+async function asegurarPerfilCorredor(personaId: string, perfil: DatosCorredorPerfilSeed): Promise<string> {
+    const contactoEmergenciaId = await asegurarPersona(perfil.contactoEmergencia);
 
-    await prisma.plantillaCertificado.create({
-        data: {
-            nombre: "Certificado CAP",
-            activa: true,
-            colorPrimario: "#175f35",
-            colorSecundario: "#20bf63",
-            colorFondo: "#ffffff",
-            fuente: "Arial, Helvetica, sans-serif",
-        },
-    });
-}
-
-async function seedAfiliacionBianca() {
-    const corredor = await prisma.corredor.findFirst({ where: { persona: { dni: "22222222" } } });
-    if (!corredor) return;
-
-    await prisma.afiliacion.upsert({
-        where: { afiliadoId: corredor.id },
-        update: {},
-        create: { numeroSocio: 1, afiliadoId: corredor.id },
-    });
-}
-
-async function sembrarInscripcionPrueba(o: {
-    corredorId: string; carreraId: string; idDistancia: string;
-    precio: number; usuarioId: string; pagada: boolean;
-}) {
-    const estadoCompra = o.pagada ? EstadoCompra.Pagada : EstadoCompra.En_proceso;
-    const estadoInscripcion = o.pagada ? EstadoInscripcion.Pagada : EstadoInscripcion.En_proceso;
-
-    const existente = await prisma.inscripcion.findUnique({
-        where: { idCorredor_idCarrera: { idCorredor: o.corredorId, idCarrera: o.carreraId } },
-        include: { detalleCompra: true },
-    });
-
-    if (existente) {
-        await prisma.compra.update({ where: { id: existente.detalleCompra.idCompra }, data: { estado: estadoCompra } });
-        await prisma.inscripcion.update({ where: { id: existente.id }, data: { estado: estadoInscripcion } });
-        return;
+    let corredor = await prisma.corredor.findUnique({ where: { personaId } });
+    if (!corredor) {
+        // TO DO: implementar funcion en service para registrar perfil de Corredor proveniente del sistema web
+        const creado = await escribir((e) =>
+            insertar(e, "Corredor", {
+                fechaNacimiento: perfil.fechaNacimiento,
+                sexo: perfil.sexo,
+                discapacidad: perfil.discapacidad ?? null,
+                personaId,
+                contactoEmergenciaId,
+            })
+        );
+        corredor = await prisma.corredor.findUniqueOrThrow({ where: { id: strId(creado) } });
     }
 
-    const compra = await prisma.compra.create({
-        data: { montoTotal: o.precio, estado: estadoCompra, metodoPago: MetodoPago.Pago_virtual, usuarioId: o.usuarioId },
-    });
-    const detalle = await prisma.detalleCompra.create({
-        data: {tipo: TipoDetalle.Inscripcion ,descripcion: "Inscripcion", monto: o.precio, cantidad: 1, idCompra: compra.id },
-    });
-    await prisma.inscripcion.create({
-        data: {
-            estado: estadoInscripcion,
-            idDetalleCompra: detalle.id,
-            idCorredor: o.corredorId,
-            idCarrera: o.carreraId,
-            idDistancia: o.idDistancia,
-        },
-    });
-}
-
-async function sembrarFinalista(o: {
-    dni: string; carreraId: string; idDistancia: string; precio: number;
-    usuarioId: string; dorsal: string; puesto: number; tiempoMs: number;
-}) {
-    const corredor = await prisma.corredor.findFirst({ where: { persona: { dni: o.dni } } });
-    if (!corredor) return;
-
-    await sembrarInscripcionPrueba({
-        corredorId: corredor.id, carreraId: o.carreraId, idDistancia: o.idDistancia,
-        precio: o.precio, usuarioId: o.usuarioId, pagada: true,
-    });
-
-    const inscripcion = await prisma.inscripcion.findUnique({
-        where: { idCorredor_idCarrera: { idCorredor: corredor.id, idCarrera: o.carreraId } },
-    });
-    if (!inscripcion) return;
-
-    await prisma.inscripcion.update({ where: { id: inscripcion.id }, data: { estado: EstadoInscripcion.Confirmada } });
-
-    const entrega = await prisma.entregaKit.findUnique({ where: { inscripcionId: inscripcion.id } });
-    if (!entrega) {
-        const dorsal = await prisma.dorsal.create({ data: { numero: o.dorsal } });
-        await prisma.entregaKit.create({ data: { inscripcionId: inscripcion.id, dorsalId: dorsal.id } });
-    }
-
-    const clasificacion = await prisma.clasificacion.upsert({
-        where: { inscripcionId: inscripcion.id },
-        update: { estado: EstadoClasificacion.Finalizo },
-        create: { inscripcionId: inscripcion.id, estado: EstadoClasificacion.Finalizo },
-    });
-
-    await prisma.resultado.upsert({
-        where: { clasificacionId: clasificacion.id },
-        update: {},
-        create: {
-            clasificacionId: clasificacion.id,
-            puestoGeneral: o.puesto,
-            tiempoLlegada: o.tiempoMs,
-            estado: EstadoResultado.Oficial,
-        },
-    });
-}
-
-async function main() {
-    await seedCategorias();
-    await seedPlantillaCertificado();
-
-    //Roles administrativos
-    const rolesEnum = [Rol.Administrador, Rol.Tesorero, Rol.Clasificador];
-    for (const rolName of rolesEnum) {
-        const existeRol = await prisma.rolAdministrativo.findFirst({ where: { rol: rolName }});
-        if (!existeRol) {
-            await prisma.rolAdministrativo.create({ data: { rol: rolName } });
+    if (perfil.numeroSocio !== undefined) {
+        const afiliacionExistente = await prisma.afiliacion.findUnique({ where: { afiliadoId: corredor.id } });
+        if (!afiliacionExistente) {
+            // TO DO: implementar funcion en service para dar de alta Afiliacion de socio CAVP
+            await escribir((e) =>
+                insertar(e, "Afiliacion", {
+                    numeroSocio: perfil.numeroSocio!,
+                    afiliadoId: corredor!.id,
+                })
+            );
         }
     }
 
-    //Usuarios
-    for (const { password, persona, rolesAdministrativos, corredor, ...datos } of usuarios) {
-        const passwordHash = await bcrypt.hash(password, 10);
-        
-        const usuarioCreado = await prisma.usuario.upsert({
-            where: { email: datos.email },
-            update: {},
-            create: { 
-                ...datos, 
-                passwordHash,
-                persona: { create: persona }
-            },
-            include: { persona: true } 
-        });
-
-        if (corredor) {
-            const contacto = await prisma.persona.upsert({
-                where: { dni: corredor.contactoEmergencia.dni },
-                update: {},
-                create: corredor.contactoEmergencia
-            });
-
-            await prisma.corredor.upsert({
-                where: { personaId: usuarioCreado.personaId },
-                update: {},
-                create: {
-                    fechaNacimiento: corredor.fechaNacimiento,
-                    sexo: corredor.sexo,
-                    personaId: usuarioCreado.personaId,
-                    contactoEmergenciaId: contacto.id
-                }
-            });
-        }
-
-        if (rolesAdministrativos && rolesAdministrativos.length > 0) {
-            for (const rolName of rolesAdministrativos) {
-                const rolDb = await prisma.rolAdministrativo.findFirst({ where: { rol: rolName } });
-                
-                if (rolDb) {
-                    const joinExists = await prisma.usuarioRol.findUnique({
-                        where: { usuarioId_rolAdministrativoId: { usuarioId: usuarioCreado.id, rolAdministrativoId: rolDb.id } }
+    if (perfil.aptosMedicos && perfil.aptosMedicos.length > 0) {
+        const aptosActuales = await prisma.aptoMedico.count({ where: { corredorId: corredor.id } });
+        if (aptosActuales === 0) {
+            // TO DO: implementar funcion para sincronizar AptoMedico cargado en el sistema web (incluyendo estado no aprobado)
+            await escribir(async (e) => {
+                for (const apto of perfil.aptosMedicos!) {
+                    await insertar(e, "AptoMedico", {
+                        aprobado: apto.aprobado,
+                        fechaVencimiento: apto.fechaVencimiento,
+                        corredorId: corredor!.id,
                     });
-                    
-                    if (!joinExists) {
-                        await prisma.usuarioRol.create({
-                            data: { usuarioId: usuarioCreado.id, rolAdministrativoId: rolDb.id }
-                        });
-                    }
-                }
-            }
-        }
-    }
-
-    await seedAfiliacionBianca();
-
-    //Localidades y Lugares
-    for (const localidad of localidades) {
-        await prisma.localidad.upsert({
-            where: { nombre: localidad.nombre },
-            update: {},
-            create: localidad,
-        });
-        }
-
-    for (const lug of lugares) {
-        await prisma.lugar.upsert({
-            where: { nombre: lug.nombre },
-            update: {},
-            create: {
-                nombre: lug.nombre,
-                localidad: { connect: { nombre: lug.localidadNombre } }
-            }
-        });
-    }
-
-    //Carreras
-    for (const { lugarNombre, ...datos } of carreras) {
-        try {
-            await prisma.carrera.upsert({
-                where: { fechaHoraCarrera: datos.fechaHoraCarrera },
-                update: { estado: datos.estado },
-                create: {
-                    ...datos,
-                    lugar: { connect: { nombre: lugarNombre } },
                 }
             });
-        } catch (e) {
-            console.error(`Error creando carrera ${datos.nombre}:`, e);
         }
     }
 
-    //Distancias
-    for (const distancia of distancias) {
-        await prisma.distancia.upsert({
-            where: {
-            kilometraje_tipoDistancia: {
-                kilometraje: distancia.kilometraje,
-                tipoDistancia: distancia.tipoDistancia,
-            },
-            },
-            update: {},
-            create: distancia,
-        });
-        }
-    for (const dc of distanciasCarreras) {
-        try {
-            const carrera = await prisma.carrera.findUnique({ where: { fechaHoraCarrera: dc.fechaHoraCarrera } });
-            const distancia = await prisma.distancia.findUnique({ where: { kilometraje_tipoDistancia: { kilometraje: dc.kilometraje, tipoDistancia: dc.tipoDistancia } } });
+    return corredor.id;
+}
 
-            if (carrera && distancia) {
-                await prisma.distanciaCarrera.create({ 
-                    data: {
-                        precioDistancia: dc.precioDistancia,
-                        idCarrera: carrera.id,
-                        idDistancia: distancia.id
-                    }
-                });
-            }
-        } catch (e) {
+async function asegurarEquipo(datos: { nombre: string; codigoEquipo?: string }): Promise<string> {
+    const codigoEquipo = datos.codigoEquipo ?? null;
+    const existente = await prisma.equipo.findFirst({ where: { nombre: datos.nombre, codigoEquipo } });
+    if (existente) return existente.id;
 
-        }
-    }
-    // Inscripción de prueba para Entrega de Kits
-    const corredor = await prisma.corredor.findFirst({
-    where: {
-        persona: {
-        dni: "22222222",
-        },
-    },
-    });
+    // TO DO: implementar funcion independiente en service para crear Equipo en inscripciones online
+    const creado = await escribir((e) => insertar(e, "Equipo", { nombre: datos.nombre, codigoEquipo }));
+    return strId(creado);
+}
 
-    const carrera = await prisma.carrera.findFirst({
-    where: {
-        nombre: "Maratón Villera",
-    },
-    });
+// ============================================================================
+// FASES DE POBLAMIENTO
+// ============================================================================
 
-    const distanciaCarrera = carrera
-    ? await prisma.distanciaCarrera.findFirst({
-        where: {
-            idCarrera: carrera.id,
-            distancia: {
-            kilometraje: 5,
-            tipoDistancia: TipoDistancia.Competitiva,
-            },
-        },
-        })
-    : null;
+async function sembrarCategorias(opciones: { soloEditablesSinResultados: boolean }): Promise<void> {
+    const lote = CATEGORIAS_SEED.filter(
+        (c) => Boolean(c.editableSinResultados) === opciones.soloEditablesSinResultados
+    );
 
-    const usuarioAdmin = await prisma.usuario.findUnique({
-    where: {
-        email: "admin@cap.test",
-    },
-    });
-
-    if (corredor && carrera && distanciaCarrera && usuarioAdmin) {
-        await sembrarInscripcionPrueba({
-            corredorId: corredor.id,
-            carreraId: carrera.id,
-            idDistancia: distanciaCarrera.idDistancia,
-            precio: distanciaCarrera.precioDistancia,
-            usuarioId: usuarioAdmin.id,
-            pagada: true,
-        });
-        console.log("Inscripción de prueba para Entrega de Kits creada/verificada.");
-    } else {
-        console.error("No se pudo crear la inscripción de prueba: faltan datos relacionados.");
-    }
-
-    // Corredor de prueba para validar entrega de kits (sin usuario)
-    const personaLucas = await prisma.persona.upsert({
-        where: { dni: "33333333" },
-        update: {},
-        create: {
-            dni: "33333333",
-            nombre: "Lucas",
-            apellido: "Gómez",
-            telefono: "2210000033",
-        },
-    });
-
-    const contactoLucas = await prisma.persona.upsert({
-        where: { dni: "88888888" },
-        update: {},
-        create: {
-            dni: "88888888",
-            nombre: "Pedro",
-            apellido: "Gómez",
-            telefono: "2210000088",
-        },
-    });
-
-    const corredorLucas = await prisma.corredor.upsert({
-        where: { personaId: personaLucas.id },
-        update: {},
-        create: {
-            fechaNacimiento: new Date("2000-05-15"),
-            sexo: Sexo.Masculino,
-            personaId: personaLucas.id,
-            contactoEmergenciaId: contactoLucas.id,
-        },
-    });
-
-    // Inscripción paga de Lucas en Maratón Villera
-    if (carrera && distanciaCarrera && usuarioAdmin) {
-        await sembrarInscripcionPrueba({
-            corredorId: corredorLucas.id,
-            carreraId: carrera.id,
-            idDistancia: distanciaCarrera.idDistancia,
-            precio: distanciaCarrera.precioDistancia,
-            usuarioId: usuarioAdmin.id,
-            pagada: true,
-        });
-        console.log("Inscripción de Lucas creada/verificada.");
-    }
-
-    // Corredora de prueba para validar que no se entregue el kit si no pagó
-    const personaMartina = await prisma.persona.upsert({
-        where: { dni: "55555555" },
-        update: {},
-        create: {
-            dni: "55555555",
-            nombre: "Martina",
-            apellido: "López",
-            telefono: "2210000044",
-        },
-    });
-
-    const contactoMartina = await prisma.persona.upsert({
-        where: { dni: "77777777" },
-        update: {},
-        create: {
-            dni: "77777777",
-            nombre: "Laura",
-            apellido: "López",
-            telefono: "2210000077",
-        },
-    });
-
-    const corredorMartina = await prisma.corredor.upsert({
-        where: { personaId: personaMartina.id },
-        update: {},
-        create: {
-            fechaNacimiento: new Date("2001-08-12"),
-            sexo: Sexo.Femenino,
-            personaId: personaMartina.id,
-            contactoEmergenciaId: contactoMartina.id,
-        },
-    });
-
-    // Inscripción impaga de Martina en Maratón Villera
-    if (carrera && distanciaCarrera && usuarioAdmin) {
-        await sembrarInscripcionPrueba({
-            corredorId: corredorMartina.id,
-            carreraId: carrera.id,
-            idDistancia: distanciaCarrera.idDistancia,
-            precio: distanciaCarrera.precioDistancia,
-            usuarioId: usuarioAdmin.id,
-            pagada: false,
-        });
-        console.log("Inscripción impaga de Martina creada/verificada.");
-    }
-
-        // Carrera finalizada: Bianca (socia) y Lucas (no socio) terminaron
-    const carreraFinalizada = await prisma.carrera.findUnique({
-        where: { fechaHoraCarrera: new Date('2026-10-18T08:00:00.000Z') },
-    });
-    const distanciaFinalizada = carreraFinalizada
-        ? await prisma.distanciaCarrera.findFirst({ where: { idCarrera: carreraFinalizada.id } })
-        : null;
-
-    if (carreraFinalizada && distanciaFinalizada && usuarioAdmin) {
-        const base = {
-            carreraId: carreraFinalizada.id,
-            idDistancia: distanciaFinalizada.idDistancia,
-            precio: distanciaFinalizada.precioDistancia,
-            usuarioId: usuarioAdmin.id,
-        };
-        await sembrarFinalista({ ...base, dni: "22222222", dorsal: "9001", puesto: 1, tiempoMs: 1294000 }); // 00:21:34
-        await sembrarFinalista({ ...base, dni: "33333333", dorsal: "9002", puesto: 2, tiempoMs: 1390000 }); // 00:23:10
-        console.log("Carrera finalizada con finalistas creada/verificada.");
-    }
-
-    //Productos
-    for (const prod of productos) {
-        try {
-            await prisma.producto.upsert({
-                where: { nombreProducto: prod.nombreProducto },
-                update: {},
-                create: {
-                    nombreProducto: prod.nombreProducto,
-                    variantes: {
-                        create: prod.variantes
-                    }
-                }
+    for (const cat of lote) {
+        const existente = await prisma.categoria.findFirst({ where: { nombre: cat.nombre } });
+        if (!existente) {
+            await categoriaService.crear({
+                nombre: cat.nombre,
+                descripcion: cat.descripcion,
+                criterios: cat.criterios,
             });
-        } catch (e) {
-
         }
     }
 }
 
-main()
-  .catch((e) => {
-    console.error(e);
-    process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+async function sembrarPlantillasCertificado(): Promise<void> {
+    for (const plantilla of PLANTILLAS_CERTIFICADO_SEED) {
+        const existente = await prisma.plantillaCertificado.findFirst({ where: { nombre: plantilla.nombre } });
+        if (!existente) {
+            await plantillaCertificadoService.crear(plantilla);
+        }
+    }
+}
+
+async function sembrarRolesYUsuarios(): Promise<string> {
+    for (const rol of ROLES_ADMINISTRATIVOS_SEED) {
+        const existe = await prisma.rolAdministrativo.findFirst({ where: { rol } });
+        if (!existe) {
+            // TO DO: implementar funcion en service para inicializar catalogo de RolAdministrativo
+            await escribir((e) => insertar(e, "RolAdministrativo", { rol }));
+        }
+    }
+
+    const cacheHashes = new Map<string, string>();
+    const obtenerHash = async (password: string): Promise<string> => {
+        const previo = cacheHashes.get(password);
+        if (previo) return previo;
+        const nuevo = await bcrypt.hash(password, 10);
+        cacheHashes.set(password, nuevo);
+        return nuevo;
+    };
+
+    const usuariosCreados = new Map<string, string>();
+
+    for (const item of USUARIOS_SEED) {
+        let usuario = await prisma.usuario.findUnique({ where: { email: item.email } });
+        if (!usuario) {
+            const passwordHash = await obtenerHash(item.password);
+            const personaId = await asegurarPersona(item.persona);
+
+            // TO DO: implementar funcion en service para registrar cuentas de Usuario (actualmente se crean en el sistema web)
+            const creado = await escribir((e) =>
+                insertar(e, "Usuario", {
+                    email: item.email,
+                    passwordHash,
+                    personaId,
+                })
+            );
+            usuario = await prisma.usuario.findUniqueOrThrow({ where: { id: strId(creado) } });
+        }
+
+        usuariosCreados.set(item.email, usuario.id);
+
+        if (item.corredor) {
+            await asegurarPerfilCorredor(usuario.personaId, item.corredor);
+        }
+
+        // Si tiene rol Tesorero (no incluido en ROLES_GESTIONABLES de CAP), se vincula primero
+        if (item.rolesAdministrativos.includes(Rol.Tesorero)) {
+            const rolTesorero = await prisma.rolAdministrativo.findFirstOrThrow({ where: { rol: Rol.Tesorero } });
+            const yaTieneTesorero = await prisma.usuarioRol.findUnique({
+                where: {
+                    usuarioId_rolAdministrativoId: {
+                        usuarioId: usuario.id,
+                        rolAdministrativoId: rolTesorero.id,
+                    },
+                },
+            });
+            if (!yaTieneTesorero) {
+                // TO DO: implementar funcion para gestionar el rol Tesorero desde usuarioGestion.service
+                const uid = usuario.id;
+                await escribir((e) =>
+                    insertar(e, "UsuarioRol", {
+                        id: idDeterministico("UsuarioRol", uid, rolTesorero.id),
+                        usuarioId: uid,
+                        rolAdministrativoId: rolTesorero.id,
+                    })
+                );
+            }
+        }
+    }
+
+    // Asignación de roles gestionables (Administrador / Clasificador) usando usuarioGestionService
+    const adminId = usuariosCreados.get("admin@cap.test");
+    const superadminId = usuariosCreados.get("superadmin@cap.test");
+    if (!adminId || !superadminId) {
+        throw new Error("Los usuarios admin@cap.test y superadmin@cap.test son obligatorios en el seed.");
+    }
+
+    for (const item of USUARIOS_SEED) {
+        const usuarioId = usuariosCreados.get(item.email)!;
+        const rolesGestionables = item.rolesAdministrativos.filter((r) => ROLES_GESTIONABLES.includes(r));
+
+        if (rolesGestionables.length > 0) {
+            // Para evitar la regla de "no quitarse propio administrador", usamos otro solicitante cuando haga falta
+            const solicitanteId = usuarioId === adminId ? superadminId : adminId;
+            await usuarioGestionService.actualizarRoles(usuarioId, rolesGestionables, solicitanteId);
+        }
+
+        const estadoDeseado = item.estado ?? EstadoUsuario.Activo;
+        const actual = await prisma.usuario.findUniqueOrThrow({ where: { id: usuarioId }, select: { estado: true } });
+        if (actual.estado !== estadoDeseado) {
+            // TO DO: implementar funcion en usuarioGestion.service para transicionar Usuario al estado Inactivo / Activo
+            await escribir((e) => actualizar(e, "Usuario", usuarioId, { estado: estadoDeseado }));
+        }
+    }
+
+    return adminId;
+}
+
+async function sembrarCorredoresSinUsuario(): Promise<void> {
+    for (const item of CORREDORES_SIN_USUARIO_SEED) {
+        const personaId = await asegurarPersona(item.persona);
+        await asegurarPerfilCorredor(personaId, item.corredor);
+    }
+}
+
+async function sembrarCatalogosBase(): Promise<void> {
+    for (const loc of LOCALIDADES_SEED) {
+        const existe = await prisma.localidad.findUnique({ where: { nombre: loc.nombre } });
+        if (!existe) {
+            await escribir((e) => insertar(e, "Localidad", loc));
+        }
+    }
+
+    for (const lug of LUGARES_SEED) {
+        const existe = await prisma.lugar.findUnique({ where: { nombre: lug.nombre } });
+        if (!existe) {
+            const localidad = await prisma.localidad.findUniqueOrThrow({ where: { nombre: lug.localidadNombre } });
+            await escribir((e) => insertar(e, "Lugar", { nombre: lug.nombre, localidadId: localidad.id }));
+        }
+    }
+
+    for (const dist of DISTANCIAS_SEED) {
+        const existe = await prisma.distancia.findUnique({
+            where: {
+                kilometraje_tipoDistancia: {
+                    kilometraje: dist.kilometraje,
+                    tipoDistancia: dist.tipoDistancia,
+                },
+            },
+        });
+        if (!existe) {
+            await escribir((e) => insertar(e, "Distancia", dist));
+        }
+    }
+
+    for (const prod of PRODUCTOS_SEED) {
+        const existe = await prisma.producto.findUnique({ where: { nombreProducto: prod.nombreProducto } });
+        if (!existe) {
+            await escribir(async (e) => {
+                const creado = await insertar(e, "Producto", { nombreProducto: prod.nombreProducto });
+                for (const variante of prod.variantes) {
+                    await insertar(e, "ProductoVariante", { ...variante, idProducto: strId(creado) });
+                }
+            });
+        }
+    }
+
+    for (const entidad of ENTIDADES_EMISORAS_SEED) {
+        const existe = await prisma.entidadEmisora.findFirst({ where: { nombre: entidad.nombre } });
+        if (!existe) {
+            await escribir((e) => insertar(e, "EntidadEmisora", entidad));
+        }
+    }
+
+    // Inventario físico de dorsales y chips RFID UHF usando dorsalService
+    await dorsalService.cargarInventario(INVENTARIO_DORSALES_SEED);
+
+    for (const lector of LECTORES_RFID_SEED) {
+        const existe = await prisma.lectorRFID.findFirst({ where: { codigo: lector.codigo } });
+        if (!existe) {
+            // TO DO: implementar funcion en service RFID para dar de alta dispositivos LectorRFID
+            await escribir((e) => insertar(e, "LectorRFID", lector));
+        }
+    }
+}
+
+async function asegurarCarreraInicial(datos: CarreraSeed): Promise<{ id: string; estadoActual: EstadoCarrera }> {
+    let carrera = await prisma.carrera.findUnique({ where: { fechaHoraCarrera: datos.fechaHoraCarrera } });
+
+    if (!carrera) {
+        const lugar = await prisma.lugar.findUniqueOrThrow({ where: { nombre: datos.lugarNombre } });
+        const creada = await escribir((e) =>
+            insertar(e, "Carrera", {
+                nombre: datos.nombre,
+                fechaHoraCarrera: datos.fechaHoraCarrera,
+                fechaHoraEntregaKits: datos.fechaHoraEntregaKits,
+                imagenUrl: datos.imagenUrl,
+                descripcion: datos.descripcion,
+                participantesMax: datos.participantesMax,
+                lugarId: lugar.id,
+                estado: EstadoCarrera.Creada,
+            })
+        );
+        carrera = await prisma.carrera.findUniqueOrThrow({ where: { id: strId(creada) } });
+    }
+
+    for (const dc of datos.distancias) {
+        const distancia = await prisma.distancia.findUniqueOrThrow({
+            where: {
+                kilometraje_tipoDistancia: {
+                    kilometraje: dc.kilometraje,
+                    tipoDistancia: dc.tipoDistancia,
+                },
+            },
+        });
+        const vinculo = await prisma.distanciaCarrera.findUnique({
+            where: { idCarrera_idDistancia: { idCarrera: carrera.id, idDistancia: distancia.id } },
+        });
+        if (!vinculo) {
+            await escribir((e) =>
+                insertar(e, "DistanciaCarrera", {
+                    precioDistancia: dc.precioDistancia,
+                    idCarrera: carrera!.id,
+                    idDistancia: distancia.id,
+                })
+            );
+        }
+    }
+
+    // Las carreras cuyo objetivo es En_curso o Finalizada deben pasar primero por Entrega_kits
+    // para poder entregar kits con entregaKitService y luego usar carreraEstadoService.iniciar() / finalizar().
+    const estadoPrevioRequerido: EstadoCarrera =
+        datos.estadoObjetivo === EstadoCarrera.En_curso || datos.estadoObjetivo === EstadoCarrera.Finalizada
+            ? EstadoCarrera.Entrega_kits
+            : datos.estadoObjetivo;
+
+    if (carrera.estado === EstadoCarrera.Creada && estadoPrevioRequerido !== EstadoCarrera.Creada) {
+        await escribir((e) => actualizar(e, "Carrera", carrera!.id, { estado: estadoPrevioRequerido }));
+        carrera = await prisma.carrera.findUniqueOrThrow({ where: { id: carrera.id } });
+    }
+
+    return { id: carrera.id, estadoActual: carrera.estado };
+}
+
+async function sembrarInscripcionesDeCarrera(carreraClave: string, carreraId: string, adminId: string): Promise<void> {
+    // Inscripciones online (provenientes de la web con MetodoPago.Pago_virtual)
+    const onlineDeCarrera = INSCRIPCIONES_ONLINE_SEED.filter((i) => i.carreraClave === carreraClave);
+
+    for (const item of onlineDeCarrera) {
+        const persona = await prisma.persona.findUniqueOrThrow({
+            where: { dni: item.corredorDni },
+            include: { corredor: true, usuario: true },
+        });
+        if (!persona.corredor) {
+            throw new Error(`La persona con DNI ${item.corredorDni} no tiene perfil de corredor.`);
+        }
+
+        let inscripcion = await prisma.inscripcion.findUnique({
+            where: { idCorredor_idCarrera: { idCorredor: persona.corredor.id, idCarrera: carreraId } },
+            include: { entregaKit: true },
+        });
+
+        if (!inscripcion) {
+            const distanciaCarrera = await prisma.distanciaCarrera.findFirstOrThrow({
+                where: {
+                    idCarrera: carreraId,
+                    distancia: {
+                        kilometraje: item.distancia.kilometraje,
+                        tipoDistancia: item.distancia.tipoDistancia,
+                    },
+                },
+            });
+
+            const equipoId = item.equipo ? await asegurarEquipo(item.equipo) : null;
+            const entidadEmisora = item.entidadEmisoraNombre
+                ? await prisma.entidadEmisora.findFirst({ where: { nombre: item.entidadEmisoraNombre } })
+                : null;
+            const usuarioTitularId = persona.usuario?.id ?? adminId;
+
+            // TO DO: implementar funciones para registrar inscripciones web (Pago_virtual) y transicionar Compra/Inscripcion a Pagada, Expirada, Reembolsada o Anulada
+            const inscripcionCreadaId = await escribir(async (e) => {
+                const compra = await insertar(e, "Compra", {
+                    montoTotal: distanciaCarrera.precioDistancia,
+                    estado: item.estadoCompra,
+                    metodoPago: MetodoPago.Pago_virtual,
+                    usuarioId: usuarioTitularId,
+                });
+
+                if (
+                    item.estadoCompra === EstadoCompra.Pagada ||
+                    item.estadoCompra === EstadoCompra.Reembolsada
+                ) {
+                    await insertar(e, "Comprobante", {
+                        compraId: strId(compra),
+                        montoTotalPago: distanciaCarrera.precioDistancia,
+                        fechaHoraPago: new Date("2026-10-10T14:30:00.000Z"),
+                        documentoTitularPago: persona.dni,
+                        nombreApellidoTitularPago: `${persona.nombre} ${persona.apellido}`,
+                        codigoComprobante: item.codigoComprobante ?? null,
+                        entidadEmisoraId: entidadEmisora?.id ?? null,
+                    });
+                }
+
+                const detalle = await insertar(e, "DetalleCompra", {
+                    tipo: TipoDetalle.Inscripcion,
+                    descripcion: `Inscripción web ${item.distancia.kilometraje}K ${item.distancia.tipoDistancia}`,
+                    monto: distanciaCarrera.precioDistancia,
+                    cantidad: 1,
+                    idCompra: strId(compra),
+                });
+
+                const creada = await insertar(e, "Inscripcion", {
+                    estado: item.estadoInscripcion,
+                    idDetalleCompra: strId(detalle),
+                    idCorredor: persona.corredor!.id,
+                    idCarrera: carreraId,
+                    idDistancia: distanciaCarrera.idDistancia,
+                    equipoId,
+                });
+                return strId(creada);
+            });
+
+            inscripcion = await prisma.inscripcion.findUniqueOrThrow({
+                where: { id: inscripcionCreadaId },
+                include: { entregaKit: true },
+            });
+        }
+
+        if (item.entregarDorsal && !inscripcion.entregaKit) {
+            await entregaKitService.entregarKit(inscripcion.id, item.entregarDorsal, adminId);
+        }
+    }
+
+    // Inscripciones presenciales (personas SIN Usuario, gestionadas 100% con inscripcionGestionService)
+    const presencialesDeCarrera = INSCRIPCIONES_PRESENCIALES_SEED.filter((i) => i.carreraClave === carreraClave);
+
+    for (const item of presencialesDeCarrera) {
+        const personaExistente = await prisma.persona.findUnique({
+            where: { dni: item.corredor.dni },
+            include: { corredor: true },
+        });
+        const previa = personaExistente?.corredor
+            ? await prisma.inscripcion.findUnique({
+                  where: { idCorredor_idCarrera: { idCorredor: personaExistente.corredor.id, idCarrera: carreraId } },
+                  include: { entregaKit: true },
+              })
+            : null;
+
+        if (previa) continue;
+
+        const productosResueltos: { varianteId: string; cantidad: number }[] = [];
+        for (const prod of item.productos ?? []) {
+            const variante = await prisma.productoVariante.findFirstOrThrow({
+                where: {
+                    nombreVariante: prod.nombreVariante,
+                    producto: { nombreProducto: prod.nombreProducto },
+                },
+            });
+            productosResueltos.push({ varianteId: variante.id, cantidad: prod.cantidad });
+        }
+
+        const creada = await inscripcionGestionService.crear(
+            carreraId,
+            {
+                corredor: item.corredor,
+                contactoEmergencia: item.contactoEmergencia,
+                distancia: item.distancia,
+                aptoMedico: item.aptoMedico,
+                equipo: item.equipo,
+                productos: productosResueltos,
+            },
+            adminId
+        );
+
+        if (item.modificarEquipo) {
+            await inscripcionGestionService.modificar(
+                creada.id,
+                {
+                    corredor: {
+                        nombre: item.corredor.nombre,
+                        apellido: item.corredor.apellido,
+                        telefono: item.corredor.telefono,
+                        fechaNacimiento: item.corredor.fechaNacimiento,
+                        sexo: item.corredor.sexo,
+                        discapacidad: item.corredor.discapacidad ?? null,
+                    },
+                    contactoEmergencia: item.contactoEmergencia,
+                    distancia: item.distancia,
+                    equipo: item.modificarEquipo,
+                },
+                adminId
+            );
+        }
+
+        if (item.cargarAptoAdicional) {
+            await inscripcionGestionService.cargarAptoMedico(creada.id, item.cargarAptoAdicional, adminId);
+        }
+
+        if (item.anularDespues) {
+            await inscripcionGestionService.anular(creada.id, adminId);
+        } else if (item.entregarDorsal) {
+            await entregaKitService.entregarKit(creada.id, item.entregarDorsal, adminId);
+        }
+    }
+}
+
+async function aplicarClasificacionesDeCarrera(
+    carreraClave: string,
+    carreraId: string,
+    adminId: string
+): Promise<void> {
+    const acciones = ACCIONES_CLASIFICACION_SEED.filter((a) => a.carreraClave === carreraClave);
+
+    for (const accion of acciones) {
+        const inscripcion = await prisma.inscripcion.findFirstOrThrow({
+            where: { idCarrera: carreraId, corredor: { persona: { dni: accion.corredorDni } } },
+            include: {
+                clasificacion: { include: { resultado: true } },
+                entregaKit: { include: { dorsal: { include: { chip: true } } } },
+            },
+        });
+
+        const clasificacion = inscripcion.clasificacion;
+        if (!clasificacion) {
+            throw new Error(`El corredor DNI ${accion.corredorDni} no tiene clasificación inicializada en ${carreraClave}.`);
+        }
+
+        if (accion.tipo === "resultado") {
+            if (!clasificacion.resultado) {
+                await clasificacionService.registrarResultado(
+                    clasificacion.id,
+                    {
+                        puestoGeneral: accion.puestoGeneral,
+                        tiempoLlegada: accion.tiempoLlegadaMs,
+                        estado: accion.estadoResultado,
+                    },
+                    adminId,
+                    accion.fechaHoraRegistro
+                );
+            }
+
+            const chip = inscripcion.entregaKit?.dorsal.chip;
+            if (accion.lecturaRfid && chip) {
+                const lector = await prisma.lectorRFID.findFirstOrThrow({
+                    where: { codigo: accion.lecturaRfid.lectorCodigo },
+                });
+                const yaRegistrada = await prisma.lecturaRFID.findFirst({
+                    where: {
+                        chipId: chip.id,
+                        lectorRFIDId: lector.id,
+                        fechaHoraLectura: accion.fechaHoraRegistro,
+                    },
+                });
+                if (!yaRegistrada) {
+                    // TO DO: implementar funcion en service RFID para registrar LecturaRFID y disparar clasificacion automatica
+                    await escribir((e) =>
+                        insertar(e, "LecturaRFID", {
+                            chipId: chip.id,
+                            lectorRFIDId: lector.id,
+                            fechaHoraLectura: accion.fechaHoraRegistro,
+                            intensidad: accion.lecturaRfid!.intensidad,
+                        })
+                    );
+                }
+            }
+        } else {
+            if (clasificacion.estado !== accion.nuevoEstado) {
+                await clasificacionService.cambiarEstado(clasificacion.id, accion.nuevoEstado, adminId);
+            }
+        }
+    }
+}
+
+async function sembrarCertificados(carrerasPorClave: Map<string, string>): Promise<void> {
+    for (const cert of CERTIFICADOS_SEED) {
+        const carreraId = carrerasPorClave.get(cert.carreraClave);
+        if (!carreraId) continue;
+
+        const inscripcion = await prisma.inscripcion.findFirstOrThrow({
+            where: { idCarrera: carreraId, corredor: { persona: { dni: cert.corredorDni } } },
+        });
+        const existente = await prisma.certificadoCarrera.findUnique({ where: { inscripcionId: inscripcion.id } });
+        if (!existente) {
+            // TO DO: implementar funcion en certificados.service para registrar estado de CertificadoCarrera sin llamada externa a Brevo
+            await escribir((e) =>
+                insertar(e, "CertificadoCarrera", {
+                    inscripcionId: inscripcion.id,
+                    enviado: cert.enviado,
+                    url: cert.url,
+                })
+            );
+        }
+    }
+}
+
+async function sembrarLecturasHuerfanas(): Promise<void> {
+    let encoladas = 0;
+    for (const lectura of LECTURAS_HUERFANAS_SEED) {
+        const lector = await prisma.lectorRFID.findFirstOrThrow({ where: { codigo: lectura.lectorCodigo } });
+        const codigoNormalizado = lectura.codigoEpc.trim().toUpperCase();
+        const yaExiste = await prisma.lecturaHuerfana.findFirst({
+            where: { codigoEpc: codigoNormalizado, lectorRFIDId: lector.id },
+        });
+        if (!yaExiste) {
+            lecturaHuerfanaService.registrarLecturaHuerfana({
+                codigoEpc: codigoNormalizado,
+                fechaHoraLectura: lectura.fechaHoraLectura,
+                intensidad: lectura.intensidad,
+                lectorRFIDId: lector.id,
+            });
+            encoladas++;
+        }
+    }
+    if (encoladas > 0) {
+        await lecturaHuerfanaService.vaciarLecturasHuerfanas();
+    }
+}
+
+// ============================================================================
+// ORQUESTADOR PRINCIPAL (EXPORTADO PARA REUTILIZAR EN POWERSYNC Y TESTS)
+// ============================================================================
+
+export async function sembrar(): Promise<void> {
+    try {
+        // Configuración global y catálogos
+        await sembrarCategorias({ soloEditablesSinResultados: false });
+        await sembrarPlantillasCertificado();
+        const adminId = await sembrarRolesYUsuarios();
+        await sembrarCorredoresSinUsuario();
+        await sembrarCatalogosBase();
+
+        // Carreras: se procesan primero las que no quedan En_curso (incluida Finalizada) y al final
+        // la carrera En_curso, respetando la regla de negocio de "una sola carrera En_curso a la vez".
+        const ordenCarreras = [
+            ...CARRERAS_SEED.filter((c) => c.estadoObjetivo !== EstadoCarrera.En_curso),
+            ...CARRERAS_SEED.filter((c) => c.estadoObjetivo === EstadoCarrera.En_curso),
+        ];
+
+        const carrerasPorClave = new Map<string, string>();
+
+        for (const datosCarrera of ordenCarreras) {
+            const { id: carreraId } = await asegurarCarreraInicial(datosCarrera);
+            carrerasPorClave.set(datosCarrera.clave, carreraId);
+
+            await sembrarInscripcionesDeCarrera(datosCarrera.clave, carreraId, adminId);
+
+            if (
+                datosCarrera.estadoObjetivo === EstadoCarrera.En_curso ||
+                datosCarrera.estadoObjetivo === EstadoCarrera.Finalizada
+            ) {
+                let estadoActual = (
+                    await prisma.carrera.findUniqueOrThrow({ where: { id: carreraId }, select: { estado: true } })
+                ).estado;
+
+                if (estadoActual === EstadoCarrera.Entrega_kits) {
+                    const inicioReal = datosCarrera.ejecucion?.fechaHoraInicio ?? datosCarrera.fechaHoraCarrera;
+                    await carreraEstadoService.iniciar(carreraId, inicioReal);
+                    detenerMonitoreoBackup();
+                    estadoActual = EstadoCarrera.En_curso;
+                }
+
+                await aplicarClasificacionesDeCarrera(datosCarrera.clave, carreraId, adminId);
+
+                if (
+                    datosCarrera.estadoObjetivo === EstadoCarrera.Finalizada &&
+                    estadoActual === EstadoCarrera.En_curso
+                ) {
+                    const finReal =
+                        datosCarrera.ejecucion?.fechaHoraFin ??
+                        new Date(datosCarrera.fechaHoraCarrera.getTime() + 2 * 3600_000);
+                    await carreraEstadoService.finalizar(carreraId, finReal);
+                }
+
+                if (datosCarrera.estadoObjetivo === EstadoCarrera.Finalizada) {
+                    const resultadosCatActuales = await prisma.resultadoCategoria.count({
+                        where: { resultado: { clasificacion: { inscripcion: { idCarrera: carreraId } } } },
+                    });
+                    if (resultadosCatActuales === 0) {
+                        await resultadoCategoriaService.generarTodas(carreraId);
+                    }
+                }
+            }
+        }
+
+        // Certificados de socios, lecturas RFID huérfanas y categoría personalizada editable
+        await sembrarCertificados(carrerasPorClave);
+        await sembrarLecturasHuerfanas();
+        await sembrarCategorias({ soloEditablesSinResultados: true });
+    } finally {
+        detenerMonitoreoBackup();
+    }
+}
+
+async function main(): Promise<void> {
+    await sembrar();
+    console.log("Seed del sistema CAP completado correctamente.");
+}
+
+if (require.main === module) {
+    main()
+        .catch((e) => {
+            console.error("Error ejecutando el seed:", e);
+            process.exit(1);
+        })
+        .finally(async () => {
+            detenerMonitoreoBackup();
+            await prisma.$disconnect();
+        });
+}
