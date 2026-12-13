@@ -1,5 +1,5 @@
 //frontend/src/hooks/useDashboard.ts
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useCarrera } from '../context/CarreraContext'
 import { useDetalleCarrera } from './useDetalleCarrera'
 import { obtenerActividadCarrera } from '../services/dashboardService'
@@ -7,6 +7,31 @@ import type { Carrera } from '../types/carrera'
 import type { DashboardActivity, DashboardData } from '../types/dashboard'
 
 const INTERVALO_ACTIVIDAD_MS = 30_000
+// Máximo que acepta el backend; el dashboard muestra pocas y "Ver todo" despliega el resto
+const LIMITE_ACTIVIDAD = 50
+
+// "Limpiar" solo oculta en este equipo la actividad ya vista: no borra nada de la base.
+// Se recuerda por carrera en el navegador; las actividades nuevas vuelven a aparecer.
+const claveLimpieza = (carreraId: string) => `cap.dashboard.actividadLimpiadaHasta.${carreraId}`
+
+function leerLimpieza(carreraId: string): number | null {
+  try {
+    const valor = localStorage.getItem(claveLimpieza(carreraId))
+    const tiempo = valor ? new Date(valor).getTime() : NaN
+    return Number.isNaN(tiempo) ? null : tiempo
+  } catch {
+    return null
+  }
+}
+
+function guardarLimpieza(carreraId: string, hasta: number | null) {
+  try {
+    if (hasta === null) localStorage.removeItem(claveLimpieza(carreraId))
+    else localStorage.setItem(claveLimpieza(carreraId), new Date(hasta).toISOString())
+  } catch {
+    /* sin almacenamiento: la limpieza vale solo hasta recargar la pantalla */
+  }
+}
 
 // La carrera en curso o, si no hay, la próxima que todavía no terminó
 function carreraDelDashboard(carreras: Carrera[]): Carrera | null {
@@ -30,6 +55,13 @@ export function useDashboard() {
 
   const { carrera: detalle } = useDetalleCarrera(carreraId)
   const [actividad, setActividad] = useState<DashboardActivity[]>([])
+  const [limpiadaHasta, setLimpiadaHasta] = useState<number | null>(null)
+  const [refrescando, setRefrescando] = useState(false)
+  const cargarRef = useRef<() => Promise<void>>(async () => {})
+
+  useEffect(() => {
+    setLimpiadaHasta(carreraId ? leerLimpieza(carreraId) : null)
+  }, [carreraId])
 
   // La actividad se refresca sola mientras el dashboard está abierto
   useEffect(() => {
@@ -40,10 +72,11 @@ export function useDashboard() {
     let activo = true
 
     const cargar = () =>
-      obtenerActividadCarrera(carreraId)
+      obtenerActividadCarrera(carreraId, LIMITE_ACTIVIDAD)
         .then((datos) => { if (activo) setActividad(datos) })
         .catch(() => { /* es secundaria: se deja la última lista cargada ante un error transitorio*/ })
 
+    cargarRef.current = cargar
     void cargar()
     const intervalo = setInterval(() => void cargar(), INTERVALO_ACTIVIDAD_MS)
 
@@ -52,6 +85,33 @@ export function useDashboard() {
       clearInterval(intervalo)
     }
   }, [carreraId])
+
+  const refrescar = useCallback(async () => {
+    setRefrescando(true)
+    try {
+      await cargarRef.current()
+    } finally {
+      setRefrescando(false)
+    }
+  }, [])
+
+  // Oculta lo que hay hasta ahora (nunca antes de la actividad más nueva, por si el reloj de este equipo está atrasado)
+  const limpiarActividad = useCallback(() => {
+    if (!carreraId) return
+    const masNueva = actividad.reduce((max, a) => Math.max(max, new Date(a.fechaHora).getTime()), 0)
+    const hasta = Math.max(Date.now(), masNueva)
+    guardarLimpieza(carreraId, hasta)
+    setLimpiadaHasta(hasta)
+  }, [carreraId, actividad])
+
+  const mostrarActividadOculta = useCallback(() => {
+    if (carreraId) guardarLimpieza(carreraId, null)
+    setLimpiadaHasta(null)
+  }, [carreraId])
+
+  const actividadVisible = limpiadaHasta === null
+    ? actividad
+    : actividad.filter((a) => new Date(a.fechaHora).getTime() > limpiadaHasta)
 
   const data: DashboardData = {
     nextRace: carrera
@@ -65,7 +125,7 @@ export function useDashboard() {
       confirmed: detalle?.cantidadInscriptosConfirmados ?? 0,
       capacity: carrera?.participantesMax ?? 0,
     },
-    activities: actividad,
+    activities: actividadVisible,
     rfid: null,
     unreadNotifications: null,
     sincronizacion: {
@@ -74,5 +134,17 @@ export function useDashboard() {
     },
   }
 
-  return { data, cargando }
+  // El panel RFID usa la última lectura real, aunque la lista de actividad esté limpiada
+  const ultimaLectura = actividad.find((a) => a.tipo === 'lectura') ?? null
+
+  return {
+    data,
+    cargando,
+    ultimaLectura,
+    hayActividadOculta: limpiadaHasta !== null,
+    refrescando,
+    refrescar,
+    limpiarActividad,
+    mostrarActividadOculta,
+  }
 }
