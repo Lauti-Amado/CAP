@@ -12,6 +12,7 @@ import AccesoContingencia from './pages/login/AccesoContingencia';
 import SeleccionarCarrera from './pages/seleccionarCarrera/seleccionarCarrera';
 import DashboardClasificacion from './pages/clasificacion/DashboardClasificacion';
 import GrandPrix from './pages/grandPrix/GrandPrix';
+import ConfiguracionGrandPrix from './pages/grandPrix/ConfiguracionGrandPrix';
 import Certificates from './pages/certificados/Certificates';
 import BuscarCorredor from './pages/entregaKits/BuscarCorredor';
 import Carreras from './pages/carreras/Carreras';
@@ -94,7 +95,7 @@ export default function AppRoutes() {
                 </Route>
 
                 {/*Grand prix*/}
-                <Route path="grand-prix" element={<GrandPrix />} />
+                <Route path="grand-prix/:temporada?" element={<GrandPrix />} />
               </Route>
 
               {/*ADMINISTRADOR-----------------------------*/}
@@ -111,6 +112,7 @@ export default function AppRoutes() {
                   {/*Administracion*/}
                   <Route path='configuraciones'>
                     <Route index element={<Administracion />} />
+                    <Route path="grand-prix" element={<ConfiguracionGrandPrix />} />
                     <Route path="categorias" element={<ConfiguracionClasificaciones />} />
                     <Route path="categorias/nueva" element={<NuevaCategoria />} />
                     <Route path="categorias/:id" element={<NuevaCategoria />} />
