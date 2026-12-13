@@ -74,7 +74,7 @@ function ParticipantesCard({
       ),
     },
     {
-      titulo: 'ATLETA',
+      titulo: 'CORREDOR',
       key: 'atleta',
       render: (p) => (
         <div className="d-flex flex-column">
@@ -90,6 +90,16 @@ function ParticipantesCard({
     {
       titulo: 'CATEGORÍA',
       key: 'categoria',
+    },
+    {
+      titulo: 'SEXO',
+      key: 'sexo',
+      render: (p) => <span className="text-secondary">{p.sexo}</span>,
+    },
+    {
+      titulo: 'DISTANCIA',
+      key: 'distancia',
+      render: (p) => <span>{p.distancia}</span>,
     },
     {
       titulo: 'ESTADO/TIEMPO',
@@ -118,7 +128,7 @@ function ParticipantesCard({
               </div>
             </>
           )}
-          
+
           {p.estado === 'DESCALIFICADO' && (
             <Badge bg="danger">DESCALIFICADO</Badge>
           )}
@@ -130,7 +140,6 @@ function ParticipantesCard({
           {p.estado === 'NO LARGÓ' && (
             <Badge bg="secondary">NO LARGÓ</Badge>
           )}
-          
         </>
       ),
     },
@@ -155,7 +164,6 @@ function ParticipantesCard({
         ) : null,
     },
   ]
-
   return (
     <Card className="shadow-sm border-0">
       <Card.Body>
