@@ -1,11 +1,31 @@
 //frontend/src/pages/dashboard/Dashboard.tsx
-import { useState } from 'react'
-import { Button, Card, Col, Container, ProgressBar, Row,} from 'react-bootstrap'
+import { useEffect, useState } from 'react'
+import { Button, Card, Col, Container, OverlayTrigger, ProgressBar, Row, Tooltip } from 'react-bootstrap'
 import { useNavigate } from 'react-router-dom'
-import { Archive, BarChart3, CalendarDays, CircleHelp, CloudCheck, MapPin, MoreHorizontal, RefreshCw, Timer, Trophy, UsersRound, WifiOff, type LucideIcon,} from 'lucide-react'
+import { Archive, BarChart3, Broom, CalendarDays, CircleHelp, CloudCheck, MapPin, RefreshCw, Timer, Trophy, UsersRound, WifiOff, type LucideIcon,} from 'lucide-react'
 import type { DashboardActivity } from '../../types/dashboard'
 import type { EstadoSincronizacion } from '../../types/sincronizacion'
 import { useDashboard } from '../../hooks/useDashboard'
+
+// Cantidad de actividades visibles hasta que se toca "Ver todo". La tarjeta tiene alto fijo: si hay más, se scrollea adentro
+const ACTIVIDADES_VISIBLES = 3
+// Alto de la tarjeta de actividad cuando las columnas van apiladas (pantalla angosta)
+const ALTO_TARJETA_ACTIVIDAD_APILADA = '340px'
+
+// A partir de lg (992 px) Bootstrap pone las dos columnas lado a lado
+function usePantallaAncha() {
+  const consulta = '(min-width: 992px)'
+  const [ancha, setAncha] = useState(() => window.matchMedia(consulta).matches)
+
+  useEffect(() => {
+    const medios = window.matchMedia(consulta)
+    const alCambiar = () => setAncha(medios.matches)
+    medios.addEventListener('change', alCambiar)
+    return () => medios.removeEventListener('change', alCambiar)
+  }, [])
+
+  return ancha
+}
 
 const quickActions = [
   { label: 'Ver Resultados', icon: BarChart3, path: '/clasificador/resultados' },
@@ -87,8 +107,8 @@ function ActivityRow({ activity }: { activity: DashboardActivity }) {
       >
         <Icon size={20} aria-hidden="true" />
       </span>
-      <span className="d-flex flex-column min-w-0">
-        <span style={{ fontSize: '13px', lineHeight: '13px', color: '#172033' }}>
+      <span className="d-flex flex-column" style={{ minWidth: 0 }}>
+        <span style={{ fontSize: '13px', lineHeight: '16px', color: '#172033', overflowWrap: 'anywhere' }}>
           {activity.descripcion}
         </span>
         <span style={{ marginTop: '3px', color: '#828b84', fontSize: '10px' }}>
@@ -104,8 +124,13 @@ function Dashboard() {
   const [hoveredQuickAction, setHoveredQuickAction] = useState<string | null>(null)
   //const [hoverChipBtn, setHoverChipBtn] = useState(false)
   const [hoverVerTodo, setHoverVerTodo] = useState(false)
+  const [verTodaLaActividad, setVerTodaLaActividad] = useState(false)
+  const pantallaAncha = usePantallaAncha()
 
-  const { data, cargando } = useDashboard()
+  const {
+    data, cargando, ultimaLectura, hayActividadOculta, refrescando,
+    refrescar, limpiarActividad, mostrarActividadOculta,
+  } = useDashboard()
 
   if (cargando) {
     return (
@@ -116,7 +141,9 @@ function Dashboard() {
   }
 //cuando este el rfid agregarlo
   const { nextRace, registrations, activities, sincronizacion } = data
-  const ultimaLecturaRfid = activities.find((activity) => activity.tipo === 'lectura')
+  const ultimaLecturaRfid = ultimaLectura
+  const hayMasActividades = activities.length > ACTIVIDADES_VISIBLES
+  const actividadesMostradas = verTodaLaActividad ? activities : activities.slice(0, ACTIVIDADES_VISIBLES)
 
   const estadoSync = estadosSincronizacion[sincronizacion.estado]
   const SyncIcon = estadoSync.icon
@@ -452,7 +479,9 @@ function Dashboard() {
           </Col>
 
           {/* Columna Derecha: Actividad Reciente */}
-          <Col xs={12} lg={5}>
+          {/* En pantalla ancha la tarjeta se superpone a la columna (absolute) y no aporta altura: la fila
+              mide lo que miden RFID y Sincronización, así que Acciones rápidas no se mueve aunque la lista crezca */}
+          <Col xs={12} lg={5} style={pantallaAncha ? { position: 'relative' } : undefined}>
             <Card
               as="article"
               className="h-100 border shadow-none d-flex flex-column"
@@ -461,44 +490,85 @@ function Dashboard() {
                 borderRadius: '9px',
                 backgroundColor: '#ffffff',
                 boxShadow: '0 5px 13px rgba(24, 38, 65, 0.05)',
+                ...(pantallaAncha
+                  ? { position: 'absolute', inset: 0 }
+                  : { height: ALTO_TARJETA_ACTIVIDAD_APILADA }),
               }}
             >
               <Card.Header
                 className="bg-transparent px-3 py-2 border-bottom d-flex align-items-center justify-content-between"
                 style={{ borderColor: '#e1e6f4', height: '48px' }}
               >
-                <h2 style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: '#172033' }}>
-                  Actividad Reciente
-                </h2>
-                <Button
-                  variant="link"
-                  className="p-0 text-decoration-none border-0"
-                  type="button"
-                  aria-label="Más opciones de actividad"
-                  style={{ color: '#a7c2a8' }}
-                >
-                  <MoreHorizontal size={17} aria-hidden="true" />
-                </Button>
+                <div style={{ minWidth: 0 }}>
+                  <h2 style={{ margin: 0, fontSize: '14px', fontWeight: 700, color: '#172033' }}>
+                    Actividad Reciente
+                  </h2>
+                  {nextRace && (
+                    <div className="text-truncate" style={{ color: '#768078', fontSize: '10px' }} title={nextRace.name}>
+                      Carrera: {nextRace.name}
+                    </div>
+                  )}
+                </div>
+                <div className="d-flex align-items-center gap-2">
+                  <OverlayTrigger placement="top" overlay={<Tooltip id="tooltip-refrescar-actividad">Actualiza la actividad reciente</Tooltip>}>
+                    <Button
+                      variant="link"
+                      className="p-0 text-decoration-none border-0"
+                      type="button"
+                      aria-label="Actualizar actividad reciente"
+                      disabled={refrescando}
+                      aria-busy={refrescando}
+                      onClick={() => void refrescar()}
+                      style={{ color: '#5f8f66' }}
+                    >
+                      <RefreshCw size={16} aria-hidden="true" />
+                    </Button>
+                  </OverlayTrigger>
+                  <OverlayTrigger placement="top" overlay={<Tooltip id="tooltip-limpiar-actividad">Limpia la actividad reciente (solo la oculta en este equipo)</Tooltip>}>
+                    <Button
+                      variant="link"
+                      className="p-0 text-decoration-none border-0"
+                      type="button"
+                      aria-label="Limpiar actividad reciente"
+                      disabled={activities.length === 0}
+                      onClick={() => { setVerTodaLaActividad(false); limpiarActividad() }}
+                      style={{ color: '#5f8f66' }}
+                    >
+                      <Broom size={17} aria-hidden="true" />
+                    </Button>
+                  </OverlayTrigger>
+                </div>
               </Card.Header>
 
-              <div className="flex-grow-1 p-3 pt-2">
+              <div className="flex-grow-1 p-3 pt-2" style={{ minHeight: 0, overflowY: 'auto' }}>
                 <ul className="list-unstyled mb-0">
-                  {activities.map((activity) => (
+                  {actividadesMostradas.map((activity) => (
                     <ActivityRow  key={activity.id} activity={activity} />
                   ))}
                   {activities.length === 0 && (
                     <li style={{ color: '#65716b', fontSize: '12px' }}>
-                      Todavía no hay actividad.
+                      {hayActividadOculta ? (
+                        <>
+                          Actividad limpiada: la nueva va a aparecer acá.{' '}
+                          <Button variant="link" size="sm" className="p-0 align-baseline" style={{ fontSize: '12px' }} onClick={mostrarActividadOculta}>
+                            Mostrar de nuevo
+                          </Button>
+                        </>
+                      ) : (
+                        'Todavía no hay actividad.'
+                      )}
                     </li>
                   )}
                 </ul>
               </div>
 
-              {/* TODO: navegar al historial completo cuando exista la ruta */}
+              {hayMasActividades && (
               <Button
                 variant="link"
                 className="w-100 text-decoration-none border-0 border-top"
                 type="button"
+                aria-expanded={verTodaLaActividad}
+                onClick={() => setVerTodaLaActividad((v) => !v)}
                 onMouseEnter={() => setHoverVerTodo(true)}
                 onMouseLeave={() => setHoverVerTodo(false)}
                 style={{
@@ -512,8 +582,9 @@ function Dashboard() {
                   transition: 'background-color 0.15s ease-in-out',
                 }}
               >
-                VER TODO
+                {verTodaLaActividad ? 'VER MENOS' : `VER TODO (${activities.length})`}
               </Button>
+              )}
             </Card>
           </Col>
         </Row>
