@@ -267,8 +267,28 @@ async function sembrarRolesYUsuarios(): Promise<string> {
 }
 
 async function sembrarCorredoresSinUsuario(): Promise<void> {
+    let hashCorredor: string | null = null;
+
     for (const item of CORREDORES_SIN_USUARIO_SEED) {
         const personaId = await asegurarPersona(item.persona);
+
+        if (item.email) {
+            const usuarioExistente = await prisma.usuario.findUnique({ where: { email: item.email } });
+            if (!usuarioExistente) {
+                hashCorredor ??= await bcrypt.hash("Corredor1234", 10);
+                const passwordHash = hashCorredor;
+                const email = item.email;
+                // TO DO: implementar funcion en service para registrar cuentas de Usuario web de corredores
+                await escribir((e) =>
+                    insertar(e, "Usuario", {
+                        email,
+                        passwordHash,
+                        personaId,
+                    })
+                );
+            }
+        }
+
         await asegurarPerfilCorredor(personaId, item.corredor);
     }
 }
@@ -427,10 +447,43 @@ async function sembrarInscripcionesDeCarrera(carreraClave: string, carreraId: st
                 : null;
             const usuarioTitularId = persona.usuario?.id ?? adminId;
 
+            const productosOnline: {
+                id: string;
+                nombreProducto: string;
+                nombreVariante: string;
+                precio: number;
+                stock: number;
+                cantidad: number;
+            }[] = [];
+
+            for (const prod of item.productos ?? []) {
+                const variante = await prisma.productoVariante.findFirstOrThrow({
+                    where: {
+                        nombreVariante: prod.nombreVariante,
+                        producto: { nombreProducto: prod.nombreProducto },
+                    },
+                    include: { producto: true },
+                });
+                productosOnline.push({
+                    id: variante.id,
+                    nombreProducto: variante.producto.nombreProducto,
+                    nombreVariante: variante.nombreVariante,
+                    precio: variante.precio,
+                    stock: variante.stock,
+                    cantidad: prod.cantidad,
+                });
+            }
+
+            const montoProductos = productosOnline.reduce(
+                (acum, prod) => acum + prod.precio * prod.cantidad,
+                0
+            );
+            const montoTotal = distanciaCarrera.precioDistancia + montoProductos;
+
             // TO DO: implementar funciones para registrar inscripciones web (Pago_virtual) y transicionar Compra/Inscripcion a Pagada, Expirada, Reembolsada o Anulada
             const inscripcionCreadaId = await escribir(async (e) => {
                 const compra = await insertar(e, "Compra", {
-                    montoTotal: distanciaCarrera.precioDistancia,
+                    montoTotal,
                     estado: item.estadoCompra,
                     metodoPago: MetodoPago.Pago_virtual,
                     usuarioId: usuarioTitularId,
@@ -442,7 +495,7 @@ async function sembrarInscripcionesDeCarrera(carreraClave: string, carreraId: st
                 ) {
                     await insertar(e, "Comprobante", {
                         compraId: strId(compra),
-                        montoTotalPago: distanciaCarrera.precioDistancia,
+                        montoTotalPago: montoTotal,
                         fechaHoraPago: new Date("2026-10-10T14:30:00.000Z"),
                         documentoTitularPago: persona.dni,
                         nombreApellidoTitularPago: `${persona.nombre} ${persona.apellido}`,
@@ -458,6 +511,26 @@ async function sembrarInscripcionesDeCarrera(carreraClave: string, carreraId: st
                     cantidad: 1,
                     idCompra: strId(compra),
                 });
+
+                const descuentaStock =
+                    item.estadoCompra !== EstadoCompra.Expirada &&
+                    item.estadoCompra !== EstadoCompra.Reembolsada;
+
+                for (const prod of productosOnline) {
+                    if (descuentaStock) {
+                        await actualizar(e, "ProductoVariante", prod.id, {
+                            stock: prod.stock - prod.cantidad,
+                        });
+                    }
+                    await insertar(e, "DetalleCompra", {
+                        tipo: TipoDetalle.Producto,
+                        descripcion: `${prod.nombreProducto} (${prod.nombreVariante})`,
+                        monto: prod.precio,
+                        cantidad: prod.cantidad,
+                        idCompra: strId(compra),
+                        idDetalleProducto: prod.id,
+                    });
+                }
 
                 const creada = await insertar(e, "Inscripcion", {
                     estado: item.estadoInscripcion,

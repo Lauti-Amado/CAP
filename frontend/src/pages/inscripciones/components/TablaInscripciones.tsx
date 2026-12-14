@@ -1,4 +1,5 @@
 //frontend/src/pages/inscripciones/components/TablaInscripciones.tsx
+import type { CSSProperties } from 'react'
 import { Badge, Button, Card, Spinner, Table } from 'react-bootstrap'
 import { ChevronLeft, ChevronRight, Eye, PackageCheck } from 'lucide-react'
 
@@ -22,6 +23,22 @@ type TablaInscripcionesProps = {
   onVerDetalle: (inscripcionId: string) => void
   onDarKit: (dni: string) => void
 }
+
+const estiloBadgeUsuario = {
+  backgroundColor: '#f0fdfa',
+  color: '#0f766e',
+  '--bs-border-color': '#99f6e4',
+  fontSize: '0.68rem',
+  letterSpacing: '0.03em',
+} as CSSProperties
+
+const estiloBadgeSinUsuario = {
+  backgroundColor: '#f3f4f6',
+  color: '#6b7280',
+  '--bs-border-color': '#d1d5db',
+  fontSize: '0.68rem',
+  letterSpacing: '0.03em',
+} as CSSProperties
 
 function CustomPillBadge({
   texto,
@@ -109,13 +126,29 @@ function TablaInscripciones({
                 const nacimiento = formatearFechaNacimientoConEdad(
                   inscripcion.corredor.fechaNacimiento,
                 )
+                const tieneUsuario = Boolean(
+                  inscripcion.corredor.email && inscripcion.corredor.email.trim() !== '',
+                )
 
                 return (
                   <tr key={inscripcion.id}>
                     <td className="py-2 px-3 fw-medium text-nowrap">{inscripcion.corredor.dni}</td>
 
-                    <td className="py-2 px-3 fw-semibold">
-                      {inscripcion.corredor.nombre} {inscripcion.corredor.apellido}
+                    <td className="py-2 px-3 text-nowrap">
+                      <div className="d-inline-flex align-items-center gap-2">
+                        <span className="fw-semibold">
+                          {inscripcion.corredor.nombre} {inscripcion.corredor.apellido}
+                        </span>
+
+                        <Badge
+                          pill
+                          bg=""
+                          className="fw-semibold px-2 py-1 border"
+                          style={tieneUsuario ? estiloBadgeUsuario : estiloBadgeSinUsuario}
+                        >
+                          {tieneUsuario ? 'USUARIO' : 'SIN USUARIO'}
+                        </Badge>
+                      </div>
                     </td>
 
                     <td className="py-2 px-3 text-nowrap">
@@ -165,16 +198,18 @@ function TablaInscripciones({
                           <Eye size="1.05em" aria-hidden="true" />
                         </Button>
 
-                        <Button
-                          type="button"
-                          variant="success"
-                          size="sm"
-                          className="d-inline-flex align-items-center gap-1 rounded-pill px-3 py-1 fw-semibold"
-                          onClick={() => onDarKit(inscripcion.corredor.dni)}
-                        >
-                          <PackageCheck size="1.05em" aria-hidden="true" />
-                          <span>Dar kit</span>
-                        </Button>
+                        {inscripcion.estado !== 'Confirmada' && (
+                          <Button
+                            type="button"
+                            variant="success"
+                            size="sm"
+                            className="d-inline-flex align-items-center gap-1 rounded-pill px-3 py-1 fw-semibold"
+                            onClick={() => onDarKit(inscripcion.corredor.dni)}
+                          >
+                            <PackageCheck size="1.05em" aria-hidden="true" />
+                            <span>Dar kit</span>
+                          </Button>
+                        )}
                       </div>
                     </td>
                   </tr>

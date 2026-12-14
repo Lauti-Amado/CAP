@@ -51,6 +51,8 @@ export type UsuarioSeed = {
 };
 
 export type CorredorSinUsuarioSeed = {
+    /** Si se define, se crea también su cuenta de Usuario web (sin rol administrativo) */
+    email?: string;
     persona: DatosPersonaSeed;
     corredor: DatosCorredorPerfilSeed;
 };
@@ -141,6 +143,7 @@ export type InscripcionOnlineSeed = {
     entidadEmisoraNombre?: string;
     codigoComprobante?: string;
     equipo?: { nombre: string; codigoEquipo?: string };
+    productos?: { nombreProducto: string; nombreVariante: string; cantidad: number }[];
     /** Si se indica, se entrega este dorsal mediante entregaKitService mientras la carrera está en Entrega_kits */
     entregarDorsal?: { numero: string; chipNumero?: string };
 };
@@ -308,6 +311,14 @@ export const USUARIOS_SEED: UsuarioSeed[] = [
             aptosMedicos: [{ aprobado: true, fechaVencimiento: new Date("2028-04-10T00:00:00.000Z") }],
         },
     },
+    {
+        email: "damian.lujan@cap.test",
+        password: "Corredor1234",
+        estado: EstadoUsuario.Activo,
+        rolesAdministrativos: [],
+        persona: { dni: "40200004", nombre: "Damián", apellido: "Luján", telefono: "2216200004" },
+        corredor: null,
+    },
 ];
 
 // ============================================================================
@@ -450,6 +461,13 @@ export const PRODUCTOS_SEED: ProductoSeed[] = [
             { nombreVariante: "Talle M", precio: 12000, stock: 50 },
             { nombreVariante: "Talle L", precio: 12000, stock: 50 },
             { nombreVariante: "Talle XL", precio: 12000, stock: 50 },
+        ],
+    },
+    {
+        nombreProducto: "Gorra CAP",
+        variantes: [
+            { nombreVariante: "Color Negro", precio: 8500, stock: 50 },
+            { nombreVariante: "Color Blanco", precio: 8500, stock: 50 },
         ],
     },
 ];
@@ -637,8 +655,9 @@ const APTO_VIGENTE: DatosAptoMedicoSeed = {
 };
 
 export const CORREDORES_SIN_USUARIO_SEED: CorredorSinUsuarioSeed[] = [
-    // ---- Corredores históricos del seed original (conservados) ----
+    // ---- Corredores históricos del seed original (con cuenta web sin rol administrativo) ----
     {
+        email: "lucas.gomez@cap.test",
         persona: { dni: "33333333", nombre: "Lucas", apellido: "Gómez", telefono: "2210000033" },
         corredor: {
             fechaNacimiento: new Date("2000-05-15T00:00:00.000Z"), // 25 a 29
@@ -648,6 +667,7 @@ export const CORREDORES_SIN_USUARIO_SEED: CorredorSinUsuarioSeed[] = [
         },
     },
     {
+        email: "martina.lopez@cap.test",
         persona: { dni: "55555555", nombre: "Martina", apellido: "López", telefono: "2210000044" },
         corredor: {
             fechaNacimiento: new Date("2001-08-12T00:00:00.000Z"), // 25 a 29
@@ -656,138 +676,171 @@ export const CORREDORES_SIN_USUARIO_SEED: CorredorSinUsuarioSeed[] = [
         },
     },
 
-    // ---- Rama Femenina (todas las franjas etarias + discapacidades) ----
+    // ---- Rama Femenina (todas las franjas etarias + discapacidades, provenientes del sistema web) ----
     {
+        email: "sofia.aguirre@cap.test",
         persona: { dni: "40100001", nombre: "Sofía", apellido: "Aguirre", telefono: "2214100001" },
         corredor: { fechaNacimiento: new Date("2010-03-14T00:00:00.000Z"), sexo: Sexo.Femenino, contactoEmergencia: CONTACTO_ENTRENADORA, aptosMedicos: [APTO_VIGENTE] }, // 14 a 17
     },
     {
+        email: "camila.villarreal@cap.test",
         persona: { dni: "40100002", nombre: "Camila", apellido: "Villarreal", telefono: "2214100002" },
         corredor: { fechaNacimiento: new Date("1998-07-20T00:00:00.000Z"), sexo: Sexo.Femenino, contactoEmergencia: CONTACTO_FAMILIAR_A, aptosMedicos: [APTO_VIGENTE] }, // 25 a 29
     },
     {
+        email: "julieta.pereyra@cap.test",
         persona: { dni: "40100003", nombre: "Julieta", apellido: "Pereyra", telefono: "2214100003" },
         corredor: { fechaNacimiento: new Date("1994-02-11T00:00:00.000Z"), sexo: Sexo.Femenino, contactoEmergencia: CONTACTO_FAMILIAR_B, aptosMedicos: [APTO_VIGENTE] }, // 30 a 34
     },
     {
+        email: "carolina.bustos@cap.test",
         persona: { dni: "40100004", nombre: "Carolina", apellido: "Bustos", telefono: "2214100004" },
         corredor: { fechaNacimiento: new Date("1989-06-05T00:00:00.000Z"), sexo: Sexo.Femenino, contactoEmergencia: CONTACTO_ENTRENADORA, aptosMedicos: [APTO_VIGENTE] }, // 35 a 39
     },
     {
+        email: "natalia.quiroga@cap.test",
         persona: { dni: "40100005", nombre: "Natalia", apellido: "Quiroga", telefono: "2214100005" },
         corredor: { fechaNacimiento: new Date("1984-01-25T00:00:00.000Z"), sexo: Sexo.Femenino, contactoEmergencia: CONTACTO_FAMILIAR_A, aptosMedicos: [APTO_VIGENTE] }, // 40 a 44
     },
     {
+        email: "mariana.ledesma@cap.test",
         persona: { dni: "40100006", nombre: "Mariana", apellido: "Ledesma", telefono: "2214100006" },
         corredor: { fechaNacimiento: new Date("1979-08-30T00:00:00.000Z"), sexo: Sexo.Femenino, contactoEmergencia: CONTACTO_FAMILIAR_B, aptosMedicos: [APTO_VIGENTE] }, // 45 a 49
     },
     {
+        email: "patricia.moyano@cap.test",
         persona: { dni: "40100007", nombre: "Patricia", apellido: "Moyano", telefono: "2214100007" },
         corredor: { fechaNacimiento: new Date("1969-05-18T00:00:00.000Z"), sexo: Sexo.Femenino, contactoEmergencia: CONTACTO_ENTRENADORA, aptosMedicos: [APTO_VIGENTE] }, // 55 a 59
     },
     {
+        email: "graciela.roldan@cap.test",
         persona: { dni: "40100008", nombre: "Graciela", apellido: "Roldán", telefono: "2214100008" },
         corredor: { fechaNacimiento: new Date("1962-09-03T00:00:00.000Z"), sexo: Sexo.Femenino, contactoEmergencia: CONTACTO_FAMILIAR_A, aptosMedicos: [APTO_VIGENTE] }, // 60 a 64
     },
     {
+        email: "susana.cardenas@cap.test",
         persona: { dni: "40100009", nombre: "Susana", apellido: "Cárdenas", telefono: "2214100009" },
         corredor: { fechaNacimiento: new Date("1958-04-22T00:00:00.000Z"), sexo: Sexo.Femenino, contactoEmergencia: CONTACTO_FAMILIAR_B, aptosMedicos: [APTO_VIGENTE] }, // 65 a 69
     },
     {
+        email: "mirta.salgado@cap.test",
         persona: { dni: "40100010", nombre: "Mirta", apellido: "Salgado", telefono: "2214100010" },
         corredor: { fechaNacimiento: new Date("1953-07-10T00:00:00.000Z"), sexo: Sexo.Femenino, contactoEmergencia: CONTACTO_ENTRENADORA, aptosMedicos: [APTO_VIGENTE] }, // 70 a 74
     },
     {
+        email: "nelida.benitez@cap.test",
         persona: { dni: "40100011", nombre: "Nélida", apellido: "Benítez", telefono: "2214100011" },
         corredor: { fechaNacimiento: new Date("1948-02-28T00:00:00.000Z"), sexo: Sexo.Femenino, contactoEmergencia: CONTACTO_FAMILIAR_A, aptosMedicos: [APTO_VIGENTE] }, // 75 a 79
     },
     {
+        email: "elsa.echeverria@cap.test",
         persona: { dni: "40100012", nombre: "Elsa", apellido: "Echeverría", telefono: "2214100012" },
         corredor: { fechaNacimiento: new Date("1943-06-15T00:00:00.000Z"), sexo: Sexo.Femenino, contactoEmergencia: CONTACTO_FAMILIAR_B, aptosMedicos: [APTO_VIGENTE] }, // +80
     },
     {
+        email: "rocio.mansilla@cap.test",
         persona: { dni: "40100013", nombre: "Rocío", apellido: "Mansilla", telefono: "2214100013" },
         corredor: { fechaNacimiento: new Date("1993-04-09T00:00:00.000Z"), sexo: Sexo.Femenino, discapacidad: Discapacidad.Discapacidad_visual, contactoEmergencia: CONTACTO_ENTRENADORA, aptosMedicos: [APTO_VIGENTE] },
     },
     {
+        email: "florencia.ibanez@cap.test",
         persona: { dni: "40100014", nombre: "Florencia", apellido: "Ibáñez", telefono: "2214100014" },
         corredor: { fechaNacimiento: new Date("1987-08-19T00:00:00.000Z"), sexo: Sexo.Femenino, discapacidad: Discapacidad.Discapacidad_silla, contactoEmergencia: CONTACTO_FAMILIAR_A, aptosMedicos: [APTO_VIGENTE] },
     },
     {
+        email: "lorena.peralta@cap.test",
         persona: { dni: "40100015", nombre: "Lorena", apellido: "Peralta", telefono: "2214100015" },
         corredor: { fechaNacimiento: new Date("1991-03-27T00:00:00.000Z"), sexo: Sexo.Femenino, discapacidad: Discapacidad.Discapacidad_general, contactoEmergencia: CONTACTO_FAMILIAR_B, aptosMedicos: [APTO_VIGENTE] },
     },
 
     // ---- Rama Masculina (todas las franjas etarias + podio completo de 5 en 40-44 + discapacidades) ----
     {
+        email: "tomas.santillan@cap.test",
         persona: { dni: "40100016", nombre: "Tomás", apellido: "Santillán", telefono: "2214100016" },
         corredor: { fechaNacimiento: new Date("2009-05-12T00:00:00.000Z"), sexo: Sexo.Masculino, contactoEmergencia: CONTACTO_ENTRENADORA, aptosMedicos: [APTO_VIGENTE] }, // 14 a 17
     },
     {
+        email: "mateo.ceballos@cap.test",
         persona: { dni: "40100017", nombre: "Mateo", apellido: "Ceballos", telefono: "2214100017" },
         corredor: { fechaNacimiento: new Date("2004-03-08T00:00:00.000Z"), sexo: Sexo.Masculino, contactoEmergencia: CONTACTO_FAMILIAR_A, aptosMedicos: [APTO_VIGENTE] }, // 18 a 24
     },
     {
+        email: "facundo.acosta@cap.test",
         persona: { dni: "40100018", nombre: "Facundo", apellido: "Acosta", telefono: "2214100018" },
         corredor: { fechaNacimiento: new Date("1993-09-14T00:00:00.000Z"), sexo: Sexo.Masculino, contactoEmergencia: CONTACTO_FAMILIAR_B, aptosMedicos: [APTO_VIGENTE] }, // 30 a 34
     },
     {
+        email: "nicolas.zarate@cap.test",
         persona: { dni: "40100019", nombre: "Nicolás", apellido: "Zárate", telefono: "2214100019" },
         corredor: { fechaNacimiento: new Date("1988-07-02T00:00:00.000Z"), sexo: Sexo.Masculino, contactoEmergencia: CONTACTO_ENTRENADORA, aptosMedicos: [APTO_VIGENTE] }, // 35 a 39
     },
     {
+        email: "diego.carrizo@cap.test",
         persona: { dni: "40100020", nombre: "Diego", apellido: "Carrizo", telefono: "2214100020" },
         corredor: { fechaNacimiento: new Date("1984-04-16T00:00:00.000Z"), sexo: Sexo.Masculino, contactoEmergencia: CONTACTO_FAMILIAR_A, aptosMedicos: [APTO_VIGENTE] }, // 40 a 44 (#1)
     },
     {
+        email: "sebastian.molina@cap.test",
         persona: { dni: "40100021", nombre: "Sebastián", apellido: "Molina", telefono: "2214100021" },
         corredor: { fechaNacimiento: new Date("1983-08-21T00:00:00.000Z"), sexo: Sexo.Masculino, contactoEmergencia: CONTACTO_FAMILIAR_B, aptosMedicos: [APTO_VIGENTE] }, // 40 a 44 (#2)
     },
     {
+        email: "pablo.herrera@cap.test",
         persona: { dni: "40100022", nombre: "Pablo", apellido: "Herrera", telefono: "2214100022" },
         corredor: { fechaNacimiento: new Date("1985-02-04T00:00:00.000Z"), sexo: Sexo.Masculino, contactoEmergencia: CONTACTO_ENTRENADORA, aptosMedicos: [APTO_VIGENTE] }, // 40 a 44 (#3)
     },
     {
+        email: "martin.godoy@cap.test",
         persona: { dni: "40100023", nombre: "Martín", apellido: "Godoy", telefono: "2214100023" },
         corredor: { fechaNacimiento: new Date("1982-06-29T00:00:00.000Z"), sexo: Sexo.Masculino, contactoEmergencia: CONTACTO_FAMILIAR_A, aptosMedicos: [APTO_VIGENTE] }, // 40 a 44 (#4)
     },
     {
+        email: "andres.villalba@cap.test",
         persona: { dni: "40100024", nombre: "Andrés", apellido: "Villalba", telefono: "2214100024" },
         corredor: { fechaNacimiento: new Date("1986-01-11T00:00:00.000Z"), sexo: Sexo.Masculino, contactoEmergencia: CONTACTO_FAMILIAR_B, aptosMedicos: [APTO_VIGENTE] }, // 40 a 44 (#5)
     },
     {
+        email: "javier.ocampo@cap.test",
         persona: { dni: "40100025", nombre: "Javier", apellido: "Ocampo", telefono: "2214100025" },
         corredor: { fechaNacimiento: new Date("1978-05-23T00:00:00.000Z"), sexo: Sexo.Masculino, contactoEmergencia: CONTACTO_ENTRENADORA, aptosMedicos: [APTO_VIGENTE] }, // 45 a 49
     },
     {
+        email: "marcelo.ponce@cap.test",
         persona: { dni: "40100026", nombre: "Marcelo", apellido: "Ponce", telefono: "2214100026" },
         corredor: { fechaNacimiento: new Date("1973-03-17T00:00:00.000Z"), sexo: Sexo.Masculino, contactoEmergencia: CONTACTO_FAMILIAR_A, aptosMedicos: [APTO_VIGENTE] }, // 50 a 54
     },
     {
+        email: "guillermo.navarro@cap.test",
         persona: { dni: "40100027", nombre: "Guillermo", apellido: "Navarro", telefono: "2214100027" },
         corredor: { fechaNacimiento: new Date("1968-07-09T00:00:00.000Z"), sexo: Sexo.Masculino, contactoEmergencia: CONTACTO_FAMILIAR_B, aptosMedicos: [APTO_VIGENTE] }, // 55 a 59
     },
     {
+        email: "ruben.maidana@cap.test",
         persona: { dni: "40100028", nombre: "Rubén", apellido: "Maidana", telefono: "2214100028" },
         corredor: { fechaNacimiento: new Date("1959-02-14T00:00:00.000Z"), sexo: Sexo.Masculino, contactoEmergencia: CONTACTO_ENTRENADORA, aptosMedicos: [APTO_VIGENTE] }, // 65 a 69
     },
     {
+        email: "jorge.correa@cap.test",
         persona: { dni: "40100029", nombre: "Jorge", apellido: "Correa", telefono: "2214100029" },
         corredor: { fechaNacimiento: new Date("1954-08-06T00:00:00.000Z"), sexo: Sexo.Masculino, contactoEmergencia: CONTACTO_FAMILIAR_A, aptosMedicos: [APTO_VIGENTE] }, // 70 a 74
     },
     {
+        email: "alberto.gimenez@cap.test",
         persona: { dni: "40100030", nombre: "Alberto", apellido: "Giménez", telefono: "2214100030" },
         corredor: { fechaNacimiento: new Date("1949-04-01T00:00:00.000Z"), sexo: Sexo.Masculino, contactoEmergencia: CONTACTO_FAMILIAR_B, aptosMedicos: [APTO_VIGENTE] }, // 75 a 79
     },
     {
+        email: "hernan.figueroa@cap.test",
         persona: { dni: "40100031", nombre: "Hernán", apellido: "Figueroa", telefono: "2214100031" },
         corredor: { fechaNacimiento: new Date("1990-06-18T00:00:00.000Z"), sexo: Sexo.Masculino, discapacidad: Discapacidad.Discapacidad_general, contactoEmergencia: CONTACTO_ENTRENADORA, aptosMedicos: [APTO_VIGENTE] },
     },
     {
+        email: "gabriel.paz@cap.test",
         persona: { dni: "40100032", nombre: "Gabriel", apellido: "Paz", telefono: "2214100032" },
         corredor: { fechaNacimiento: new Date("1985-09-25T00:00:00.000Z"), sexo: Sexo.Masculino, discapacidad: Discapacidad.Discapacidad_visual, contactoEmergencia: CONTACTO_FAMILIAR_A, aptosMedicos: [APTO_VIGENTE] },
     },
     {
+        email: "ramiro.caceres@cap.test",
         persona: { dni: "40100033", nombre: "Ramiro", apellido: "Cáceres", telefono: "2214100033" },
         corredor: { fechaNacimiento: new Date("1995-01-30T00:00:00.000Z"), sexo: Sexo.Masculino, discapacidad: Discapacidad.Discapacidad_silla, contactoEmergencia: CONTACTO_FAMILIAR_B, aptosMedicos: [APTO_VIGENTE] },
     },
@@ -795,11 +848,13 @@ export const CORREDORES_SIN_USUARIO_SEED: CorredorSinUsuarioSeed[] = [
     // ---- Casos específicos de validación de Apto Médico en Entrega de Kits (10K Competitiva) ----
     {
         // Sin ningún apto médico cargado: bloqueado hasta cargarlo en mesa de acreditación
+        email: "agustina.farias@cap.test",
         persona: { dni: "40100034", nombre: "Agustina", apellido: "Farias", telefono: "2214100034" },
         corredor: { fechaNacimiento: new Date("1996-11-04T00:00:00.000Z"), sexo: Sexo.Femenino, contactoEmergencia: CONTACTO_FAMILIAR_A },
     },
     {
         // Apto médico aprobado pero vencido antes de la carrera
+        email: "leandro.quinones@cap.test",
         persona: { dni: "40100035", nombre: "Leandro", apellido: "Quiñones", telefono: "2214100035" },
         corredor: {
             fechaNacimiento: new Date("1992-01-19T00:00:00.000Z"),
@@ -810,6 +865,7 @@ export const CORREDORES_SIN_USUARIO_SEED: CorredorSinUsuarioSeed[] = [
     },
     {
         // Apto médico con fecha futura pero pendiente de aprobación (aprobado: false)
+        email: "micaela.serrano@cap.test",
         persona: { dni: "40100036", nombre: "Micaela", apellido: "Serrano", telefono: "2214100036" },
         corredor: {
             fechaNacimiento: new Date("1997-08-23T00:00:00.000Z"),
@@ -969,12 +1025,16 @@ export const INSCRIPCIONES_ONLINE_SEED: InscripcionOnlineSeed[] = [
     },
     {
         carreraClave: "kits-maraton-villera",
-        corredorDni: "40100035", // Leandro Quiñones -> 10K Competitiva con apto médico vencido
+        corredorDni: "40100035", // Leandro Quiñones -> 10K Competitiva con apto médico vencido + remera y gorra
         distancia: { kilometraje: 10, tipoDistancia: TipoDistancia.Competitiva },
         estadoInscripcion: EstadoInscripcion.Pagada,
         estadoCompra: EstadoCompra.Pagada,
         entidadEmisoraNombre: "Mercado Pago",
         codigoComprobante: "MP-VILL-0012",
+        productos: [
+            { nombreProducto: "Remera Atulp", nombreVariante: "Talle L", cantidad: 1 },
+            { nombreProducto: "Gorra CAP", nombreVariante: "Color Negro", cantidad: 1 },
+        ],
     },
     {
         carreraClave: "kits-maraton-villera",

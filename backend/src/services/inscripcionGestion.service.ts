@@ -16,7 +16,12 @@ import { registrarModificacion } from "./registroModificacion.service";
 const ESTADOS_INSCRIPCION: readonly EstadoCarrera[] = ["Activa", "Entrega_kits"];
 
 const listadoInclude = {
-    corredor: { include: { persona: true, aptosMedicos: true } },
+    corredor: {
+        include: {
+            persona: { include: { usuario: { select: { email: true } } } },
+            aptosMedicos: true,
+        },
+    },
     distanciaCarrera: { include: { distancia: true, carrera: true } },
     detalleCompra: { include: { compra: true } },
     entregaKit: true,

@@ -173,16 +173,6 @@ function Inscripciones() {
         <div className="d-flex flex-wrap align-items-center gap-2">
           <Button
             type="button"
-            variant="outline-success"
-            className="d-inline-flex align-items-center justify-content-center gap-2 fw-semibold"
-            onClick={handleIrAtras}
-          >
-            <Undo2 size="1.05em" aria-hidden="true" />
-            <span>Volver a buscar corredor</span>
-          </Button>
-
-          <Button
-            type="button"
             variant="success"
             className="d-inline-flex align-items-center justify-content-center gap-2 fw-semibold"
             onClick={() =>
@@ -191,6 +181,16 @@ function Inscripciones() {
           >
             <UserRoundPlus size="1.05em" aria-hidden="true" />
             <span>Nueva inscripción</span>
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline-success"
+            className="d-inline-flex align-items-center justify-content-center gap-2 fw-semibold"
+            onClick={handleIrAtras}
+          >
+            <Undo2 size="1.05em" aria-hidden="true" />
+            <span>Volver a buscar corredor</span>
           </Button>
         </div>
       </header>
