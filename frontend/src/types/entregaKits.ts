@@ -73,6 +73,12 @@ export type CorredorEntregaKitDTO = {
   entregaKit: EntregaKitDTO | null
 }
 
+export type ProductoKitDTO = {
+  nombre: string
+  variante: string
+  cantidad: number
+}
+
 // Tipo de presentación utilizado por componentes existentes.
 // No representa los estados que devuelve el backend.
 export type EstadoVerificacion =
