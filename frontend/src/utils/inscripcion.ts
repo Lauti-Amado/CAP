@@ -70,6 +70,13 @@ export const ESTILO_MODALIDAD_DISTANCIA: Record<TipoDistanciaBackend, EstiloPill
   },
 }
 
+// Color distintivo (verde agua / teal) para la píldora de Equipo del corredor
+export const ESTILO_EQUIPO_PILL: EstiloPillPersonalizado = {
+  backgroundColor: '#ccfbf1',
+  color: '#115e59',
+  borderColor: '#99f6e4',
+}
+
 // Colores originales de Pago conservados (Bootstrap success / warning)
 export const PAGO_DETALLE: Record<
   'pagado' | 'pendiente',
@@ -146,4 +153,18 @@ export function formatearFechaNacimientoConEdad(
   }
 
   return { fecha, edad }
+}
+
+export function formatearFechaCorta(fechaIso: string | null, usarUtc = false): string {
+  if (!fechaIso) return 'No disponible'
+
+  const fecha = new Date(fechaIso)
+  if (Number.isNaN(fecha.getTime())) return 'No disponible'
+
+  return fecha.toLocaleDateString('es-AR', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    ...(usarUtc ? { timeZone: 'UTC' } : {}),
+  })
 }
