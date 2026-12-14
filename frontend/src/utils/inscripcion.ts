@@ -168,3 +168,38 @@ export function formatearFechaCorta(fechaIso: string | null, usarUtc = false): s
     ...(usarUtc ? { timeZone: 'UTC' } : {}),
   })
 }
+
+const RANGOS_CATEGORIA_EDAD: { min: number; max: number; etiqueta: string }[] = [
+  { min: 14, max: 17, etiqueta: '14 a 17' },
+  { min: 18, max: 24, etiqueta: '18 a 24' },
+  { min: 25, max: 29, etiqueta: '25 a 29' },
+  { min: 30, max: 34, etiqueta: '30 a 34' },
+  { min: 35, max: 39, etiqueta: '35 a 39' },
+  { min: 40, max: 44, etiqueta: '40 a 44' },
+  { min: 45, max: 49, etiqueta: '45 a 49' },
+  { min: 50, max: 54, etiqueta: '50 a 54' },
+  { min: 55, max: 59, etiqueta: '55 a 59' },
+  { min: 60, max: 64, etiqueta: '60 a 64' },
+  { min: 65, max: 69, etiqueta: '65 a 69' },
+  { min: 70, max: 74, etiqueta: '70 a 74' },
+  { min: 75, max: 79, etiqueta: '75 a 79' },
+]
+
+// Calcula la categoría por la edad que el corredor cumple en el año en curso
+export function calcularCategoriaEdad(fechaIso: string | null): string {
+  if (!fechaIso) return '—'
+
+  const fechaNac = new Date(fechaIso)
+  if (Number.isNaN(fechaNac.getTime())) return '—'
+
+  const edadAnioActual = new Date().getFullYear() - fechaNac.getUTCFullYear()
+
+  if (edadAnioActual < 14) return 'Menor de 14'
+  if (edadAnioActual >= 80) return '+80'
+
+  const rango = RANGOS_CATEGORIA_EDAD.find(
+    ({ min, max }) => edadAnioActual >= min && edadAnioActual <= max,
+  )
+
+  return rango ? rango.etiqueta : '—'
+}
