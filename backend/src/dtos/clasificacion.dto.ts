@@ -30,6 +30,7 @@ export function toClasificacionDto(c: ClasificacionPrisma): ClasificacionDTO {
             apellido: corredor.persona.apellido,
             sexo: corredor.sexo,
             discapacidad: corredor.discapacidad,
+            fechaNacimiento:corredor.fechaNacimiento
         },
         dorsal: entregaKit?.dorsal.numero ?? null,
         equipo: equipo?.nombre ?? null,
@@ -73,6 +74,7 @@ export type CorredorClasificacionDTO = {
     apellido: string;
     sexo: Sexo;
     discapacidad: Discapacidad | null;
+    fechaNacimiento: Date | null;
 }
 
 export type DistanciaClasificacionDTO = {

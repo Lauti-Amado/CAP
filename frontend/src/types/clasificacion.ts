@@ -35,6 +35,7 @@ export type LlegadaAtleta = {
   dni: string
   categoria: string
   tiempo: string
+  distancia: string
   // Estados visuales de las llegadas en la tabla de clasificación.
   estado: 'OFICIAL' | 'EN REVISIÓN' | 'DESCALIFICADO' | 'NO LARGÓ'
   sexo: 'Masculino' | 'Femenino'
@@ -58,6 +59,8 @@ export type ParticipanteClasificacion = {
   atleta: string
   dni: string
   categoria: string
+  sexo: 'Masculino' | 'Femenino'
+  distancia: string
   estado: EstadoParticipante
   tiempo?: string
 }

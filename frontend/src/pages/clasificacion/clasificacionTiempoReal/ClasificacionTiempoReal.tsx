@@ -44,6 +44,10 @@ import {
   type ClasificacionTiempoRealDTO,
 } from '../../../services/clasificacionService'
 import { parsearExcelResultados } from '../../../utils/importarResultadosExcel'
+import {
+  calcularEdad,
+  obtenerRangoEdad,
+} from '../../../utils/clasificacionUtils'
 
 import type {
   LlegadaAtleta,
@@ -84,6 +88,9 @@ function formatearTiempo(tiempo: number | null): string {
 function mapearLlegada(dto: ClasificacionDTO): LlegadaAtleta {
   let estado: LlegadaAtleta['estado']
 
+  const edad = calcularEdad(dto.corredor.fechaNacimiento)
+  const criterioEdad = obtenerRangoEdad(edad)
+
   if (dto.estado === 'Descalificado') {
     estado = 'DESCALIFICADO'
   } else if (dto.estado === 'No_largo') {
@@ -100,9 +107,8 @@ function mapearLlegada(dto: ClasificacionDTO): LlegadaAtleta {
     dorsal: dto.dorsal ?? 'Sin dorsal',
     apellidosNombres: `${dto.corredor.apellido}, ${dto.corredor.nombre}`,
     dni: dto.corredor.dni,
-    categoria:
-      dto.resultado?.categorias.map((categoria) => categoria.nombre).join(', ') ||
-      'Sin categoría',
+    categoria: criterioEdad,
+    distancia: dto.distancia ? `${dto.distancia.kilometraje}K` : '—',
     tiempo: formatearTiempo(dto.resultado?.tiempoLlegada ?? null),
     estado,
     sexo: dto.corredor.sexo,
@@ -383,7 +389,21 @@ const ClasificacionTiempoReal: React.FC = () => {
         <span className="text-secondary">{atleta.dni}</span>
       ),
     },
-    { titulo: 'CATEGORÍA', key: 'categoria' },
+    {
+      titulo: 'CATEGORÍA',
+      key: 'categoria',
+      render: (atleta) => <span>{atleta.categoria}</span>,
+    },
+    {
+      titulo: 'SEXO',
+      key: 'sexo',
+      render: (atleta) => <span className="text-secondary">{atleta.sexo}</span>,
+    },
+    {
+      titulo: 'DISTANCIA',
+      key: 'distancia',
+      render: (atleta) => <span>{atleta.distancia}</span>,
+    },
     {
       titulo: 'TIEMPO',
       key: 'tiempo',
