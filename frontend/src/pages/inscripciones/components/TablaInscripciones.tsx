@@ -1,0 +1,240 @@
+//frontend/src/pages/inscripciones/components/TablaInscripciones.tsx
+import { Badge, Button, Card, Spinner, Table } from 'react-bootstrap'
+import { ChevronLeft, ChevronRight, Eye, PackageCheck } from 'lucide-react'
+
+import type { InscripcionListadoDTO } from '../../../types/inscripcion'
+import {
+  ESTADO_INSCRIPCION_KITS,
+  ESTILO_MODALIDAD_DISTANCIA,
+  PAGO_DETALLE,
+  crearEstiloBadge,
+  formatearFechaNacimientoConEdad,
+  type EstiloPillPersonalizado,
+} from '../../../utils/inscripcion'
+
+type TablaInscripcionesProps = {
+  inscripciones: InscripcionListadoDTO[]
+  cargando: boolean
+  paginaActual: number
+  totalPaginas: number
+  total: number
+  onCambiarPagina: (pagina: number) => void
+  onVerDetalle: (inscripcionId: string) => void
+  onDarKit: (dni: string) => void
+}
+
+function CustomPillBadge({
+  texto,
+  estilo,
+}: {
+  texto: string
+  estilo: EstiloPillPersonalizado
+}) {
+  return (
+    <Badge
+      pill
+      bg=""
+      className="fw-semibold px-3 py-1 border"
+      style={crearEstiloBadge(estilo)}
+    >
+      {texto}
+    </Badge>
+  )
+}
+
+function TablaInscripciones({
+  inscripciones,
+  cargando,
+  paginaActual,
+  totalPaginas,
+  total,
+  onCambiarPagina,
+  onVerDetalle,
+  onDarKit,
+}: TablaInscripcionesProps) {
+  const paginasEfectivas = Math.max(1, totalPaginas)
+
+  return (
+    <Card
+      className="shadow-sm flex-grow-1 d-flex flex-column overflow-hidden"
+      style={{ minHeight: 0 }}
+    >
+      <div className="flex-grow-1 overflow-auto" style={{ minHeight: 0 }}>
+        <Table hover className="mb-0 align-middle">
+          <thead className="table-light position-sticky top-0 z-1">
+            <tr>
+              <th className="py-2 px-3 small fw-semibold text-uppercase text-secondary">DNI</th>
+              <th className="py-2 px-3 small fw-semibold text-uppercase text-secondary">
+                Corredor
+              </th>
+              <th className="py-2 px-3 small fw-semibold text-uppercase text-secondary">
+                Distancia
+              </th>
+              <th className="py-2 px-3 small fw-semibold text-uppercase text-secondary">
+                Fecha de nacimiento
+              </th>
+              <th className="py-2 px-3 small fw-semibold text-uppercase text-secondary">Pago</th>
+              <th className="py-2 px-3 small fw-semibold text-uppercase text-secondary">Estado</th>
+              <th
+                className="py-2 px-3 small fw-semibold text-uppercase text-secondary text-nowrap"
+                style={{ width: '1%' }}
+              >
+                Acciones
+              </th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {cargando && inscripciones.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="text-center py-5 text-secondary">
+                  <Spinner animation="border" size="sm" variant="success" className="me-2" />
+                  <span>Cargando inscripciones...</span>
+                </td>
+              </tr>
+            ) : inscripciones.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="text-center py-5 text-secondary">
+                  No se encontraron inscripciones para los filtros seleccionados.
+                </td>
+              </tr>
+            ) : (
+              inscripciones.map((inscripcion) => {
+                const estiloModalidad =
+                  ESTILO_MODALIDAD_DISTANCIA[inscripcion.distancia.tipoDistancia]
+                const pagoInfo = inscripcion.pago.pagado
+                  ? PAGO_DETALLE.pagado
+                  : PAGO_DETALLE.pendiente
+                const estadoInfo = ESTADO_INSCRIPCION_KITS[inscripcion.estado]
+                const nacimiento = formatearFechaNacimientoConEdad(
+                  inscripcion.corredor.fechaNacimiento,
+                )
+
+                return (
+                  <tr key={inscripcion.id}>
+                    <td className="py-2 px-3 fw-medium text-nowrap">{inscripcion.corredor.dni}</td>
+
+                    <td className="py-2 px-3 fw-semibold">
+                      {inscripcion.corredor.nombre} {inscripcion.corredor.apellido}
+                    </td>
+
+                    <td className="py-2 px-3 text-nowrap">
+                      <CustomPillBadge
+                        texto={`${inscripcion.distancia.kilometraje}K ${inscripcion.distancia.tipoDistancia}`}
+                        estilo={estiloModalidad}
+                      />
+                    </td>
+
+                    <td className="py-2 px-3 text-nowrap">
+                      {nacimiento ? (
+                        <>
+                          <span>{nacimiento.fecha}</span>{' '}
+                          <span className="text-secondary">({nacimiento.edad} años)</span>
+                        </>
+                      ) : (
+                        <span className="text-secondary">—</span>
+                      )}
+                    </td>
+
+                    <td className="py-2 px-3 text-nowrap">
+                      <Badge
+                        pill
+                        bg={`${pagoInfo.variante}-subtle`}
+                        text={`${pagoInfo.variante}-emphasis`}
+                        className={`fw-semibold px-3 py-1 border border-${pagoInfo.variante}-subtle`}
+                      >
+                        {pagoInfo.etiqueta}
+                      </Badge>
+                    </td>
+
+                    <td className="py-2 px-3 text-nowrap">
+                      <CustomPillBadge texto={estadoInfo.etiqueta} estilo={estadoInfo.estilo} />
+                    </td>
+
+                    <td className="py-2 px-3 text-nowrap">
+                      <div className="d-inline-flex align-items-center gap-2">
+                        <Button
+                          type="button"
+                          variant="outline-secondary"
+                          size="sm"
+                          className="d-inline-flex align-items-center justify-content-center p-2"
+                          aria-label="Ver detalle de inscripción"
+                          title="Ver detalle"
+                          onClick={() => onVerDetalle(inscripcion.id)}
+                        >
+                          <Eye size="1.05em" aria-hidden="true" />
+                        </Button>
+
+                        <Button
+                          type="button"
+                          variant="success"
+                          size="sm"
+                          className="d-inline-flex align-items-center gap-1 rounded-pill px-3 py-1 fw-semibold"
+                          onClick={() => onDarKit(inscripcion.corredor.dni)}
+                        >
+                          <PackageCheck size="1.05em" aria-hidden="true" />
+                          <span>Dar kit</span>
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                )
+              })
+            )}
+          </tbody>
+        </Table>
+      </div>
+
+      <Card.Footer className="bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 px-3 flex-shrink-0">
+        <div className="d-flex align-items-center gap-2 text-secondary">
+          <span>
+            Mostrando <strong className="text-body">{inscripciones.length}</strong> de{' '}
+            <strong className="text-body">{total}</strong> inscripciones
+          </span>
+
+          {cargando && inscripciones.length > 0 && (
+            <Spinner
+              animation="border"
+              size="sm"
+              variant="success"
+              role="status"
+              aria-label="Actualizando inscripciones"
+            />
+          )}
+        </div>
+
+        <div className="d-flex align-items-center gap-2 ms-auto">
+          <Button
+            type="button"
+            variant="outline-success"
+            className="d-inline-flex align-items-center gap-1 fw-semibold px-3 py-1"
+            disabled={paginaActual <= 1 || cargando}
+            onClick={() => onCambiarPagina(paginaActual - 1)}
+            aria-label="Página anterior"
+          >
+            <ChevronLeft size="1.2em" aria-hidden="true" />
+            <span>Anterior</span>
+          </Button>
+
+          <span className="fw-semibold text-body-secondary px-2 text-nowrap">
+            Página {paginaActual} de {paginasEfectivas}
+          </span>
+
+          <Button
+            type="button"
+            variant="outline-success"
+            className="d-inline-flex align-items-center gap-1 fw-semibold px-3 py-1"
+            disabled={paginaActual >= paginasEfectivas || cargando}
+            onClick={() => onCambiarPagina(paginaActual + 1)}
+            aria-label="Página siguiente"
+          >
+            <span>Siguiente</span>
+            <ChevronRight size="1.2em" aria-hidden="true" />
+          </Button>
+        </div>
+      </Card.Footer>
+    </Card>
+  )
+}
+
+export default TablaInscripciones
