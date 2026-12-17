@@ -1,3 +1,4 @@
+//frontend/src/pages/seleccionarCarrera/seleccionarCarrera.tsx
 import { useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
@@ -16,6 +17,7 @@ import type { Carrera } from "../../types/carrera";
 import { useCarrera } from "../../context/CarreraContext";
 import { useCarreraSeleccion, type SeccionClasificador } from "../../context/SeleccionarCarreraContext";
 import { slugCarrera } from "../../utils/carrera";
+import { carrerasConResultados } from "../../utils/carreraSeccion";
 
 import CarreraSeleccionCard from "./components/CarreraSeleccionCard";
 import CarreraFiltros from "./components/CarreraFiltros";
@@ -51,9 +53,9 @@ const SeleccionarCarrera = () => {
   const [filtroAnio, setFiltroAnio] = useState("");
   const [filtroEstado, setFiltroEstado] = useState<EstadoCarrera | "">("");
 
-  // Obtener carreras
+  // Solo se pueden ver los resultados de carreras finalizadas
   const carreras = useMemo(
-    () => getCarreras(),
+    () => carrerasConResultados(getCarreras()),
     [getCarreras]
   );
 
@@ -171,8 +173,8 @@ const SeleccionarCarrera = () => {
           </h1>
 
           <p className="text-secondary mb-0">
-            Elija la carrera que desea gestionar
-            para continuar con esta sección.
+            Elija la carrera cuyos resultados desea ver.
+            Solo aparecen las carreras finalizadas.
           </p>
         </Col>
       </Row>
@@ -195,7 +197,7 @@ const SeleccionarCarrera = () => {
       {/* SIN CARRERAS */}
       {!error && carreras.length === 0 && (
         <Alert variant="info">
-          Todavía no hay carreras creadas.
+          Todavía no hay carreras finalizadas con resultados para ver.
         </Alert>
       )}
 
