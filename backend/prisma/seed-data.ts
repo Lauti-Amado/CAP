@@ -557,8 +557,8 @@ export const CARRERAS_SEED: CarreraSeed[] = [
     {
         clave: "kits-maraton-villera",
         nombre: "Maratón Villera",
-        fechaHoraCarrera: new Date("2027-06-22T08:00:00.000Z"),
-        fechaHoraEntregaKits: new Date("2027-06-21T10:00:00.000Z"),
+        fechaHoraCarrera: new Date("2027-02-22T08:00:00.000Z"),
+        fechaHoraEntregaKits: new Date("2027-02-21T10:00:00.000Z"),
         imagenUrl: IMG_VILLERA,
         descripcion: "En el marco de los festejos por los 100 años del Club Atlético Villa San Carlos, ¡la Maratón Villera!",
         participantesMax: 500,
@@ -568,24 +568,6 @@ export const CARRERAS_SEED: CarreraSeed[] = [
             { kilometraje: 10, tipoDistancia: TipoDistancia.Competitiva, precioDistancia: 20000 },
             { kilometraje: 5, tipoDistancia: TipoDistancia.Competitiva, precioDistancia: 15000 },
             { kilometraje: 5, tipoDistancia: TipoDistancia.Participativa, precioDistancia: 15000 },
-        ],
-    },
-    {
-        clave: "en-curso-inmigrante",
-        nombre: "Carrera del Inmigrante",
-        fechaHoraCarrera: new Date("2026-12-12T08:00:00.000Z"),
-        fechaHoraEntregaKits: new Date("2026-12-11T10:00:00.000Z"),
-        imagenUrl: IMG_VILLERA,
-        descripcion: "Clásica prueba atlética de Berisso fiscalizada por el CAVP, actualmente en plena competencia.",
-        participantesMax: 600,
-        lugarNombre: "Club Villa San Carlos",
-        estadoObjetivo: EstadoCarrera.En_curso,
-        ejecucion: {
-            fechaHoraInicio: new Date("2026-12-12T08:04:00.000Z"),
-        },
-        distancias: [
-            { kilometraje: 10, tipoDistancia: TipoDistancia.Competitiva, precioDistancia: 18000 },
-            { kilometraje: 5, tipoDistancia: TipoDistancia.Participativa, precioDistancia: 12000 },
         ],
     },
     {
@@ -1063,24 +1045,6 @@ export const INSCRIPCIONES_ONLINE_SEED: InscripcionOnlineSeed[] = [
         codigoComprobante: "MP-VILL-REEMB-01",
     },
 
-    // ---- Carrera En_curso: "Carrera del Inmigrante" ----
-    // 10K Competitiva (con chips RFID, dorsales 103..110): 8 participantes confirmados
-    { carreraClave: "en-curso-inmigrante", corredorDni: "40100020", distancia: { kilometraje: 10, tipoDistancia: TipoDistancia.Competitiva }, estadoInscripcion: EstadoInscripcion.Pagada, estadoCompra: EstadoCompra.Pagada, entregarDorsal: { numero: "103" } },
-    { carreraClave: "en-curso-inmigrante", corredorDni: "40100018", distancia: { kilometraje: 10, tipoDistancia: TipoDistancia.Competitiva }, estadoInscripcion: EstadoInscripcion.Pagada, estadoCompra: EstadoCompra.Pagada, entregarDorsal: { numero: "104" } },
-    { carreraClave: "en-curso-inmigrante", corredorDni: "22222222", distancia: { kilometraje: 10, tipoDistancia: TipoDistancia.Competitiva }, estadoInscripcion: EstadoInscripcion.Pagada, estadoCompra: EstadoCompra.Pagada, entregarDorsal: { numero: "105" } },
-    { carreraClave: "en-curso-inmigrante", corredorDni: "16450101", distancia: { kilometraje: 10, tipoDistancia: TipoDistancia.Competitiva }, estadoInscripcion: EstadoInscripcion.Pagada, estadoCompra: EstadoCompra.Pagada, entregarDorsal: { numero: "106" } },
-    { carreraClave: "en-curso-inmigrante", corredorDni: "24780202", distancia: { kilometraje: 10, tipoDistancia: TipoDistancia.Competitiva }, estadoInscripcion: EstadoInscripcion.Pagada, estadoCompra: EstadoCompra.Pagada, entregarDorsal: { numero: "107" } },
-    { carreraClave: "en-curso-inmigrante", corredorDni: "40100003", distancia: { kilometraje: 10, tipoDistancia: TipoDistancia.Competitiva }, estadoInscripcion: EstadoInscripcion.Pagada, estadoCompra: EstadoCompra.Pagada, entregarDorsal: { numero: "108" } },
-    { carreraClave: "en-curso-inmigrante", corredorDni: "40100025", distancia: { kilometraje: 10, tipoDistancia: TipoDistancia.Competitiva }, estadoInscripcion: EstadoInscripcion.Pagada, estadoCompra: EstadoCompra.Pagada, entregarDorsal: { numero: "109" } }, // DNS (No_largo)
-    { carreraClave: "en-curso-inmigrante", corredorDni: "40100026", distancia: { kilometraje: 10, tipoDistancia: TipoDistancia.Competitiva }, estadoInscripcion: EstadoInscripcion.Pagada, estadoCompra: EstadoCompra.Pagada, entregarDorsal: { numero: "110" } }, // Descalificado
-
-    // 5K Participativa (dorsales manuales sin chip 202..206: puestos entregados en mano esperando Excel de tiempos parciales)
-    { carreraClave: "en-curso-inmigrante", corredorDni: "40100001", distancia: { kilometraje: 5, tipoDistancia: TipoDistancia.Participativa }, estadoInscripcion: EstadoInscripcion.Pagada, estadoCompra: EstadoCompra.Pagada, entregarDorsal: { numero: "202" } },
-    { carreraClave: "en-curso-inmigrante", corredorDni: "40100016", distancia: { kilometraje: 5, tipoDistancia: TipoDistancia.Participativa }, estadoInscripcion: EstadoInscripcion.Pagada, estadoCompra: EstadoCompra.Pagada, entregarDorsal: { numero: "203" } },
-    { carreraClave: "en-curso-inmigrante", corredorDni: "40100002", distancia: { kilometraje: 5, tipoDistancia: TipoDistancia.Participativa }, estadoInscripcion: EstadoInscripcion.Pagada, estadoCompra: EstadoCompra.Pagada, entregarDorsal: { numero: "204" } },
-    { carreraClave: "en-curso-inmigrante", corredorDni: "40100007", distancia: { kilometraje: 5, tipoDistancia: TipoDistancia.Participativa }, estadoInscripcion: EstadoInscripcion.Pagada, estadoCompra: EstadoCompra.Pagada, entregarDorsal: { numero: "205" } },
-    { carreraClave: "en-curso-inmigrante", corredorDni: "08320303", distancia: { kilometraje: 5, tipoDistancia: TipoDistancia.Participativa }, estadoInscripcion: EstadoInscripcion.Pagada, estadoCompra: EstadoCompra.Pagada, entregarDorsal: { numero: "206" } },
-
     // ---- Carrera Finalizada: "Gran Carrera Aniversario CAVP" ----
     // 10K Competitiva (dorsales con RFID 111..143): 33 participantes (30 Finalizo + 1 No_finalizo + 1 No_largo + 1 Descalificado)
     // Cubre top 5+ General Femenino, top 5+ General Masculino, todas las edades 14-17 a +80, podio de 5 en M 40-44 y las 3 discapacidades.
@@ -1203,83 +1167,6 @@ export const INSCRIPCIONES_PRESENCIALES_SEED: InscripcionPresencialSeed[] = [
 // ============================================================================
 
 export const ACCIONES_CLASIFICACION_SEED: AccionClasificacionSeed[] = [
-    // ---- Carrera En_curso ("Carrera del Inmigrante", largada real 08:04:00Z) ----
-    // A) 10K Competitiva: detección con RFID (tiempo y hora exacta de llegada + LecturaRFID)
-    //    Quedan 3 corredores en Pendiente (16450101, 24780202, 40100003) aún corriendo en el circuito.
-    {
-        tipo: "resultado",
-        carreraClave: "en-curso-inmigrante",
-        corredorDni: "40100018", // Facundo Acosta
-        puestoGeneral: 1,
-        tiempoLlegadaMs: 1_992_000, // 00:33:12
-        estadoResultado: EstadoResultado.Oficial,
-        fechaHoraRegistro: new Date("2026-12-12T08:37:12.000Z"),
-        lecturaRfid: { lectorCodigo: 1002, intensidad: -46 },
-    },
-    {
-        tipo: "resultado",
-        carreraClave: "en-curso-inmigrante",
-        corredorDni: "40100020", // Diego Carrizo
-        puestoGeneral: 2,
-        tiempoLlegadaMs: 2_055_000, // 00:34:15
-        estadoResultado: EstadoResultado.Oficial,
-        fechaHoraRegistro: new Date("2026-12-12T08:38:15.000Z"),
-        lecturaRfid: { lectorCodigo: 1002, intensidad: -49 },
-    },
-    {
-        tipo: "resultado",
-        carreraClave: "en-curso-inmigrante",
-        corredorDni: "22222222", // Bianca Petz (en revisión por llegada ajustada)
-        puestoGeneral: 3,
-        tiempoLlegadaMs: 2_218_000, // 00:36:58
-        estadoResultado: EstadoResultado.En_revision,
-        fechaHoraRegistro: new Date("2026-12-12T08:40:58.000Z"),
-        lecturaRfid: { lectorCodigo: 1002, intensidad: -54 },
-    },
-    {
-        tipo: "estado",
-        carreraClave: "en-curso-inmigrante",
-        corredorDni: "40100025",
-        nuevoEstado: EstadoClasificacion.No_largo,
-    },
-    {
-        tipo: "estado",
-        carreraClave: "en-curso-inmigrante",
-        corredorDni: "40100026",
-        nuevoEstado: EstadoClasificacion.Descalificado,
-    },
-
-    // B) 5K Participativa: modalidad manual actual en línea de meta (tarjetas de puesto entregadas en mano,
-    //    tiempoLlegada = null esperando que el cronometrista importe el Excel de tiempos parciales).
-    //    Quedan 2 corredores en Pendiente (40100007 y 08320303).
-    {
-        tipo: "resultado",
-        carreraClave: "en-curso-inmigrante",
-        corredorDni: "40100016", // Tomás Santillán
-        puestoGeneral: 1,
-        tiempoLlegadaMs: null,
-        estadoResultado: EstadoResultado.En_revision,
-        fechaHoraRegistro: new Date("2026-12-12T08:23:10.000Z"),
-    },
-    {
-        tipo: "resultado",
-        carreraClave: "en-curso-inmigrante",
-        corredorDni: "40100001", // Sofía Aguirre
-        puestoGeneral: 2,
-        tiempoLlegadaMs: null,
-        estadoResultado: EstadoResultado.En_revision,
-        fechaHoraRegistro: new Date("2026-12-12T08:24:05.000Z"),
-    },
-    {
-        tipo: "resultado",
-        carreraClave: "en-curso-inmigrante",
-        corredorDni: "40100002", // Camila Villarreal
-        puestoGeneral: 3,
-        tiempoLlegadaMs: null,
-        estadoResultado: EstadoResultado.En_revision,
-        fechaHoraRegistro: new Date("2026-12-12T08:25:42.000Z"),
-    },
-
     // ---- Carrera Finalizada ("Gran Carrera Aniversario CAVP", largada real 08:02:00Z) ----
     // A) 10K Competitiva: 30 llegadas ordenadas (15 Masculino + 15 Femenino), más 1 No_largo, 1 Descalificado,
     //    y 1 corredor (40100027) que queda sin llegada para que carreraEstadoService.finalizar() lo pase a No_finalizo.
