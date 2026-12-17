@@ -1,4 +1,5 @@
 //frontend/src/types/dashboard.ts
+import type { EstadoCarrera } from './carrera'
 import type { EstadoSincronizacion } from './sincronizacion'
 
 export type DashboardActivity = {
@@ -11,6 +12,7 @@ export type DashboardActivity = {
 export type DashboardData = {
   nextRace: {
     name: string
+    estado: EstadoCarrera
     startsAt: string
     location: string
   } | null
