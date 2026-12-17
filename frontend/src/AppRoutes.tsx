@@ -34,6 +34,7 @@ import ClasificacionManualDetalle from './pages/clasificacion/ClasificacionManua
 import ModificarClasificacionCarrera from './pages/clasificacion/ModificarClasificacionCarrera';
 import { CarreraSeleccionProvider } from './context/SeleccionarCarreraContext';
 import { SeccionRedirect } from './components/redirect/SeccionRedirect';
+import { CarreraSeccionGuard } from './components/redirect/CarreraSeccionGuard';
 
 export default function AppRoutes() {
   return (
@@ -56,8 +57,9 @@ export default function AppRoutes() {
                 {/*Entrega de kits*/}
                 <Route path="entrega-kits">
                   <Route index element={<SeccionRedirect seccion="entrega-kits" />} />
-                  <Route path='seleccionar-carrera' element={<SeleccionarCarrera />} />
-                  <Route path=':nombreCarrera'>
+                  {/* La carrera de esta sección no se elige: es la que está en entrega de kits */}
+                  <Route path='seleccionar-carrera' element={<Navigate to="/clasificador/entrega-kits" replace />} />
+                  <Route path=':nombreCarrera' element={<CarreraSeccionGuard seccion="entrega-kits" />}>
                     <Route index element={<Navigate to="buscar-corredor" replace />} />
 
                     <Route path="buscar-corredor" element={<BuscarCorredor />} />
@@ -71,8 +73,9 @@ export default function AppRoutes() {
                 {/*Clasificaciones*/}
                 <Route path="clasificaciones">
                   <Route index element={<SeccionRedirect seccion="clasificaciones" />} />
-                  <Route path='seleccionar-carrera' element={<SeleccionarCarrera />} />
-                  <Route path=':nombreCarrera'>
+                  {/* La carrera de esta sección no se elige: es la que está en entrega de kits o en curso */}
+                  <Route path='seleccionar-carrera' element={<Navigate to="/clasificador/clasificaciones" replace />} />
+                  <Route path=':nombreCarrera' element={<CarreraSeccionGuard seccion="clasificaciones" />}>
                     <Route index element={<Navigate to="dashboard-clasificaciones" replace />} />
 
                     <Route path="dashboard-clasificaciones" element={<DashboardClasificacion />} />
@@ -85,8 +88,9 @@ export default function AppRoutes() {
                 {/*Resultados*/}
                 <Route path="resultados">
                   <Route index element={<SeccionRedirect seccion="resultados" />} />
+                  {/* Se puede elegir, pero solo entre carreras finalizadas (con resultados) */}
                   <Route path='seleccionar-carrera' element={<SeleccionarCarrera />} />
-                  <Route path=':nombreCarrera'>
+                  <Route path=':nombreCarrera' element={<CarreraSeccionGuard seccion="resultados" />}>
                     <Route index element={<Navigate to="resultado" replace />} />
 
                     <Route path="resultado" element={<Resultados />} />
