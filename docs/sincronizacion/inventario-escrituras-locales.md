@@ -5,7 +5,7 @@ Complementa la decisión [03] (opción A: Prisma solo lee; las escrituras de la 
 Fuente: búsqueda de `.create(`, `.createMany(`, `.update(`, `.updateMany(`, `.upsert(`, `.delete(` y `.deleteMany(` sobre `prisma` y `tx` en `backend/src`. No hay `$executeRaw` ni `$queryRaw`.
 
 ## Resumen
-- **64 escrituras directas en 13 services** (63 previas a la trazabilidad, más `registroModificacion.createMany`).
+- **67 escrituras directas en 14 services** (63 previas a la trazabilidad, más `registroModificacion.createMany`).
 - **5 escrituras anidadas** que hay que separar en inserts con el `id` del padre: `ejecucion.upsert` (2, en `carreraEstado`), `comprobante.create` dentro de `compra.create` (1, en `inscripcionGestion`), y los `upsert` de contacto de emergencia (2, ya contados como `persona.upsert`).
 - **22 usos de `$transaction` en 10 services.** Pasan a `writeTransaction`.
 - **`prisma/seed.ts`: 33 escrituras**, a rediseñar junto con la creación de la base local (decisión [03]).
@@ -93,6 +93,9 @@ Oleada: orden de migración al módulo de escritura (ver estrategia).
 | 4 | `inscripcionGestion.service.ts:595` | `modificar` | `detalleCompra` | `update` |  |
 | 4 | `inscripcionGestion.service.ts:599` | `modificar` | `compra` | `update` |  |
 | 4 | `inscripcionGestion.service.ts:600` | `modificar` | `comprobante` | `updateMany` | Actualiza el monto del comprobante. |
+| 4 | `pagoInscripcion.service.ts:43` | `confirmarPagoPresencial` | `compra` | `update` | Pasa a `Pagada` y a `Pago_presencial`. Si era una compra web, la web puede pisarla (ver decisión [11]). |
+| 4 | `pagoInscripcion.service.ts:44` | `confirmarPagoPresencial` | `comprobante` | `create` | Unique `compraId` (T + S). |
+| 4 | `pagoInscripcion.service.ts:51` | `confirmarPagoPresencial` | `inscripcion` | `update` | De `En_proceso` a `Pagada`. Registra trazabilidad. |
 
 ## Estrategia
 

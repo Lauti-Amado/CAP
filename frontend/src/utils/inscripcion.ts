@@ -56,6 +56,27 @@ export const ESTADO_INSCRIPCION_KITS: Record<
   },
 }
 
+// Una inscripción sin pago o sin apto médico no está lista para entregar aunque en la base figure como Pagada o En_proceso
+export const ESTADO_FALTA_REQUISITO: { etiqueta: string; estilo: EstiloPillPersonalizado } = {
+  etiqueta: 'Falta requisito',
+  estilo: {
+    backgroundColor: '#fef9c3',
+    color: '#854d0e',
+    borderColor: '#fde047',
+  },
+}
+
+export function faltaRequisitoKit(
+  estado: string,
+  requisitos: { pago: boolean; aptoMedico: boolean },
+): boolean {
+  return (estado === 'Pagada' || estado === 'En_proceso') && (requisitos.pago || requisitos.aptoMedico)
+}
+
+export function estadoVisibleKits(estado: EstadoInscripcionBackend, faltaRequisito: boolean) {
+  return faltaRequisito ? ESTADO_FALTA_REQUISITO : ESTADO_INSCRIPCION_KITS[estado]
+}
+
 // Colores informativos de Distancia: Competitiva destacada en índigo/violeta, Participativa en celeste suave
 export const ESTILO_MODALIDAD_DISTANCIA: Record<TipoDistanciaBackend, EstiloPillPersonalizado> = {
   Competitiva: {

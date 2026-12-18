@@ -9,6 +9,7 @@ import TablaInscripciones from './components/TablaInscripciones'
 
 import { useCarrera } from '../../context/CarreraContext'
 import { useCarreraActual } from '../../hooks/useCarreraActual'
+import { useEstadoSesion } from '../../hooks/useEstadoSesion'
 import { obtenerInscripciones } from '../../services/inscripcionService'
 import {
   filtrosInscripcionesSchema,
@@ -40,8 +41,14 @@ function Inscripciones() {
   const { cargando: cargandoCarreras } = useCarrera()
   const carreraActual = useCarreraActual('entrega-kits')
 
-  const [valoresFiltro, setValoresFiltro] = useState<FiltrosInscripcionesForm>(filtrosIniciales)
-  const [paginaActual, setPaginaActual] = useState(1)
+  const [valoresFiltro, setValoresFiltro] = useEstadoSesion<FiltrosInscripcionesForm>(
+    `inscripciones:${nombreCarrera}:filtros`,
+    filtrosIniciales,
+  )
+  const [paginaActual, setPaginaActual] = useEstadoSesion(
+    `inscripciones:${nombreCarrera}:pagina`,
+    1,
+  )
 
   const [inscripciones, setInscripciones] = useState<InscripcionListadoDTO[]>([])
   const [total, setTotal] = useState(0)

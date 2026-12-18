@@ -3,13 +3,19 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Alert, Col, Container, Row, Spinner } from 'react-bootstrap'
 
+import ConfirmarPagoModal from '../../components/modales/ConfirmarPagoModal'
 import CabeceraDetalleInscripcion from './components/CabeceraDetalleInscripcion'
 import CorredorParticipacionCards from './components/CorredorParticipacionCards'
 import ResumenLateralInscripcion from './components/ResumenLateralInscripcion'
 
 import type { InscripcionDetalleDTO } from '../../types/inscripcion'
 import { useBreadcrumbLabel } from '../../hooks/useBreadcrumbLabel'
-import { cargarAptoMedico, obtenerInscripcion } from '../../services/inscripcionService'
+import {
+  cargarAptoMedico,
+  confirmarPagoInscripcion,
+  obtenerInscripcion,
+} from '../../services/inscripcionService'
+import { faltaRequisitoKit } from '../../utils/inscripcion'
 
 function DetalleInscripcion() {
   const { id, nombreCarrera } = useParams<{
@@ -27,6 +33,10 @@ function DetalleInscripcion() {
   const [fechaVencimiento, setFechaVencimiento] = useState('')
   const [mensajeApto, setMensajeApto] = useState<string | null>(null)
   const [errorApto, setErrorApto] = useState<string | null>(null)
+
+  const [confirmandoPago, setConfirmandoPago] = useState(false)
+  const [procesandoPago, setProcesandoPago] = useState(false)
+  const [errorPago, setErrorPago] = useState<string | null>(null)
 
   const labelBreadcrumb = cargando
     ? 'Cargando...'
@@ -95,6 +105,24 @@ function DetalleInscripcion() {
     }
   }
 
+  async function handleConfirmarPago() {
+    if (!id) return
+
+    try {
+      setProcesandoPago(true)
+      setErrorPago(null)
+
+      await confirmarPagoInscripcion(id)
+      setInscripcion(await obtenerInscripcion(id))
+      setConfirmandoPago(false)
+    } catch (err) {
+      setConfirmandoPago(false)
+      setErrorPago(err instanceof Error ? err.message : 'No se pudo registrar el pago.')
+    } finally {
+      setProcesandoPago(false)
+    }
+  }
+
   const volverAInscripciones = () => {
     navigate(`/clasificador/entrega-kits/${nombreCarrera}/inscripciones`)
   }
@@ -130,10 +158,19 @@ function DetalleInscripcion() {
   }
 
   const { corredor, carrera, distancia, pago, entrega, aptoMedico } = inscripcion
+  const cantidadProductos = pago.productos.reduce((total, p) => total + p.cantidad, 0)
+  const faltaRequisito = faltaRequisitoKit(inscripcion.estado, {
+    pago: !pago.pagado,
+    aptoMedico: aptoMedico.requerido && !aptoMedico.vigente,
+  })
 
   return (
     <Container fluid as="main" className="px-3 px-md-4 py-2 py-md-3">
-      <CabeceraDetalleInscripcion estado={inscripcion.estado} onVolver={volverAInscripciones} />
+      <CabeceraDetalleInscripcion
+        estado={inscripcion.estado}
+        faltaRequisito={faltaRequisito}
+        onVolver={volverAInscripciones}
+      />
 
       <Row className="g-3">
         <Col xs={12} lg={8}>
@@ -161,9 +198,30 @@ function DetalleInscripcion() {
               setMensajeApto(null)
             }}
             onRegistrarApto={() => void handleCargarApto()}
+            puedeRegistrarPago={!pago.pagado && inscripcion.estado !== 'Anulada' && !entrega}
+            errorPago={errorPago}
+            onRegistrarPago={() => {
+              setErrorPago(null)
+              setConfirmandoPago(true)
+            }}
           />
         </Col>
       </Row>
+
+      <ConfirmarPagoModal
+        show={confirmandoPago}
+        nombreCompleto={`${corredor.nombre} ${corredor.apellido}`}
+        dni={corredor.dni}
+        importe={pago.total}
+        detalle={`la inscripción ${distancia.kilometraje}K ${distancia.tipoDistancia}${
+          cantidadProductos > 0
+            ? ` y ${cantidadProductos} ${cantidadProductos === 1 ? 'producto' : 'productos'}`
+            : ''
+        }`}
+        procesando={procesandoPago}
+        onConfirmar={() => void handleConfirmarPago()}
+        onCancelar={() => setConfirmandoPago(false)}
+      />
     </Container>
   )
 }

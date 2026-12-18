@@ -60,6 +60,7 @@ export type CorredorEntregaKitDTO = {
   inscripcion: {
     estado: EstadoInscripcion
     pagada: boolean
+    montoTotal: number
   }
 
   aptoMedico: {
@@ -69,6 +70,10 @@ export type CorredorEntregaKitDTO = {
 
   habilitadoParaRetirarKit: boolean
   motivosNoHabilitado: string[]
+  requisitosPendientes: {
+    pago: boolean
+    aptoMedico: boolean
+  }
 
   entregaKit: EntregaKitDTO | null
 }

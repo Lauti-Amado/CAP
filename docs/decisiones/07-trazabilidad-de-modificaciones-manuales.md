@@ -15,7 +15,7 @@ Los modelos tenían `//usuarioModificacion` comentado, pero eso solo conservarí
 ## Decisión
 Una tabla nueva, `RegistroModificacion`, **exclusiva de este sistema** (la web la aloja, ver `integracion/tablas-propias-en-web.md`). **Cada fila es un campo modificado**: entidad, id de la fila, acción (creación, modificación o eliminación), campo, valor anterior, valor nuevo, usuario, fecha y hora, y la carrera a la que pertenece.
 
-- Se registran las modificaciones hechas por una persona sobre: clasificación y resultado (tiempo, puesto y estados), entrega de kit (dorsal y chip, al entregar y al deshacer), inscripción (estado, distancia, equipo y monto), datos personales del corredor y su contacto de emergencia, y apto médico.
+- Se registran las modificaciones hechas por una persona sobre: clasificación y resultado (tiempo, puesto y estados), entrega de kit (dorsal y chip, al entregar y al deshacer), inscripción (estado, distancia, equipo, monto y pago), datos personales del corredor y su contacto de emergencia, y apto médico.
 - Solo se guardan los campos que **realmente cambiaron**. Si no cambió ninguno, no se escribe nada (`registroModificacion.rules.ts`).
 - El registro se escribe **dentro de la misma transacción** que la modificación: si una falla, la otra tampoco queda.
 - `entidadId` y `carreraId` no son claves foráneas a propósito: el registro debe sobrevivir al borrado de lo que describe. `usuarioId` sí lo es (los usuarios se dan de baja de forma lógica).

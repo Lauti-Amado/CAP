@@ -1,4 +1,5 @@
 //frontend/src/pages/entregaKits/components/AsignacionKitCard.tsx
+import type { ReactNode } from 'react'
 import { Alert, Button, Card, Col, Form, InputGroup, Row } from 'react-bootstrap'
 import { CircleCheck, Clock, Info, PackageCheck } from 'lucide-react'
 import { useForm } from 'react-hook-form'
@@ -15,6 +16,7 @@ type AsignacionKitCardProps = {
   entregando: boolean
   entregaRecienConfirmada: boolean
   error: string | null
+  requisitos: ReactNode
   onEntregarKit: (formulario: DorsalForm) => Promise<void>
   onLimpiarConfirmacion: () => void
 }
@@ -25,6 +27,7 @@ function AsignacionKitCard({
   entregando,
   entregaRecienConfirmada,
   error,
+  requisitos,
   onEntregarKit,
   onLimpiarConfirmacion,
 }: AsignacionKitCardProps) {
@@ -35,13 +38,19 @@ function AsignacionKitCard({
   } = useForm<DorsalForm>({
     resolver: zodResolver(dorsalSchema),
     mode: 'onChange',
-    defaultValues: { dorsal: '' },
+    defaultValues: { dorsal: '', chip: '' },
   })
 
   const dorsalRegistro = register('dorsal')
+  const chipRegistro = register('chip')
 
   const kitYaEntregado =
     datos.inscripcion.estado === 'Confirmada' || Boolean(datos.entregaKit)
+
+  const faltaRequisito =
+    !kitYaEntregado &&
+    !datos.habilitadoParaRetirarKit &&
+    (datos.requisitosPendientes.pago || datos.requisitosPendientes.aptoMedico)
 
   const puedeEntregar =
     !kitYaEntregado && Boolean(datos.habilitadoParaRetirarKit) && isValid && !entregando
@@ -81,6 +90,8 @@ function AsignacionKitCard({
             <CircleCheck size="1.15em" aria-hidden="true" />
             <span>HABILITADO PARA RETIRAR KIT</span>
           </>
+        ) : faltaRequisito ? (
+          <span>FALTA REQUISITO PARA RETIRAR KIT</span>
         ) : (
           <span>NO HABILITADO PARA RETIRAR KIT</span>
         )}
@@ -189,6 +200,38 @@ function AsignacionKitCard({
                         {errors.dorsal && (
                           <div className="text-danger small mt-1">{errors.dorsal.message}</div>
                         )}
+
+                        <Form.Label
+                          htmlFor="chip"
+                          className="small fw-semibold text-uppercase text-secondary mt-3 mb-2"
+                        >
+                          Número de chip <span className="fw-normal text-lowercase">(opcional)</span>
+                        </Form.Label>
+
+                        <Form.Control
+                          id="chip"
+                          type="text"
+                          size="lg"
+                          maxLength={32}
+                          autoComplete="off"
+                          {...chipRegistro}
+                          onChange={(event) => {
+                            event.target.value = event.target.value
+                              .replace(/[^0-9a-fA-F]/g, '')
+                              .toUpperCase()
+                            void chipRegistro.onChange(event)
+                          }}
+                          placeholder="Dejar vacío si no tiene chip"
+                          disabled={!datos.habilitadoParaRetirarKit}
+                          readOnly={entregando}
+                          isInvalid={Boolean(errors.chip)}
+                          aria-label="Número de chip (opcional)"
+                          className="fw-bold font-monospace"
+                        />
+
+                        {errors.chip && (
+                          <div className="text-danger small mt-1">{errors.chip.message}</div>
+                        )}
                       </div>
                     </Col>
 
@@ -211,7 +254,7 @@ function AsignacionKitCard({
                     </Alert>
                   )}
 
-                  {!datos.habilitadoParaRetirarKit && datos.motivosNoHabilitado.length > 0 && (
+                  {!datos.habilitadoParaRetirarKit && !faltaRequisito && datos.motivosNoHabilitado.length > 0 && (
                     <Alert variant="warning" className="py-2 px-3 mt-3 mb-0 small">
                       <ul className="mb-0 ps-3">
                         {datos.motivosNoHabilitado.map((motivo) => (
@@ -231,16 +274,20 @@ function AsignacionKitCard({
             </div>
 
             <div className="text-center pt-2 flex-shrink-0">
-              <Button
-                type="submit"
-                variant="success"
-                size="lg"
-                className="d-inline-flex align-items-center gap-2 rounded-pill px-4 fw-semibold"
-                disabled={!puedeEntregar}
-              >
-                <PackageCheck size="1.15em" aria-hidden="true" />
-                <span>{entregando ? 'Registrando entrega...' : 'Entregar kit'}</span>
-              </Button>
+              {faltaRequisito ? (
+                requisitos
+              ) : (
+                <Button
+                  type="submit"
+                  variant="success"
+                  size="lg"
+                  className="d-inline-flex align-items-center gap-2 rounded-pill px-4 fw-semibold"
+                  disabled={!puedeEntregar}
+                >
+                  <PackageCheck size="1.15em" aria-hidden="true" />
+                  <span>{entregando ? 'Registrando entrega...' : 'Entregar kit'}</span>
+                </Button>
+              )}
             </div>
           </>
         )}

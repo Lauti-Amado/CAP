@@ -3,6 +3,7 @@ import type { Discapacidad, EstadoCarrera, EstadoInscripcion, MetodoPago, Prisma
 import { requiereAptoMedico, vencimientoVigente } from "../rules/aptoMedico.rules";
 import { toEntregaKitDto, type EntregaKitDTO } from "./dorsal.dto";
 import { estaPagada } from "../rules/compra.rules";
+import { calcularRequisitosPendientes, type RequisitosPendientes } from "../rules/requisitosKit.rules";
 
 // ---------- DTOs ----------
 
@@ -37,6 +38,7 @@ export type InscripcionListadoDTO = {
     carrera: { id: string; nombre: string };
     distancia: { kilometraje: number; tipoDistancia: TipoDistancia };
     pago: { pagado: boolean; metodo: MetodoPago };
+    requisitosPendientes: RequisitosPendientes;
     kitEntregado: boolean;
 };
 
@@ -86,7 +88,7 @@ export type OpcionesInscripcionDTO = {
 
 type InscripcionListadoPrisma = Prisma.InscripcionGetPayload<{
     include: {
-        corredor: { include: { persona: { include: { usuario: { select: { email: true } } } } } };
+        corredor: { include: { persona: { include: { usuario: { select: { email: true } } } }; aptosMedicos: true } };
         distanciaCarrera: { include: { distancia: true; carrera: true } };
         detalleCompra: { include: { compra: true } };
         entregaKit: true;
@@ -145,6 +147,11 @@ export function toInscripcionListadoDto(i: InscripcionListadoPrisma): Inscripcio
         carrera: { id: carrera.id, nombre: carrera.nombre },
         distancia: { kilometraje: distancia.kilometraje, tipoDistancia: distancia.tipoDistancia },
         pago: { pagado: estaPagada(i.detalleCompra.compra), metodo: i.detalleCompra.compra.metodoPago },
+        requisitosPendientes: calcularRequisitosPendientes(
+            estaPagada(i.detalleCompra.compra),
+            distancia,
+            vencimientoVigente(i.corredor.aptosMedicos, carrera.fechaHoraCarrera)
+        ),
         kitEntregado: i.entregaKit !== null,
     };
 }
