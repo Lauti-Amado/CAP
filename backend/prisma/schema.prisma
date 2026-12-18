@@ -378,6 +378,8 @@ model PlantillaCertificado {
     esquinasRedondeadas   Boolean @default(true)
     sombras               Boolean @default(true)
     marcaDeAgua           Boolean @default(false)
+    textoMarcaDeAgua      String @default("CAP") //Texto que se repite como marca de agua cuando marcaDeAgua = true
+    bloques               String @default("[]") //JSON: firmas dibujadas y textos del pie del certificado (ver plantillaCertificado.validations.ts)
 
     fechaHoraCreacion     DateTime @default(now())
     fechaHoraModificacion DateTime @updatedAt
