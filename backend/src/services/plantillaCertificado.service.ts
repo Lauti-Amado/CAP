@@ -5,7 +5,7 @@ import { ErrorReglaDeNegocio } from "../errors/errorReglaDeNegocio.error";
 import { actualizar as actualizarFila, eliminar as eliminarFila, insertar } from "../db/escritura";
 import { enCola, escribir } from "../db/transaccion";
 import { toPlantillaCertificadoDto, type PlantillaCertificadoDTO } from "../dtos/plantillaCertificado.dto";
-import type { DatosPlantillaCertificado } from "../validations/plantillaCertificado.validations";
+import type { EntradaPlantillaCertificado } from "../validations/plantillaCertificado.validations";
 
 export async function listar(): Promise<PlantillaCertificadoDTO[]> {
     const plantillas = await prisma.plantillaCertificado.findMany({
@@ -17,7 +17,11 @@ export async function listar(): Promise<PlantillaCertificadoDTO[]> {
 const obtener = async (id: string) => toPlantillaCertificadoDto(await prisma.plantillaCertificado.findUniqueOrThrow({ where: { id } }));
 
 // La primera plantilla que se crea queda activa
-export async function crear(datos: DatosPlantillaCertificado): Promise<PlantillaCertificadoDTO> {
+// `bloques` se guarda como JSON en una sola columna de texto. La validación ya la hizo la ruta (plantillaCertificadoSchema)
+const aFila = ({ bloques, ...datos }: EntradaPlantillaCertificado) => ({ ...datos, bloques: JSON.stringify(bloques ?? []) });
+
+export async function crear(entrada: EntradaPlantillaCertificado): Promise<PlantillaCertificadoDTO> {
+    const datos = aFila(entrada);
     const id = await enCola(async () => {
         const hayActiva = (await prisma.plantillaCertificado.count({ where: { activa: true } })) > 0;
         const fila = await escribir((ejecutor) => insertar(ejecutor, "PlantillaCertificado", { ...datos, activa: !hayActiva }));
@@ -26,7 +30,8 @@ export async function crear(datos: DatosPlantillaCertificado): Promise<Plantilla
     return obtener(id);
 }
 
-export async function actualizar(id: string, datos: DatosPlantillaCertificado): Promise<PlantillaCertificadoDTO> {
+export async function actualizar(id: string, entrada: EntradaPlantillaCertificado): Promise<PlantillaCertificadoDTO> {
+    const datos = aFila(entrada);
     if (!(await escribir((ejecutor) => actualizarFila(ejecutor, "PlantillaCertificado", id, datos)))) {
         throw new ErrorNoEncontrado("Plantilla no encontrada.");
     }
