@@ -1,6 +1,6 @@
 //frontend/src/services/plantillasCertificadoService.ts
 import { apiFetch } from './apiService'
-import type { CertificateTemplate } from '../pages/certificados/certificateData'
+import type { Bloque, CertificateTemplate } from '../pages/certificados/certificateData'
 
 type PlantillaCertificadoDTO = {
   id: string
@@ -13,6 +13,8 @@ type PlantillaCertificadoDTO = {
   esquinasRedondeadas: boolean
   sombras: boolean
   marcaDeAgua: boolean
+  textoMarcaDeAgua: string
+  bloques: Bloque[]
   fechaHoraModificacion: string
 }
 
@@ -29,7 +31,9 @@ const aPlantilla = (d: PlantillaCertificadoDTO): CertificateTemplate => ({
     rounded: d.esquinasRedondeadas,
     shadows: d.sombras,
     watermark: d.marcaDeAgua,
+    watermarkText: d.textoMarcaDeAgua,
   },
+  blocks: d.bloques,
 })
 
 const aDatos = (t: CertificateTemplate) => ({
@@ -41,6 +45,8 @@ const aDatos = (t: CertificateTemplate) => ({
   esquinasRedondeadas: t.style.rounded,
   sombras: t.style.shadows,
   marcaDeAgua: t.style.watermark,
+  textoMarcaDeAgua: t.style.watermarkText.trim() || 'CAP',
+  bloques: t.blocks,
 })
 
 export async function listarPlantillas(): Promise<CertificateTemplate[]> {
