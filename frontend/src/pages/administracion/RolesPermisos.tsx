@@ -12,6 +12,7 @@ import { useAuth } from '../../context/AuthContext'
 import { opcionesRol } from './opcionesRol'
 import { rolesUsuarioSchema } from '../../schemas/rolSchema'
 import type { RolesUsuarioForm } from '../../schemas/rolSchema'
+import { useBreadcrumbLabel } from '../../hooks/useBreadcrumbLabel'
 
 function RolesPermisos() {
   const { id } = useParams<{ id: string }>()
@@ -36,6 +37,16 @@ function RolesPermisos() {
   })
 
   const rolesSeleccionados = watch('roles')
+
+  const labelBreadcrumb = cargando
+    ? 'Cargando...'
+    : usuario
+      ? usuario.nombre
+      : errorCarga
+        ? 'Error al cargar'
+        : 'Usuario no encontrado'
+
+  useBreadcrumbLabel(labelBreadcrumb)
 
   useEffect(() => {
     if (!id) return
