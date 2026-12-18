@@ -8,7 +8,7 @@ Complementa la decisión [04]. El schema de Prisma es **compartido** entre la we
 |---|---|
 | `Dorsal`, `Chip`, `LecturaRFID`, `LectorRFID`, `LecturaHuerfana` | Dorsales, chips y lecturas RFID generados durante la carrera. `Chip.numero` es el código EPC (decisión [06]) y `LecturaHuerfana` guarda las lecturas sin chip asociado |
 | `EjecucionCarrera` | Hora real de inicio y fin de la carrera (decisión [02]) |
-| `PlantillaCertificado` | Plantillas de certificado |
+| `PlantillaCertificado` | Plantillas de certificado. Incluye `textoMarcaDeAgua` (texto, por defecto `CAP`) y `bloques` (texto con JSON, por defecto `[]`): firmas dibujadas y textos del pie (decisión [10]). La web debe tener ambas columnas |
 | `ClaveRespaldo`, `UsoClaveRespaldo` | Claves de ingreso de contingencia (decisión [05]) |
 | `RegistroModificacion` | Trazabilidad de las modificaciones manuales: una fila por campo cambiado, con usuario, fecha y hora, valor anterior y valor nuevo (decisión [07]) |
 

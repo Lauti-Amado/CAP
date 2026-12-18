@@ -74,6 +74,8 @@ export type PlantillaCertificadoSeed = {
     esquinasRedondeadas: boolean;
     sombras: boolean;
     marcaDeAgua: boolean;
+    textoMarcaDeAgua: String;
+    bloques: string;
 };
 
 export type LocalidadSeed = {
@@ -378,29 +380,6 @@ export const CATEGORIAS_SEED: CategoriaSeed[] = [
             { nombre: "Masculino Sub-23", valor: "Masculino 14 a 22" },
         ],
         editableSinResultados: true,
-    },
-];
-
-export const PLANTILLAS_CERTIFICADO_SEED: PlantillaCertificadoSeed[] = [
-    {
-        nombre: "Certificado Oficial CAVP",
-        colorPrimario: "#175f35",
-        colorSecundario: "#20bf63",
-        colorFondo: "#ffffff",
-        fuente: "Arial, Helvetica, sans-serif",
-        esquinasRedondeadas: true,
-        sombras: true,
-        marcaDeAgua: false,
-    },
-    {
-        nombre: "Certificado Aniversario Clásico",
-        colorPrimario: "#1e3a8a",
-        colorSecundario: "#3b82f6",
-        colorFondo: "#f8fafc",
-        fuente: "Georgia, serif",
-        esquinasRedondeadas: false,
-        sombras: false,
-        marcaDeAgua: true,
     },
 ];
 

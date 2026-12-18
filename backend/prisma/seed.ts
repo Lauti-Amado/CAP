@@ -56,7 +56,6 @@ import {
     LECTURAS_HUERFANAS_SEED,
     LOCALIDADES_SEED,
     LUGARES_SEED,
-    PLANTILLAS_CERTIFICADO_SEED,
     PRODUCTOS_SEED,
     ROLES_ADMINISTRATIVOS_SEED,
     USUARIOS_SEED,
@@ -157,15 +156,6 @@ async function sembrarCategorias(opciones: { soloEditablesSinResultados: boolean
                 descripcion: cat.descripcion,
                 criterios: cat.criterios,
             });
-        }
-    }
-}
-
-async function sembrarPlantillasCertificado(): Promise<void> {
-    for (const plantilla of PLANTILLAS_CERTIFICADO_SEED) {
-        const existente = await prisma.plantillaCertificado.findFirst({ where: { nombre: plantilla.nombre } });
-        if (!existente) {
-            await plantillaCertificadoService.crear(plantilla);
         }
     }
 }
@@ -747,7 +737,6 @@ export async function sembrar(): Promise<void> {
     try {
         // Configuración global y catálogos
         await sembrarCategorias({ soloEditablesSinResultados: false });
-        await sembrarPlantillasCertificado();
         const adminId = await sembrarRolesYUsuarios();
         await sembrarCorredoresSinUsuario();
         await sembrarCatalogosBase();
