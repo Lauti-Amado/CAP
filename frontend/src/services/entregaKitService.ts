@@ -1,3 +1,4 @@
+//frontend/src/services/entregaKitService.ts
 import { apiFetch } from './apiService'
 import type {
   CorredorEntregaKitDTO,
@@ -36,13 +37,14 @@ export function buscarCorredorPorDni(
  */
 export function registrarEntregaKit(
   inscripcionId: string,
-  numeroDorsal: string
+  numeroDorsal: string,
+  chipNumero?: string
 ): Promise<EntregaKitDTO> {
   return apiFetch<EntregaKitDTO>(
     `/inscripciones/${inscripcionId}/entrega-kit`,
     {
       method: 'POST',
-      body: JSON.stringify({ numero: numeroDorsal }),
+      body: JSON.stringify({ numero: numeroDorsal, ...(chipNumero ? { chipNumero } : {}) }),
     }
   )
 }

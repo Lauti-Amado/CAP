@@ -11,6 +11,11 @@ export const dorsalSchema = z.object({
     .trim()
     .regex(/^\d{1,5}$/, 'El dorsal debe ser un número de hasta 5 dígitos')
     .refine((valor) => Number(valor) > 0, 'El dorsal debe ser mayor a cero'),
+  chip: z
+    .string()
+    .trim()
+    .regex(/^[0-9a-fA-F]{1,32}$/, 'El chip debe ser un código hexadecimal de hasta 32 dígitos')
+    .or(z.literal('')),
 })
 
 export type DorsalForm = z.infer<typeof dorsalSchema>

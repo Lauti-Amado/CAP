@@ -6,12 +6,17 @@ import { Alert, Col, Container, Row, Spinner } from 'react-bootstrap'
 import CabeceraDetalleCorredor from './components/CabeceraDetalleCorredor'
 import PanelInfoCorredorKits from './components/PanelInfoCorredorKits'
 import AsignacionKitCard from './components/AsignacionKitCard'
+import RequisitosPendientes from './components/RequisitosPendientes'
 
 import { useCarreraActual } from '../../hooks/useCarreraActual'
 import { useBreadcrumbLabel } from '../../hooks/useBreadcrumbLabel'
 import { ApiError } from '../../services/apiService'
 import { buscarCorredorPorDni, registrarEntregaKit } from '../../services/entregaKitService'
-import { obtenerInscripcion } from '../../services/inscripcionService'
+import {
+  cargarAptoMedico,
+  confirmarPagoInscripcion,
+  obtenerInscripcion,
+} from '../../services/inscripcionService'
 import type { CorredorEntregaKitDTO, ProductoKitDTO } from '../../types/entregaKits'
 import type { DorsalForm } from '../../schemas/kitSchema'
 
@@ -34,6 +39,8 @@ function DetalleCorredor() {
   const [entregando, setEntregando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [entregaConfirmada, setEntregaConfirmada] = useState(false)
+  const [resolviendoRequisito, setResolviendoRequisito] = useState(false)
+  const [errorRequisito, setErrorRequisito] = useState<string | null>(null)
 
   const nombreCompleto = corredor
     ? `${corredor.corredor.nombre} ${corredor.corredor.apellido}`
@@ -110,7 +117,7 @@ function DetalleCorredor() {
     setError(null)
 
     try {
-      const entrega = await registrarEntregaKit(corredor.inscripcionId, datos.dorsal)
+      const entrega = await registrarEntregaKit(corredor.inscripcionId, datos.dorsal, datos.chip)
 
       setCorredor((actual) =>
         actual
@@ -135,6 +142,23 @@ function DetalleCorredor() {
       )
     } finally {
       setEntregando(false)
+    }
+  }
+
+  async function resolverRequisito(accion: () => Promise<unknown>, mensajeError: string) {
+    if (!dni || !carreraSeleccionada) return
+
+    setResolviendoRequisito(true)
+    setErrorRequisito(null)
+
+    try {
+      await accion()
+      setCorredor(await buscarCorredorPorDni(carreraSeleccionada.id, dni))
+    } catch (err) {
+      console.error(mensajeError, err)
+      setErrorRequisito(err instanceof ApiError ? err.message : mensajeError)
+    } finally {
+      setResolviendoRequisito(false)
     }
   }
 
@@ -202,6 +226,26 @@ function DetalleCorredor() {
             entregando={entregando}
             entregaRecienConfirmada={entregaConfirmada}
             error={error}
+            requisitos={
+              <RequisitosPendientes
+                datos={corredor}
+                cantidadProductos={productos.reduce((total, item) => total + item.cantidad, 0)}
+                procesando={resolviendoRequisito}
+                error={errorRequisito}
+                onConfirmarPago={() =>
+                  resolverRequisito(
+                    () => confirmarPagoInscripcion(corredor.inscripcionId),
+                    'No se pudo registrar el pago.',
+                  )
+                }
+                onAprobarApto={(fechaVencimiento) =>
+                  resolverRequisito(
+                    () => cargarAptoMedico(corredor.inscripcionId, fechaVencimiento),
+                    'No se pudo cargar el apto médico.',
+                  )
+                }
+              />
+            }
             onEntregarKit={entregarKit}
             onLimpiarConfirmacion={() => setEntregaConfirmada(false)}
           />
