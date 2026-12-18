@@ -1,3 +1,4 @@
+//frontend/src/pages/seleccionarCarrera/components/CarreraFiltros.tsx
 import { Form, InputGroup, Stack } from "react-bootstrap";
 import { Search } from "lucide-react";
 
@@ -53,6 +54,8 @@ export default function CarreraFiltros({
         ))}
       </Form.Select>
 
+      {/* Con un solo estado posible el filtro no sirve: se muestra recién cuando hay para elegir */}
+      {estados.length > 1 && (
       <Form.Select
         aria-label="Filtrar por estado"
         value={estado}
@@ -65,6 +68,7 @@ export default function CarreraFiltros({
           </option>
         ))}
       </Form.Select>
+      )}
     </Stack>
   );
 }
