@@ -5,6 +5,7 @@ import { CreditCard, PackageCheck, Shirt, Stethoscope } from 'lucide-react'
 
 import type { InscripcionDetalleDTO } from '../../../types/inscripcion'
 import {
+  ESTADO_FALTA_REQUISITO,
   ESTADO_INSCRIPCION_KITS,
   PAGO_DETALLE,
   crearEstiloBadge,
@@ -23,6 +24,9 @@ type ResumenLateralInscripcionProps = {
   errorApto: string | null
   onFechaVencimientoChange: (valor: string) => void
   onRegistrarApto: () => void
+  puedeRegistrarPago: boolean
+  errorPago: string | null
+  onRegistrarPago: () => void
 }
 
 function formatearImporte(importe: number): string {
@@ -61,16 +65,21 @@ function ResumenLateralInscripcion({
   errorApto,
   onFechaVencimientoChange,
   onRegistrarApto,
+  puedeRegistrarPago,
+  errorPago,
+  onRegistrarPago,
 }: ResumenLateralInscripcionProps) {
   const pagoInfo = pago.pagado ? PAGO_DETALLE.pagado : PAGO_DETALLE.pendiente
+
+  const faltaRequisito = !pago.pagado || (aptoMedico.requerido && !aptoMedico.vigente)
 
   const estadoEntregaInfo = entrega
     ? ESTADO_INSCRIPCION_KITS.Confirmada
     : estadoInscripcion === 'Anulada'
       ? ESTADO_INSCRIPCION_KITS.Anulada
-      : pago.pagado
-        ? ESTADO_INSCRIPCION_KITS.Pagada
-        : ESTADO_INSCRIPCION_KITS.En_proceso
+      : faltaRequisito
+        ? ESTADO_FALTA_REQUISITO
+        : ESTADO_INSCRIPCION_KITS.Pagada
 
   const aptoRequeridoPorDistancia = distanciaKilometraje >= 10
 
@@ -137,6 +146,24 @@ function ResumenLateralInscripcion({
             </ListGroup>
           ) : (
             <p className="small text-secondary mb-1">No adquirió productos adicionales.</p>
+          )}
+
+          {puedeRegistrarPago && (
+            <Button
+              type="button"
+              variant="success"
+              size="sm"
+              className="w-100 mt-3 fw-semibold"
+              onClick={onRegistrarPago}
+            >
+              Pago realizado
+            </Button>
+          )}
+
+          {errorPago && (
+            <Alert variant="danger" className="py-2 px-3 mt-2 mb-0 small">
+              {errorPago}
+            </Alert>
           )}
         </Card.Body>
       </Card>

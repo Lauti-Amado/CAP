@@ -1,14 +1,15 @@
 //frontend/src/pages/inscripciones/components/TablaInscripciones.tsx
 import type { CSSProperties } from 'react'
 import { Badge, Button, Card, Spinner, Table } from 'react-bootstrap'
-import { ChevronLeft, ChevronRight, Eye, PackageCheck } from 'lucide-react'
+import { ChevronLeft, ChevronRight, CircleAlert, Eye, PackageCheck } from 'lucide-react'
 
 import type { InscripcionListadoDTO } from '../../../types/inscripcion'
 import {
-  ESTADO_INSCRIPCION_KITS,
   ESTILO_MODALIDAD_DISTANCIA,
   PAGO_DETALLE,
   crearEstiloBadge,
+  estadoVisibleKits,
+  faltaRequisitoKit,
   formatearFechaNacimientoConEdad,
   type EstiloPillPersonalizado,
 } from '../../../utils/inscripcion'
@@ -122,7 +123,11 @@ function TablaInscripciones({
                 const pagoInfo = inscripcion.pago.pagado
                   ? PAGO_DETALLE.pagado
                   : PAGO_DETALLE.pendiente
-                const estadoInfo = ESTADO_INSCRIPCION_KITS[inscripcion.estado]
+                const faltaRequisito = faltaRequisitoKit(
+                  inscripcion.estado,
+                  inscripcion.requisitosPendientes,
+                )
+                const estadoInfo = estadoVisibleKits(inscripcion.estado, faltaRequisito)
                 const nacimiento = formatearFechaNacimientoConEdad(
                   inscripcion.corredor.fechaNacimiento,
                 )
@@ -201,13 +206,17 @@ function TablaInscripciones({
                         {inscripcion.estado !== 'Confirmada' && (
                           <Button
                             type="button"
-                            variant="success"
+                            variant={faltaRequisito ? 'warning' : 'success'}
                             size="sm"
                             className="d-inline-flex align-items-center gap-1 rounded-pill px-3 py-1 fw-semibold"
                             onClick={() => onDarKit(inscripcion.corredor.dni)}
                           >
-                            <PackageCheck size="1.05em" aria-hidden="true" />
-                            <span>Dar kit</span>
+                            {faltaRequisito ? (
+                              <CircleAlert size="1.05em" aria-hidden="true" />
+                            ) : (
+                              <PackageCheck size="1.05em" aria-hidden="true" />
+                            )}
+                            <span>{faltaRequisito ? 'Falta requisito' : 'Dar kit'}</span>
                           </Button>
                         )}
                       </div>

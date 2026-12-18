@@ -3,10 +3,11 @@ import { Badge, Button, Card } from 'react-bootstrap'
 import { ClipboardList, Undo2 } from 'lucide-react'
 
 import type { EstadoInscripcionBackend } from '../../../types/inscripcion'
-import { ESTADO_INSCRIPCION_KITS, crearEstiloBadge } from '../../../utils/inscripcion'
+import { ESTADO_INSCRIPCION_KITS, crearEstiloBadge, estadoVisibleKits } from '../../../utils/inscripcion'
 
 type CabeceraDetalleInscripcionProps = {
   estado?: string
+  faltaRequisito?: boolean
   onVolver: () => void
 }
 
@@ -14,8 +15,8 @@ function esEstadoConocido(estado: string): estado is EstadoInscripcionBackend {
   return estado in ESTADO_INSCRIPCION_KITS
 }
 
-function CabeceraDetalleInscripcion({ estado, onVolver }: CabeceraDetalleInscripcionProps) {
-  const estadoInfo = estado && esEstadoConocido(estado) ? ESTADO_INSCRIPCION_KITS[estado] : null
+function CabeceraDetalleInscripcion({ estado, faltaRequisito = false, onVolver }: CabeceraDetalleInscripcionProps) {
+  const estadoInfo = estado && esEstadoConocido(estado) ? estadoVisibleKits(estado, faltaRequisito) : null
 
   return (
     <Card className="mb-3 shadow-sm">
