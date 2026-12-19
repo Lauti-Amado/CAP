@@ -27,7 +27,7 @@ export const COLUMNAS_POWERSYNC: Record<string, Record<string, TipoColumna>> = {
     Lugar: { nombre: "text", localidadId: "text" },
     Inscripcion: { estado: "text", idDetalleCompra: "text", idCorredor: "text", idCarrera: "text", idDistancia: "text", equipoId: "text", fechaHoraCreacion: "text", fechaHoraModificacion: "text" },
     CertificadoCarrera: { enviado: "integer", url: "text", inscripcionId: "text", fechaHoraCreacion: "text" },
-    PlantillaCertificado: { nombre: "text", activa: "integer", colorPrimario: "text", colorSecundario: "text", colorFondo: "text", fuente: "text", esquinasRedondeadas: "integer", sombras: "integer", marcaDeAgua: "integer", fechaHoraCreacion: "text", fechaHoraModificacion: "text" },
+    PlantillaCertificado: { nombre: "text", activa: "integer", colorPrimario: "text", colorSecundario: "text", colorFondo: "text", fuente: "text", esquinasRedondeadas: "integer", sombras: "integer", marcaDeAgua: "integer", textoMarcaDeAgua: "text", bloques: "text", fechaHoraCreacion: "text", fechaHoraModificacion: "text" },
     Equipo: { nombre: "text", codigoEquipo: "text", fechaHoraCreacion: "text", fechaHoraModificacion: "text" },
     EntregaKit: { inscripcionId: "text", dorsalId: "text", fechaHoraEntrega: "text", fechaHoraModificacion: "text" },
     Dorsal: { numero: "text" },

@@ -1,4 +1,4 @@
-
+//frontend/src/services/inscripcionService.ts
 import { apiFetch } from './apiService'
 
 import type {
@@ -78,4 +78,9 @@ export function cargarAptoMedico(
       body: JSON.stringify({ fechaVencimiento }),
     }
   )
+}
+
+// Registrar el pago en el lugar de una inscripción que llegó sin pagar
+export function confirmarPagoInscripcion(inscripcionId: string): Promise<void> {
+  return apiFetch<void>(`/inscripciones/${inscripcionId}/pago`, { method: 'POST' })
 }

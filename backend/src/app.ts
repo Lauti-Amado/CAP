@@ -9,6 +9,7 @@ import usuarioRoutes from "./routes/usuario.routes"
 import certificadosRoutes from './routes/certificados.routes' 
 import dorsalRoutes from './routes/dorsal.routes'
 import entregaKitRoutes from './routes/entregaKit.routes'
+import pagoInscripcionRoutes from './routes/pagoInscripcion.routes'
 import inscripcionRoutes from './routes/inscripcionGestion.routes'
 import carreraRoutes from "./routes/carrera.routes";
 import carreraEstadoRoutes from "./routes/carreraEstado.routes"; 
@@ -51,6 +52,7 @@ app.use("/api/auth", usuarioRoutes);
 app.use('/api', certificadosRoutes)
 app.use('/api', dorsalRoutes)
 app.use('/api', entregaKitRoutes)
+app.use('/api', pagoInscripcionRoutes)
 app.use('/api', inscripcionRoutes)
 app.use("/api/carreras", carreraRoutes);
 app.use('/api', carreraEstadoRoutes)

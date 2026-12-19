@@ -60,6 +60,7 @@ export type CorredorEntregaKitDTO = {
   inscripcion: {
     estado: EstadoInscripcion
     pagada: boolean
+    montoTotal: number
   }
 
   aptoMedico: {
@@ -69,8 +70,18 @@ export type CorredorEntregaKitDTO = {
 
   habilitadoParaRetirarKit: boolean
   motivosNoHabilitado: string[]
+  requisitosPendientes: {
+    pago: boolean
+    aptoMedico: boolean
+  }
 
   entregaKit: EntregaKitDTO | null
+}
+
+export type ProductoKitDTO = {
+  nombre: string
+  variante: string
+  cantidad: number
 }
 
 // Tipo de presentación utilizado por componentes existentes.

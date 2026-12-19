@@ -104,14 +104,17 @@ export default function Breadcrumbs() {
         });
       } else {
         // Adentro de una carrera (ej: /clasificador/entrega-kits/las-tres-ciudades/...)
-        // Paso previo: "Seleccionar carrera" como enlace para cambiarla
-        crumbs.push({
-          key: 'seleccionar-carrera-link',
-          label: 'Seleccionar carrera',
-          isClickable: true,
-          pathToNavigate: `/clasificador/${seccion}/seleccionar-carrera`,
-          onClick: () => limpiarCarrera(seccion),
-        });
+        // Paso previo: "Seleccionar carrera" como enlace para cambiarla. Solo en Resultados: en Entrega de kits y
+        // Clasificaciones la carrera la decide el sistema y no se puede elegir
+        if (seccion === 'resultados') {
+          crumbs.push({
+            key: 'seleccionar-carrera-link',
+            label: 'Seleccionar carrera',
+            isClickable: true,
+            pathToNavigate: `/clasificador/${seccion}/seleccionar-carrera`,
+            onClick: () => limpiarCarrera(seccion),
+          });
+        }
 
         // Obtener el nombre real de la carrera
         const carreraEncontrada = carreras.find(

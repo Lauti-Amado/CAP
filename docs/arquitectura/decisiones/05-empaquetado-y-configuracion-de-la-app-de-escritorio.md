@@ -11,7 +11,7 @@ La decisión `02-usar-electron` establece que Electron levanta backend y fronten
 ### Modo desarrollo vs. empaquetado
 - `IS_DEV = !app.isPackaged`. En desarrollo, backend y Vite corren con `npm run dev` y Electron solo espera a que respondan los puertos `3000` y `5173` antes de cargar la ventana.
 - Empaquetada, Electron importa el backend compilado (`backend/dist/index.js`) **en el mismo proceso**. Las variables de entorno (`IS_PACKAGED`, `PORT`, `FRONTEND_URL`, `DATABASE_URL`, `JWT_SECRET`, `CLAVES_RESPALDO_SECRET`, `BACKUP_DIR`) se definen en `electron/server.ts` **antes** del import, porque `env.ts` y `app.ts` las leen al cargarse.
-- No se define `NODE_ENV` desde Electron: las cookies de auth son `secure` solo si `NODE_ENV=production`, y el servidor local sirve por HTTP.
+- No se define `NODE_ENV` desde Electron. La cookie de sesión es `secure` solo si `NODE_ENV=production` e `IS_PACKAGED` no es `true` (`COOKIE_SECURE` en `env.ts`): el servidor local sirve por HTTP en `127.0.0.1`.
 
 ### Servidor local: host y puerto
 - El backend escucha **solo en `127.0.0.1`**. Ningún otro equipo de la red puede llegar a él.

@@ -30,4 +30,7 @@ router.delete("/inscripciones/:id",
 router.put("/inscripciones/:id",
     ...protegido, validateParams(idParamSchema), validate(modificarInscripcionSchema), inscripcionController.modificar);
 
+router.post("/inscripciones/:id/apto-medico",
+    ...protegido, validateParams(idParamSchema), validate(cargarAptoMedicoSchema), inscripcionController.cargarAptoMedico);
+
 export default router;

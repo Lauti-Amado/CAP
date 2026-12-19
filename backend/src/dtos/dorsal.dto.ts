@@ -1,5 +1,6 @@
 //backend/src/dtos/dorsal.dto.ts
 import { estaPagada } from "../rules/compra.rules";
+import { calcularRequisitosPendientes, type RequisitosPendientes } from "../rules/requisitosKit.rules";
 import type { EntregaKit, Prisma, TipoDistancia, EstadoInscripcion, Sexo,} from "../generated/prisma/client";
 
 // Un dorsal es un número físico que puede (o no) tener un chip RFID integrado
@@ -57,6 +58,7 @@ export type CorredorEntregaKitDTO = {
     inscripcion: {
         estado: EstadoInscripcion;
         pagada: boolean;
+        montoTotal: number;
     };
     aptoMedico: {
         aprobado: boolean;
@@ -64,6 +66,7 @@ export type CorredorEntregaKitDTO = {
     } | null;
     habilitadoParaRetirarKit: boolean;
     motivosNoHabilitado: string[];
+    requisitosPendientes: RequisitosPendientes;
     entregaKit: EntregaKitDTO | null;
 };
 
@@ -184,6 +187,7 @@ export function toCorredorEntregaKitDto(
         inscripcion: {
             estado: inscripcion.estado,
             pagada: estaPagada(compra),
+            montoTotal: compra.montoTotal,
         },
         aptoMedico: vencimientoAptoVigente
             ? {
@@ -193,6 +197,11 @@ export function toCorredorEntregaKitDto(
             : null,
         habilitadoParaRetirarKit,
         motivosNoHabilitado,
+        requisitosPendientes: calcularRequisitosPendientes(
+            estaPagada(compra),
+            inscripcion.distanciaCarrera.distancia,
+            vencimientoAptoVigente
+        ),
         entregaKit: inscripcion.entregaKit
             ? toEntregaKitDto(inscripcion.entregaKit)
             : null,

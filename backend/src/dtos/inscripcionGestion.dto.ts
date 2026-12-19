@@ -3,6 +3,7 @@ import type { Discapacidad, EstadoCarrera, EstadoInscripcion, MetodoPago, Prisma
 import { requiereAptoMedico, vencimientoVigente } from "../rules/aptoMedico.rules";
 import { toEntregaKitDto, type EntregaKitDTO } from "./dorsal.dto";
 import { estaPagada } from "../rules/compra.rules";
+import { calcularRequisitosPendientes, type RequisitosPendientes } from "../rules/requisitosKit.rules";
 
 // ---------- DTOs ----------
 
@@ -27,10 +28,17 @@ export type InscripcionListadoDTO = {
     id: string;
     estado: EstadoInscripcion;
     fechaHoraCreacion: Date;
-    corredor: { nombre: string; apellido: string; dni: string };
+    corredor: {
+        nombre: string;
+        apellido: string;
+        dni: string;
+        fechaNacimiento: string | null;
+        email: string | null;
+    };
     carrera: { id: string; nombre: string };
     distancia: { kilometraje: number; tipoDistancia: TipoDistancia };
     pago: { pagado: boolean; metodo: MetodoPago };
+    requisitosPendientes: RequisitosPendientes;
     kitEntregado: boolean;
 };
 
@@ -80,7 +88,7 @@ export type OpcionesInscripcionDTO = {
 
 type InscripcionListadoPrisma = Prisma.InscripcionGetPayload<{
     include: {
-        corredor: { include: { persona: true } };
+        corredor: { include: { persona: { include: { usuario: { select: { email: true } } } }; aptosMedicos: true } };
         distanciaCarrera: { include: { distancia: true; carrera: true } };
         detalleCompra: { include: { compra: true } };
         entregaKit: true;
@@ -127,10 +135,23 @@ export function toInscripcionListadoDto(i: InscripcionListadoPrisma): Inscripcio
         id: i.id,
         estado: i.estado,
         fechaHoraCreacion: i.fechaHoraCreacion,
-        corredor: { nombre: persona.nombre, apellido: persona.apellido, dni: persona.dni },
+        corredor: {
+            nombre: persona.nombre,
+            apellido: persona.apellido,
+            dni: persona.dni,
+            fechaNacimiento: i.corredor.fechaNacimiento
+                ? i.corredor.fechaNacimiento.toISOString()
+                : null,
+            email: persona.usuario?.email ?? null,
+        },
         carrera: { id: carrera.id, nombre: carrera.nombre },
         distancia: { kilometraje: distancia.kilometraje, tipoDistancia: distancia.tipoDistancia },
         pago: { pagado: estaPagada(i.detalleCompra.compra), metodo: i.detalleCompra.compra.metodoPago },
+        requisitosPendientes: calcularRequisitosPendientes(
+            estaPagada(i.detalleCompra.compra),
+            distancia,
+            vencimientoVigente(i.corredor.aptosMedicos, carrera.fechaHoraCarrera)
+        ),
         kitEntregado: i.entregaKit !== null,
     };
 }

@@ -46,6 +46,19 @@ test("Prisma lee con los tipos correctos lo que escribió el módulo", async () 
     assert.equal(plantilla.fechaHoraCreacion.getTime(), AHORA.getTime());
 });
 
+test("la plantilla guarda bloques y texto de marca de agua, con sus valores por defecto", async () => {
+    const { id } = await insertar(ejecutorDe(prisma), "PlantillaCertificado", { ...datos, nombre: "Con defaults" });
+    const porDefecto = await prisma.plantillaCertificado.findUniqueOrThrow({ where: { id: String(id) } });
+    assert.equal(porDefecto.textoMarcaDeAgua, "CAP");
+    assert.equal(porDefecto.bloques, "[]");
+
+    const bloques = JSON.stringify([{ id: "a", tipo: "texto", texto: "CAP", fuente: "Arial", tamano: "mediano", negrita: true, cursiva: false, color: "primario" }]);
+    await actualizar(ejecutorDe(prisma), "PlantillaCertificado", String(id), { textoMarcaDeAgua: "CAVP", bloques });
+    const editada = await prisma.plantillaCertificado.findUniqueOrThrow({ where: { id: String(id) } });
+    assert.equal(editada.textoMarcaDeAgua, "CAVP");
+    assert.equal(editada.bloques, bloques);
+});
+
 test("los filtros de fecha de Prisma ven las filas escritas por el módulo", async () => {
     await insertar(ejecutorDe(prisma), "PlantillaCertificado", { ...datos, nombre: "Filtro" }, { ahora: new Date("2030-01-01T00:00:00.000Z") });
     const futuras = await prisma.plantillaCertificado.findMany({ where: { fechaHoraCreacion: { gt: new Date("2029-12-31T23:59:59.000Z") } } });

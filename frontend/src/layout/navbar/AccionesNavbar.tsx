@@ -23,7 +23,7 @@ const estadosSincronizacion: Record<
 export default function AccionesNavbar() {
     // Por ahora está fijo, hasta conectar PowerSync.
     // Pendiente de integrar con PowerSync.
-    const estadoSync: EstadoSincronizacion = 'sincronizando';
+    const estadoSync: EstadoSincronizacion = 'no-disponible';
 
     const { color, texto } = estadosSincronizacion[estadoSync];
     const { usuario } = useAuth();
@@ -37,7 +37,7 @@ export default function AccionesNavbar() {
                 title={texto}
                 type="button"
             >
-                <Cloud size={20} />
+                <Cloud size={20} className={`text-${color}`} />
                 <span
                     className={`position-absolute top-0 end-0 p-1 rounded-circle pe-none bg-${color}`}
                 />

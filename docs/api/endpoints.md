@@ -45,19 +45,21 @@ Todas las rutas están implementadas y montadas en `backend/src/app.ts`. Esta li
 
 | Método | Ruta | Permiso | Propósito |
 |---|---|---|---|
-| `GET` | `/api/inscripciones` | Ambos | Listar inscripciones, paginadas. Filtros: `carreraId`, `dni` (parcial), `kilometraje`, `tipoDistancia`, `pagado`, `estado`, `anio`, `pagina`, `limite` (hasta 100) |
+| `GET` | `/api/inscripciones` | Ambos | Listar inscripciones, paginadas. Filtros: `carreraId`, `dni` (parcial), `kilometraje`, `tipoDistancia`, `pagado`, `estado`, `anio`, `pagina`, `limite` (hasta 100). Incluye `requisitosPendientes` (`pago` y `aptoMedico`) |
 | `GET` | `/api/inscripciones/{id}` | Ambos | Consultar una inscripción |
 | `GET` | `/api/carreras/{id}/inscripciones/opciones` | Ambos | Opciones para el formulario de nueva inscripción: datos de la carrera, cupo (máximo y ocupados), distancias con su precio y productos disponibles |
 | `GET` | `/api/contactos-emergencia?dni={dni}` | Ambos | Buscar una persona por DNI para usarla como contacto de emergencia |
 | `POST` | `/api/carreras/{id}/inscripciones` | Ambos | Crear una inscripción presencial (corredor, distancia, equipo, productos, pago y apto médico) |
 | `PUT` | `/api/inscripciones/{id}` | Ambos | Modificar una inscripción (el DNI y la fecha de inscripción no cambian) |
 | `DELETE` | `/api/inscripciones/{id}` | Ambos | Anular una inscripción |
+| `POST` | `/api/inscripciones/{id}/apto-medico` | Ambos | Cargar un apto médico aprobado. Body: `{ "fechaVencimiento": "AAAA-MM-DD" }`; debe cubrir la fecha de la carrera |
+| `POST` | `/api/inscripciones/{id}/pago` | Ambos | Registrar el pago en el lugar de una inscripción pendiente, solo en `Entrega_kits`: la compra pasa a `Pagada` como `Pago_presencial` y se emite su comprobante (`204`) |
 
 #### Entrega de kits y dorsales
 
 | Método | Ruta | Permiso | Propósito |
 |---|---|---|---|
-| `GET` | `/api/carreras/{id}/corredores?dni={dni}` | Ambos | Buscar un corredor inscripto en la carrera por DNI |
+| `GET` | `/api/carreras/{id}/corredores?dni={dni}` | Ambos | Buscar un corredor inscripto en la carrera por DNI. Incluye `requisitosPendientes` (`pago` y `aptoMedico`) |
 | `GET` | `/api/carreras/{id}/entregas-recientes?limite={n}` | Ambos | Últimas entregas de kit de la carrera (`limite` de 1 a 50, 5 por defecto) |
 | `POST` | `/api/inscripciones/{id}/entrega-kit` | Ambos | Registrar la entrega de un kit y asignar el dorsal |
 | `GET` | `/api/inscripciones/{id}/entrega-kit` | Ambos | Consultar la entrega de kit de una inscripción |

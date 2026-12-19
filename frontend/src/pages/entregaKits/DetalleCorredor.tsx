@@ -1,17 +1,23 @@
 //frontend/src/pages/entregaKits/DetalleCorredor.tsx
 import { useEffect, useState } from 'react'
-import { useParams, useNavigate, useLocation } from 'react-router-dom'
-import { PackageCheck, Info, CircleCheck } from 'lucide-react'
-import { Alert, Container, Row, Col, Card, Form, Button, InputGroup, Spinner} from 'react-bootstrap'
-import TarjetasCorredor from '../../components/corredor/TarjetasCorredor'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Alert, Col, Container, Row, Spinner } from 'react-bootstrap'
+
+import CabeceraDetalleCorredor from './components/CabeceraDetalleCorredor'
+import PanelInfoCorredorKits from './components/PanelInfoCorredorKits'
+import AsignacionKitCard from './components/AsignacionKitCard'
+import RequisitosPendientes from './components/RequisitosPendientes'
+
 import { useCarreraActual } from '../../hooks/useCarreraActual'
 import { useBreadcrumbLabel } from '../../hooks/useBreadcrumbLabel'
 import { ApiError } from '../../services/apiService'
-import { buscarCorredorPorDni, registrarEntregaKit,} from '../../services/entregaKitService'
-import { useForm } from 'react-hook-form'
-import { zodResolver } from '@hookform/resolvers/zod'
-import type { CorredorEntregaKitDTO } from '../../types/entregaKits'
-import { dorsalSchema } from '../../schemas/kitSchema'
+import { buscarCorredorPorDni, registrarEntregaKit } from '../../services/entregaKitService'
+import {
+  cargarAptoMedico,
+  confirmarPagoInscripcion,
+  obtenerInscripcion,
+} from '../../services/inscripcionService'
+import type { CorredorEntregaKitDTO, ProductoKitDTO } from '../../types/entregaKits'
 import type { DorsalForm } from '../../schemas/kitSchema'
 
 function DetalleCorredor() {
@@ -24,37 +30,31 @@ function DetalleCorredor() {
   const location = useLocation()
   const vieneDeInscripciones =
     (location.state as { desde?: string } | null)?.desde === 'inscripciones'
-  const textoVolver = vieneDeInscripciones
-    ? '← Volver a inscripciones'
-    : '← Volver al buscador'
-  const carreraSeleccionada = useCarreraActual()
+
+  const carreraSeleccionada = useCarreraActual('entrega-kits')
+
   const [corredor, setCorredor] = useState<CorredorEntregaKitDTO | null>(null)
+  const [productos, setProductos] = useState<ProductoKitDTO[]>([])
   const [cargando, setCargando] = useState(true)
   const [entregando, setEntregando] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [entregaConfirmada, setEntregaConfirmada] = useState(false)
+  const [resolviendoRequisito, setResolviendoRequisito] = useState(false)
+  const [errorRequisito, setErrorRequisito] = useState<string | null>(null)
+
+  const nombreCompleto = corredor
+    ? `${corredor.corredor.nombre} ${corredor.corredor.apellido}`
+    : undefined
 
   const labelBreadcrumb = cargando
     ? 'Cargando...'
-    : corredor
-      ? `${corredor.corredor.nombre} ${corredor.corredor.apellido}`
+    : nombreCompleto
+      ? nombreCompleto
       : error
-        ? 'Detalle de corredor'
+        ? 'Entregar kit'
         : 'Corredor no encontrado'
 
   useBreadcrumbLabel(labelBreadcrumb)
-
-  const {
-    register,
-    handleSubmit,
-    formState: { errors, isValid },
-  } = useForm<DorsalForm>({
-    resolver: zodResolver(dorsalSchema),
-    mode: 'onChange',
-    defaultValues: { dorsal: '' },
-  })
-
-  const dorsalRegistro = register('dorsal')
 
   useEffect(() => {
     if (!dni || !carreraSeleccionada) return
@@ -66,21 +66,28 @@ function DetalleCorredor() {
       setError(null)
 
       try {
-        const resultado = await buscarCorredorPorDni(
-          carreraSeleccionada!.id,
-          dni!
+        const resultado = await buscarCorredorPorDni(carreraSeleccionada!.id, dni!)
+        const detalleInscripcion = await obtenerInscripcion(resultado.inscripcionId).catch(
+          () => null,
         )
+
+        const productosAdquiridos: ProductoKitDTO[] =
+          detalleInscripcion?.pago.productos ??
+          (resultado.talleRemera
+            ? [{ nombre: 'Remera', variante: resultado.talleRemera, cantidad: 1 }]
+            : [])
 
         if (!cancelado) {
           setCorredor(resultado)
+          setProductos(productosAdquiridos)
         }
-      } catch (error) {
+      } catch (err) {
         if (cancelado) return
 
-        if (error instanceof ApiError && error.status === 404) {
+        if (err instanceof ApiError && err.status === 404) {
           setCorredor(null)
         } else {
-          console.error('Error al consultar el corredor:', error)
+          console.error('Error al consultar el corredor:', err)
           setError('No se pudieron cargar los datos del corredor.')
         }
       } finally {
@@ -95,28 +102,22 @@ function DetalleCorredor() {
     }
   }, [dni, carreraSeleccionada])
 
-    const volverAlBuscador = () => {
-      navigate(
-        vieneDeInscripciones
-          ? `/clasificador/entrega-kits/${nombreCarrera}/inscripciones`
-          : `/clasificador/entrega-kits/${nombreCarrera}`
-      )
-    }
-
-  const puedeEntregar =
-    Boolean(corredor?.habilitadoParaRetirarKit) && isValid && !entregando
+  const volverAlOrigen = () => {
+    navigate(
+      vieneDeInscripciones
+        ? `/clasificador/entrega-kits/${nombreCarrera}/inscripciones`
+        : `/clasificador/entrega-kits/${nombreCarrera}`,
+    )
+  }
 
   async function entregarKit(datos: DorsalForm) {
-    if (!corredor || !puedeEntregar) return
+    if (!corredor || !corredor.habilitadoParaRetirarKit || entregando) return
 
     setEntregando(true)
     setError(null)
 
     try {
-      const entrega = await registrarEntregaKit(
-        corredor.inscripcionId,
-        datos.dorsal
-      )
+      const entrega = await registrarEntregaKit(corredor.inscripcionId, datos.dorsal, datos.chip)
 
       setCorredor((actual) =>
         actual
@@ -129,29 +130,49 @@ function DetalleCorredor() {
               },
               entregaKit: entrega,
             }
-          : actual
+          : actual,
       )
 
       setEntregaConfirmada(true)
-    } catch (error) {
-      console.error('Error al registrar la entrega:', error)
+    } catch (err) {
+      console.error('Error al registrar la entrega:', err)
 
       setError(
-        error instanceof ApiError
-          ? error.message
-          : 'No se pudo registrar la entrega del kit.'
+        err instanceof ApiError ? err.message : 'No se pudo registrar la entrega del kit.',
       )
     } finally {
       setEntregando(false)
     }
   }
 
+  async function resolverRequisito(accion: () => Promise<unknown>, mensajeError: string) {
+    if (!dni || !carreraSeleccionada) return
+
+    setResolviendoRequisito(true)
+    setErrorRequisito(null)
+
+    try {
+      await accion()
+      setCorredor(await buscarCorredorPorDni(carreraSeleccionada.id, dni))
+    } catch (err) {
+      console.error(mensajeError, err)
+      setErrorRequisito(err instanceof ApiError ? err.message : mensajeError)
+    } finally {
+      setResolviendoRequisito(false)
+    }
+  }
+
   if (cargando) {
     return (
-      <Container fluid className="p-4">
-        <div className="text-center py-5">
-          <Spinner animation="border" />
-          <p className="mt-3">Buscando corredor...</p>
+      <Container fluid as="main" className="d-flex flex-column px-3 px-md-4 py-2 py-md-3">
+        <CabeceraDetalleCorredor
+          vieneDeInscripciones={vieneDeInscripciones}
+          onVolver={volverAlOrigen}
+        />
+
+        <div className="d-flex align-items-center justify-content-center gap-2 my-auto py-5 text-secondary">
+          <Spinner animation="border" size="sm" variant="success" />
+          <span>Buscando corredor...</span>
         </div>
       </Container>
     )
@@ -159,187 +180,75 @@ function DetalleCorredor() {
 
   if (error && !corredor) {
     return (
-      <Container fluid as="main" className="p-4">
+      <Container fluid as="main" className="d-flex flex-column px-3 px-md-4 py-2 py-md-3">
+        <CabeceraDetalleCorredor
+          vieneDeInscripciones={vieneDeInscripciones}
+          onVolver={volverAlOrigen}
+        />
+
         <Alert variant="danger">{error}</Alert>
-        <Button variant="outline-success" size="sm" onClick={volverAlBuscador}>
-          {textoVolver}
-        </Button>
       </Container>
     )
   }
 
   if (!corredor) {
     return (
-      <Container fluid as="main" className="p-4">
-        <div className="d-flex flex-column align-items-start gap-3">
-          <h1 className="h3 fw-bold">Corredor no encontrado</h1>
-          <Button type="button" variant="outline-success" size="sm" onClick={volverAlBuscador}>
-            {textoVolver}
-          </Button>
-        </div>
+      <Container fluid as="main" className="d-flex flex-column px-3 px-md-4 py-2 py-md-3">
+        <CabeceraDetalleCorredor
+          vieneDeInscripciones={vieneDeInscripciones}
+          onVolver={volverAlOrigen}
+        />
+
+        <Alert variant="warning" className="mb-0">
+          No se encontró un corredor inscripto con el DNI ingresado en esta carrera.
+        </Alert>
       </Container>
     )
   }
 
-  const nombreCompleto =
-    `${corredor.corredor.nombre} ${corredor.corredor.apellido}`
-
-  const estadoAptoMedico =
-    corredor.aptoMedico?.aprobado ? 'verificado' : 'pendiente'
-
   return (
-    <Container fluid as="main" className="p-4">
-      <header className="d-flex flex-column flex-md-row justify-content-between gap-2 mb-3">
-        <div>
-          <h1 className="h3 fw-bold mb-1">Detalle de Corredor</h1>
-          <p className="small text-secondary mb-0">Verificando datos para entrega de material.</p>
-        </div>
+    <Container fluid as="main" className="d-flex flex-column px-3 px-md-4 py-2 py-md-3">
+      <CabeceraDetalleCorredor
+        nombreCorredor={nombreCompleto}
+        vieneDeInscripciones={vieneDeInscripciones}
+        onVolver={volverAlOrigen}
+      />
 
-        <Button
-          type="button"
-          variant="outline-success"
-          size="sm"
-          className="align-self-end align-self-md-start text-nowrap"
-          onClick={volverAlBuscador}
-        >
-          {textoVolver}
-        </Button>
-      </header>
-
-      <Row className="g-3">
-        <Col xs={12} md={5} lg={4} xl={3}>
-          <TarjetasCorredor
-            nombre={nombreCompleto}
-            dni={corredor.corredor.dni}
-            categoria="—"
-            distancia={`${corredor.distancia.kilometraje}K`}
-            talleRemera={corredor.talleRemera ?? undefined}
-            clubTeam={corredor.equipo?.nombre ?? undefined}
-            estadoInscripcion={corredor.inscripcion.pagada ? 'pagado' : 'pendiente'}
-            estadoAptoMedico={estadoAptoMedico}
-          />
+      <Row className="g-3 flex-grow-1 align-items-stretch">
+        <Col xs={12} md={5} lg={4} className="d-flex flex-column">
+          <PanelInfoCorredorKits datos={corredor} />
         </Col>
 
-        <Col xs={12} md={7} lg={8} xl={9}>
-          <Card className="h-100 shadow-sm overflow-hidden">
-            <Card.Header
-              className={`d-flex align-items-center justify-content-center gap-2 fw-bold text-center ${
-                corredor.habilitadoParaRetirarKit ? 'bg-success text-white' : 'bg-warning text-dark'
-              }`}
-            >
-              {corredor.habilitadoParaRetirarKit ? (
-                <>
-                  <CircleCheck size={15} />
-                  HABILITADO PARA RETIRAR KIT
-                </>
-              ) : (
-                'NO HABILITADO PARA RETIRAR KIT'
-              )}
-            </Card.Header>
-
-            <Card.Body
-              as="form"
-              onSubmit={handleSubmit(entregarKit)}
-              noValidate
-              className="d-flex flex-column p-4"
-            >
-              <Card.Subtitle className="text-center text-secondary small fw-semibold mb-3">
-                DATOS DEL KIT ASIGNADO
-              </Card.Subtitle>
-
-              {corredor.entregaKit ? (
-                <Alert variant="success" className="d-flex align-items-start gap-2 mb-0" role="status">
-                  <CircleCheck size={17} className="flex-shrink-0 mt-1" />
-                  <span>
-                    Kit entregado. Dorsal #{corredor.entregaKit.dorsal.numero}
-                    {corredor.entregaKit.dorsal.chip && <> · Chip #{corredor.entregaKit.dorsal.chip.numero}</>}
-                  </span>
-                </Alert>
-              ) : (
-                <>
-                  <Row className="g-3">
-                    <Col xs={12} sm={6}>
-                      <div className="h-100 border rounded bg-body-tertiary p-3 d-flex flex-column align-items-center justify-content-center">
-                        <Form.Label htmlFor="dorsal" className="small fw-medium text-secondary">
-                          DORSAL A ASIGNAR
-                        </Form.Label>
-
-                        <InputGroup size="lg">
-                          <InputGroup.Text aria-hidden="true">#</InputGroup.Text>
-                          <Form.Control
-                            id="dorsal"
-                            type="text"
-                            inputMode="numeric"
-                            autoComplete="off"
-                            {...dorsalRegistro}
-                            onChange={(event) => {
-                              event.target.value = event.target.value.replace(/\D/g, '')
-                              void dorsalRegistro.onChange(event)
-                              setEntregaConfirmada(false)
-                            }}
-                            placeholder="125"
-                            disabled={!corredor.habilitadoParaRetirarKit}
-                            readOnly={entregando}
-                            isInvalid={!!errors.dorsal}
-                            aria-label="Número de dorsal a asignar"
-                            className="fw-bold"
-                          />
-                        </InputGroup>
-
-                        {errors.dorsal && (
-                          <div className="text-danger small mt-1">{errors.dorsal.message}</div>
-                        )}
-                      </div>
-                    </Col>
-
-                    <Col xs={12} sm={6}>
-                      <div className="h-100 border rounded bg-body-tertiary p-3 d-flex flex-column align-items-center justify-content-center">
-                        <Form.Label className="small fw-medium text-secondary">CHIP RFID</Form.Label>
-                        <strong className="fs-3">—</strong>
-                      </div>
-                    </Col>
-                  </Row>
-
-                  <Alert variant="info" className="d-flex align-items-start gap-2 mt-3 mb-0 small">
-                    <Info size={19} className="flex-shrink-0" />
-                    <p className="mb-0">
-                      Verifique que el número de dorsal físico coincida con el ingresado. El sistema
-                      registrará la fecha y hora de la entrega.
-                    </p>
-                  </Alert>
-                </>
-              )}
-
-              {!corredor.habilitadoParaRetirarKit && corredor.motivosNoHabilitado.length > 0 && (
-                <Alert variant="warning" className="mt-3 mb-0">
-                  <ul className="mb-0 ps-3">
-                    {corredor.motivosNoHabilitado.map((motivo) => (
-                      <li key={motivo}>{motivo}</li>
-                    ))}
-                  </ul>
-                </Alert>
-              )}
-
-              {error && (
-                <Alert variant="danger" className="mt-3 mb-0" role="alert">
-                  {error}
-                </Alert>
-              )}
-
-              <div className="text-center mt-auto pt-4">
-                <Button
-                  type="submit"
-                  variant="success"
-                  size="lg"
-                  className="d-inline-flex align-items-center gap-2 rounded-pill px-4"
-                  disabled={!puedeEntregar}
-                >
-                  <PackageCheck size={17} />
-                  {entregando ? 'Registrando entrega...' : entregaConfirmada ? 'Kit entregado' : 'Entregar kit'}
-                </Button>
-              </div>
-            </Card.Body>
-          </Card>
+        <Col xs={12} md={7} lg={8} className="d-flex flex-column">
+          <AsignacionKitCard
+            datos={corredor}
+            productos={productos}
+            entregando={entregando}
+            entregaRecienConfirmada={entregaConfirmada}
+            error={error}
+            requisitos={
+              <RequisitosPendientes
+                datos={corredor}
+                cantidadProductos={productos.reduce((total, item) => total + item.cantidad, 0)}
+                procesando={resolviendoRequisito}
+                error={errorRequisito}
+                onConfirmarPago={() =>
+                  resolverRequisito(
+                    () => confirmarPagoInscripcion(corredor.inscripcionId),
+                    'No se pudo registrar el pago.',
+                  )
+                }
+                onAprobarApto={(fechaVencimiento) =>
+                  resolverRequisito(
+                    () => cargarAptoMedico(corredor.inscripcionId, fechaVencimiento),
+                    'No se pudo cargar el apto médico.',
+                  )
+                }
+              />
+            }
+            onEntregarKit={entregarKit}
+            onLimpiarConfirmacion={() => setEntregaConfirmada(false)}
+          />
         </Col>
       </Row>
     </Container>

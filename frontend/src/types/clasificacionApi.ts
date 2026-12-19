@@ -30,6 +30,7 @@ export type ClasificacionDTO = {
     apellido: string
     sexo: Sexo
     discapacidad: string | null
+    fechaNacimiento: string | null
   }
   dorsal: string | null
   equipo: string | null

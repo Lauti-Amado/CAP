@@ -11,6 +11,7 @@ import {
 export interface Columna<T> {
   titulo: string;
   key: keyof T | string;
+  alinear?: 'left' | 'center' | 'right';
   render?: (fila: T) => React.ReactNode;
 }
 
@@ -96,6 +97,7 @@ export function Tabla<T extends { id: string | number }>({
                     fontSize: '0.8rem',
                     fontWeight: 600,
                     whiteSpace: 'nowrap',
+                    textAlign: col.alinear ?? 'left',
                     borderBottom: '1px solid #dfe3eb',
                   }}
                 >
@@ -129,6 +131,7 @@ export function Tabla<T extends { id: string | number }>({
                           color: '#344054',
                           fontSize: '0.8rem',
                           verticalAlign: 'middle',
+                          textAlign: col.alinear ?? 'left',
                           borderBottom: '1px solid #e4e7ec',
                         }}
                       >

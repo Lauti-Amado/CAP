@@ -1,40 +1,38 @@
-import { useEffect } from 'react';
-import { Navigate, useNavigate } from 'react-router-dom';
-import { Container, Spinner } from 'react-bootstrap';
-import { useCarrera } from '../../context/CarreraContext';
-import { useCarreraSeleccion, type SeccionClasificador } from '../../context/SeleccionarCarreraContext';
-import { slugCarrera } from '../../utils/carrera';
-import type { Carrera } from '../../types/carrera';
+//frontend/src/components/redirect/SeccionRedirect.tsx
+import { useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Container, Spinner } from 'react-bootstrap'
+import { useCarrera } from '../../context/CarreraContext'
+import { useCarreraSeleccion, type SeccionClasificador } from '../../context/SeleccionarCarreraContext'
+import {
+  carreraAutomaticaDeSeccion,
+  carreraPermitidaEnSeccion,
+  esSeccionAutomatica,
+  slugDeNavegacion,
+} from '../../utils/carreraSeccion'
+import { SinCarreraDisponible } from './SinCarreraDisponible'
 
-function obtenerSlugCarrera(carrera: Carrera): string {
-  return slugCarrera(
-    `${carrera.nombre} ${new Date(carrera.fechaHoraCarrera).getFullYear().toString()}`
-  );
-}
-
+// Entrada de cada sección del Clasificador: lleva a la carrera que corresponde (ver utils/carreraSeccion.ts).
+// En Resultados respeta la carrera elegida antes, si todavía tiene resultados; si no, va a la última finalizada.
 export function SeccionRedirect({ seccion }: { seccion: SeccionClasificador }) {
-  const { carreras, cargando, getCarreraById } = useCarrera();
-  const { obtenerIdCarrera, guardarCarrera } = useCarreraSeleccion();
-  const navigate = useNavigate();
+  const { carreras, cargando, getCarreraById } = useCarrera()
+  const { obtenerIdCarrera, guardarCarrera } = useCarreraSeleccion()
+  const navigate = useNavigate()
 
-  const idCarreraGuardada = obtenerIdCarrera(seccion);
-  const carreraGuardada = idCarreraGuardada ? getCarreraById(idCarreraGuardada) : undefined;
-
-  const carreraEntregaKits =
-    !cargando && !carreraGuardada
-      ? carreras.find((c) => c.estado === 'Entrega_kits')
-      : undefined;
+  const idGuardada = obtenerIdCarrera(seccion)
+  const guardada = !esSeccionAutomatica(seccion) && idGuardada ? getCarreraById(idGuardada) : undefined
+  const destino =
+    guardada && carreraPermitidaEnSeccion(seccion, guardada, carreras)
+      ? guardada
+      : carreraAutomaticaDeSeccion(seccion, carreras)
 
   useEffect(() => {
-    if (!carreraEntregaKits) return;
+    if (cargando || !destino) return
+    guardarCarrera(seccion, destino)
+    navigate(`/clasificador/${seccion}/${slugDeNavegacion(destino)}`, { replace: true })
+  }, [cargando, destino, guardarCarrera, navigate, seccion])
 
-    guardarCarrera(seccion, carreraEntregaKits);
-    navigate(`/clasificador/${seccion}/${obtenerSlugCarrera(carreraEntregaKits)}`, {
-      replace: true,
-    });
-  }, [carreraEntregaKits, guardarCarrera, navigate, seccion]);
-
-  if (cargando || carreraEntregaKits) {
+  if (cargando || destino) {
     return (
       <Container className="py-5">
         <div className="d-flex justify-content-center align-items-center py-5">
@@ -43,12 +41,8 @@ export function SeccionRedirect({ seccion }: { seccion: SeccionClasificador }) {
           </Spinner>
         </div>
       </Container>
-    );
+    )
   }
-  
-  //Si ya se habia elegido una carrera en esta seccion, te redirijo a ella
-  if (carreraGuardada) return <Navigate to={obtenerSlugCarrera(carreraGuardada)} replace />;
 
-  //Sino, te redirijo a seleccionar una
-  return <Navigate to="seleccionar-carrera" replace />;
+  return <SinCarreraDisponible seccion={seccion} />
 }

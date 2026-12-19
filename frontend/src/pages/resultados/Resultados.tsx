@@ -8,8 +8,8 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { useCarreraActual } from '../../hooks/useCarreraActual';
 import { useClasificacion } from '../../hooks/useClasificacion';
-import { formatearTiempo } from '../../utils/clasificacionUtils';
 import CertificadosSocios from '../../components/certificados/CertificadosSocios';
+import { calcularEdad, formatearTiempo, obtenerRangoEdad } from '../../utils/clasificacionUtils';
 
 interface ResultadoAtleta {
   id: string;
@@ -18,6 +18,8 @@ interface ResultadoAtleta {
   nombre: string;
   dni: string;
   categoria: string;
+  sexo: string;
+  distancia: string;
   tiempoNeto: string;
   tiempoOficial: string;
 }
@@ -44,13 +46,20 @@ const Resultados: React.FC = () => {
     cambiarPagina,
   } = useClasificacion(carrera?.id, { limite: 50 });
 
+  
+
   // Mapeo de datos reales al formato de la tabla
   const datosTabla: ResultadoAtleta[] = useMemo(() => {
+    const fechaReferencia = carrera?.fechaHoraCarrera ? new Date(carrera.fechaHoraCarrera) : new Date();
+
     return datos.map((c) => {
       const tiempoStr = c.resultado?.tiempoLlegada != null ? formatearTiempo(c.resultado.tiempoLlegada) : '-';
       const puestoValor =
         c.resultado?.puestoGeneral ??
         (c.estado === 'Finalizo' ? '-' : c.estado.replace('_', ' '));
+
+      const edad = calcularEdad(c.corredor.fechaNacimiento, fechaReferencia);
+      const rangoEdad = obtenerRangoEdad(edad);
 
       return {
         id: c.id,
@@ -58,12 +67,20 @@ const Resultados: React.FC = () => {
         dorsal: c.dorsal ?? '-',
         nombre: `${c.corredor.nombre} ${c.corredor.apellido}`,
         dni: c.corredor.dni,
-        categoria: c.resultado?.categorias[0]?.nombre ?? (c.distancia ? `${c.distancia.kilometraje}K` : '-'),
+        categoria: rangoEdad,
+        sexo: c.corredor.sexo,
+        distancia: c.distancia ? `${c.distancia.kilometraje}K` : '-',
         tiempoNeto: tiempoStr,
         tiempoOficial: tiempoStr,
       };
     });
-  }, [datos]);
+  }, [datos, carrera?.fechaHoraCarrera]);
+
+  const datosFiltrados = useMemo(() => {
+    const terminoCat = categoria.trim().toLowerCase();
+    if (!terminoCat) return datosTabla;
+    return datosTabla.filter((a) => a.categoria.toLowerCase().includes(terminoCat));
+  }, [datosTabla, categoria]);
 
   // Cálculos para el texto informativo de paginación
   const paginaActual = filtros.pagina ?? 1;
@@ -82,8 +99,8 @@ const Resultados: React.FC = () => {
         const puestoNum = typeof atleta.puesto === 'number' ? atleta.puesto : Number(atleta.puesto);
         const colorPuesto =
           puestoNum === 1 ? '#16a34a' :
-          puestoNum === 2 ? '#0d9488' :
-          puestoNum === 3 ? '#ca8a04' : '';
+            puestoNum === 2 ? '#0d9488' :
+              puestoNum === 3 ? '#ca8a04' : '';
         return (
           <strong style={{ color: colorPuesto }}>
             {atleta.puesto}
@@ -135,13 +152,23 @@ const Resultados: React.FC = () => {
         );
       },
     },
-    { titulo: 'T. NETO', key: 'tiempoNeto', render: (atleta) => <span className="text-secondary text-end d-block">{atleta.tiempoNeto}</span> },
-    { titulo: 'T. OFICIAL', key: 'tiempoOficial', render: (atleta) => <strong className="text-end d-block">{atleta.tiempoOficial}</strong> },
+    {
+      titulo: 'SEXO',
+      key: 'sexo',
+      render: (atleta) => <span className="text-secondary">{atleta.sexo}</span>,
+    },
+    {
+      titulo: 'DISTANCIA',
+      key: 'distancia',
+      render: (atleta) => <span>{atleta.distancia}</span>,
+    },
+    { titulo: 'T. NETO', key: 'tiempoNeto', alinear: 'right', render: (atleta) => <span className="text-secondary text-end d-block">{atleta.tiempoNeto}</span> },
+    { titulo: 'T. OFICIAL', key: 'tiempoOficial', alinear: 'right', render: (atleta) => <strong className="text-end d-block">{atleta.tiempoOficial}</strong> },
   ];
 
   // FUNCIONES DE EXPORTACIÓN
   const handleExportPDF = () => {
-    if (datosTabla.length === 0) return;
+    if (datosFiltrados.length === 0) return;
 
     const doc = new jsPDF();
     const nombreCarrera = carrera?.nombre ?? 'Resultados';
@@ -157,13 +184,15 @@ const Resultados: React.FC = () => {
       28
     );
 
-    const columnas = ['Puesto', 'Dorsal', 'Corredor', 'DNI', 'Categoría', 'T. Neto', 'T. Oficial'];
-    const filas = datosTabla.map((a) => [
+    const columnas = ['Puesto', 'Dorsal', 'Corredor', 'DNI', 'Categoría', 'Sexo', 'Distancia', 'T. Neto', 'T. Oficial'];
+    const filas = datosFiltrados.map((a) => [
       a.puesto,
       a.dorsal,
       a.nombre,
       a.dni,
       a.categoria,
+      a.sexo,
+      a.distancia,
       a.tiempoNeto,
       a.tiempoOficial,
     ]);
@@ -181,14 +210,16 @@ const Resultados: React.FC = () => {
   };
 
   const handleExportExcel = () => {
-    if (datosTabla.length === 0) return;
+    if (datosFiltrados.length === 0) return;
 
-    const datosParaExcel = datosTabla.map((a) => ({
+    const datosParaExcel = datosFiltrados.map((a) => ({
       Puesto: a.puesto,
       Dorsal: a.dorsal,
       Corredor: a.nombre,
       DNI: a.dni,
       Categoría: a.categoria,
+      Sexo: a.sexo,
+      Distancia: a.distancia,
       'Tiempo Neto': a.tiempoNeto,
       'Tiempo Oficial': a.tiempoOficial,
     }));
@@ -202,15 +233,17 @@ const Resultados: React.FC = () => {
   };
 
   const handleExportCSV = () => {
-    if (datosTabla.length === 0) return;
+    if (datosFiltrados.length === 0) return;
 
     const headers = ['PUESTO', 'DORSAL', 'CORREDOR', 'DNI', 'CATEGORÍA', 'T. NETO', 'T. OFICIAL'];
-    const rows = datosTabla.map((a) => [
+    const rows = datosFiltrados.map((a) => [
       a.puesto,
       `"${a.dorsal}"`,
       `"${a.nombre}"`,
       `"${a.dni}"`,
       `"${a.categoria}"`,
+      `"${a.sexo}"`,
+      `"${a.distancia}"`,
       `"${a.tiempoNeto}"`,
       `"${a.tiempoOficial}"`,
     ]);
@@ -386,20 +419,21 @@ const Resultados: React.FC = () => {
               <input
                 type="text"
                 id="filtroCategoria"
-                list="categoriasSugeridas"
+                list="rangosSugeridos"
                 className="form-control"
-                placeholder="Buscar o elegir categoría..."
+                placeholder="Ej: 25 a 29, 30 a 34..."
                 value={categoria}
-                onChange={(e) => {
-                  const val = e.target.value;
-                  setCategoria(val);
-                  cambiarFiltro('categoria', val.trim() || undefined);
-                }}
+                onChange={(e) => setCategoria(e.target.value)}
               />
-              <datalist id="categoriasSugeridas">
-                <option value="Edad CAP" />
-                <option value="Sexo" />
-                <option value="Discapacidades" />
+              <datalist id="rangosSugeridos">
+                <option value="14 a 17" />
+                <option value="18 a 24" />
+                <option value="25 a 29" />
+                <option value="30 a 34" />
+                <option value="35 a 39" />
+                <option value="40 a 44" />
+                <option value="45 a 49" />
+                <option value="50 a 54" />
               </datalist>
             </div>
           </div>
@@ -429,7 +463,7 @@ const Resultados: React.FC = () => {
       <div className="card overflow-hidden mb-4 shadow-sm border">
         <Tabla
           columnas={columnasResultados}
-          datos={datosTabla}
+          datos={datosFiltrados}
           paginaActual={paginaActual}
           totalPaginas={totalPaginas}
           onCambiarPagina={cambiarPagina}

@@ -1,4 +1,4 @@
-
+//frontend/src/types/inscripcion.ts
 export type EstadoInscripcionBackend =
   | 'En_proceso'
   | 'Pagada'
@@ -15,6 +15,8 @@ export type InscripcionListadoDTO = {
     nombre: string
     apellido: string
     dni: string
+    fechaNacimiento: string | null
+    email: string | null
   }
   carrera: {
     id: string
@@ -27,6 +29,10 @@ export type InscripcionListadoDTO = {
   pago: {
     pagado: boolean
     metodo: 'Pago_virtual' | 'Pago_presencial'
+  }
+  requisitosPendientes: {
+    pago: boolean
+    aptoMedico: boolean
   }
   kitEntregado: boolean
 }

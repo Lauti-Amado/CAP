@@ -35,7 +35,7 @@ export const TABLAS = {
     DetalleCompra: { ahora: ["fechaHoraCreacion", "fechaHoraModificacion"], actualizadas: ["fechaHoraModificacion"], valores: {} },
     Comprobante: { ahora: [], actualizadas: [], valores: {} },
     LecturaHuerfana: { ahora: [], actualizadas: [], valores: {} },
-    PlantillaCertificado: { ahora: ["fechaHoraCreacion", "fechaHoraModificacion"], actualizadas: ["fechaHoraModificacion"], valores: { activa: false, esquinasRedondeadas: true, sombras: true, marcaDeAgua: false } },
+    PlantillaCertificado: { ahora: ["fechaHoraCreacion", "fechaHoraModificacion"], actualizadas: ["fechaHoraModificacion"], valores: { activa: false, esquinasRedondeadas: true, sombras: true, marcaDeAgua: false, textoMarcaDeAgua: "CAP", bloques: "[]" } },
     RegistroModificacion: { ahora: [], actualizadas: [], valores: {} },
     Usuario: { ahora: ["fechaHoraCreacion", "fechaHoraModificacion"], actualizadas: ["fechaHoraModificacion"], valores: { estado: "Activo" } },
     Afiliacion: { ahora: ["fechaHoraAlta"], actualizadas: [], valores: {} },
@@ -47,6 +47,9 @@ export const TABLAS = {
     Lugar: { ahora: [], actualizadas: [], valores: {} },
     UsuarioRol: { ahora: [], actualizadas: [], valores: {} },
     EjecucionCarrera: { ahora: [], actualizadas: [], valores: {} },
+    EntidadEmisora: { ahora: [], actualizadas: [], valores: {} },
+    LectorRFID: { ahora: [], actualizadas: [], valores: {} },
+    LecturaRFID: { ahora: [], actualizadas: [], valores: {} },
 } as const satisfies Record<string, DefaultsTabla>;
 
 export type NombreTabla = keyof typeof TABLAS;

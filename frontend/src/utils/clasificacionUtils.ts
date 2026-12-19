@@ -21,7 +21,9 @@ export function clasificacionAParticipante(c: ClasificacionDTO): ParticipanteCla
   const nombre = `${c.corredor.apellido}, ${c.corredor.nombre}`
   const estadoParticipante = estadoApiAParticipante(c.estado)
   const tiempo = c.resultado ? formatearTiempo(c.resultado.tiempoLlegada) : undefined
-  const categoria = c.resultado?.categorias[0]?.nombre ?? '-'
+  const edad = calcularEdad(c.corredor.fechaNacimiento)
+  const categoria = obtenerRangoEdad(edad)
+  const distancia = c.distancia ? `${c.distancia.kilometraje}K` : '-'
 
   return {
     id: c.id,
@@ -29,7 +31,31 @@ export function clasificacionAParticipante(c: ClasificacionDTO): ParticipanteCla
     atleta: nombre,
     dni: c.corredor.dni,
     categoria,
+    sexo: c.corredor.sexo,
+    distancia,
     estado: estadoParticipante,
     tiempo,
   }
+}
+export function calcularEdad(fechaNacimiento: string | Date | null | undefined, enFecha: Date = new Date()): number | null {
+  if (!fechaNacimiento) return null
+  const nacimiento = fechaNacimiento instanceof Date ? fechaNacimiento : new Date(fechaNacimiento)
+  if (Number.isNaN(nacimiento.getTime())) return null
+
+  const edad = enFecha.getUTCFullYear() - nacimiento.getUTCFullYear()
+  const todaviaNoCumplio =
+    enFecha.getUTCMonth() < nacimiento.getUTCMonth() ||
+    (enFecha.getUTCMonth() === nacimiento.getUTCMonth() &&
+      enFecha.getUTCDate() < nacimiento.getUTCDate())
+
+  return todaviaNoCumplio ? edad - 1 : edad
+}
+
+export function obtenerRangoEdad(edad: number | null): string {
+  if (edad === null || edad < 14) return '—'
+  if (edad <= 17) return '14 a 17'
+  if (edad <= 24) return '18 a 24'
+
+  const inicio = 25 + Math.floor((edad - 25) / 5) * 5
+  return `${inicio} a ${inicio + 4}`
 }
