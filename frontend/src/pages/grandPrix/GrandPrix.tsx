@@ -1,82 +1,74 @@
 //frontend/src/pages/grandPrix/GrandPrix.tsx
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import {
-  Badge,
   Button,
   Card,
   Col,
   Container,
   Form,
   InputGroup,
-  Modal,
   Row,
 } from 'react-bootstrap'
 import {
-  Calculator,
-  ChevronLeft,
   FileSpreadsheet,
   FileText,
   Filter,
-  Pencil,
-  Plus,
   Search,
-  Settings,
   Table as TableIcon,
-  Trash2,
-  Trophy,
 } from 'lucide-react'
 import {
   grandPrixStandings,
-  initialGrandPrixCircuits,
-  type GrandPrixCircuit,
-  type GrandPrixStanding,
+  leerGrandPrix,
+  type PosicionGrandPrix,
 } from './grandPrixData'
 import { Tabla, type Columna } from '../../components/tabla/Tabla'
 import * as XLSX from 'xlsx'
 import jsPDF from 'jspdf'
 import autoTable from 'jspdf-autotable'
 
-type View = 'standings' | 'manage'
-
 export default function GrandPrix() {
-  const [view, setView] = useState<View>('standings')
-  const [category, setCategory] = useState('Todas')
-  const [gender, setGender] = useState('Todos')
-  const [year, setYear] = useState('2026')
+  const { temporada: circuitId } = useParams()
+  const navigate = useNavigate()
+  const [tipoSeleccionado, setTipoSeleccionado] = useState('')
+  const [criterioSeleccionado, setCriterioSeleccionado] = useState('')
   const [search, setSearch] = useState('')
-  const [circuits, setCircuits] = useState(initialGrandPrixCircuits)
-  const [formCircuit, setFormCircuit] = useState<GrandPrixCircuit | null>(null)
+  const [circuits] = useState(leerGrandPrix)
   const [paginaActual, setPaginaActual] = useState(1)
 
   const itemsPorPagina = 10
 
-  const filtered = useMemo(
-    () =>
-      grandPrixStandings.filter(
-        (runner) =>
-          (category === 'Todas' || runner.category === category) &&
-          (gender === 'Todos' || runner.gender === gender) &&
-          `${runner.name} ${runner.dni}`.toLowerCase().includes(search.toLowerCase())
-      ),
-    [category, gender, search]
-  )
+  const circuito = circuits.find((item) => item.id === circuitId) ?? circuits[0]
+  const year = circuito?.year
+  const posiciones = grandPrixStandings.filter((fila) => fila.idGrandPrix === circuito?.id)
+  const tipos = [...new Set(posiciones.map((fila) => fila.tipo_clasificacion))]
+  const tipo = tipos.find((item) => item === tipoSeleccionado) ?? tipos[0]
+  const posicionesPorTipo = posiciones.filter((fila) => fila.tipo_clasificacion === tipo)
+  const criterios = [...new Set(posicionesPorTipo.map((fila) => fila.criterio))]
+  const criterio = criterios.find((item) => item === criterioSeleccionado) ?? criterios[0]
+  const consulta = search.trim().toLocaleLowerCase('es-AR')
+
+  const filtered = posicionesPorTipo
+    .filter(({ criterio: criterioFila, corredor }) =>
+      criterioFila === criterio &&
+      `${corredor.nombreApellido} ${corredor.dni}`.toLocaleLowerCase('es-AR').includes(consulta)
+    )
+    .sort((a, b) => a.puesto - b.puesto)
 
   const totalPaginas = Math.max(1, Math.ceil(filtered.length / itemsPorPagina))
 
-  const datosPaginados = useMemo(() => {
-    const inicio = (paginaActual - 1) * itemsPorPagina
-    return filtered.slice(inicio, inicio + itemsPorPagina)
-  }, [filtered, paginaActual])
+  const paginaVisible = Math.min(paginaActual, totalPaginas)
+  const inicio = (paginaVisible - 1) * itemsPorPagina
+  const datosPaginados = filtered.slice(inicio, inicio + itemsPorPagina).map((fila) => ({
+    ...fila,
+    id: fila.corredor.idUsuario,
+  }))
 
-  useEffect(() => {
-    setPaginaActual(1)
-  }, [category, gender, year, search])
-
-  const columnas: Columna<GrandPrixStanding>[] = useMemo(
+  const columnas: Columna<PosicionGrandPrix>[] = useMemo(
     () => [
       {
         titulo: 'Puesto',
-        key: 'position',
+        key: 'puesto',
         render: (runner) => {
           let positionStyle: React.CSSProperties = {
             width: '24px',
@@ -88,21 +80,21 @@ export default function GrandPrix() {
             fontWeight: 700,
           }
 
-          if (runner.position === 1) {
+          if (runner.puesto === 1) {
             positionStyle = {
               ...positionStyle,
               border: '1px solid #e6d8aeff',
               color: '#b88600',
               backgroundColor: '#fff7d9',
             }
-          } else if (runner.position === 2) {
+          } else if (runner.puesto === 2) {
             positionStyle = {
               ...positionStyle,
               border: '1px solid #9ba7b3',
               color: '#333333',
               backgroundColor: '#f3f6fa',
             }
-          } else if (runner.position === 3) {
+          } else if (runner.puesto === 3) {
             positionStyle = {
               ...positionStyle,
               border: '1px solid #e18b4c',
@@ -111,7 +103,7 @@ export default function GrandPrix() {
             }
           }
 
-          return <span style={positionStyle}>{runner.position}</span>
+          return <span style={positionStyle}>{runner.puesto}</span>
         },
       },
       {
@@ -134,34 +126,16 @@ export default function GrandPrix() {
                 fontWeight: 700,
               }}
             >
-              {runner.initials}
+              {runner.corredor.nombreApellido.split(' ').slice(0, 2).map((parte) => parte[0]).join('')}
             </i>
-            <b style={{ fontSize: '0.8rem' }}>{runner.name}</b>
+            <b style={{ fontSize: '0.8rem' }}>{runner.corredor.nombreApellido}</b>
           </div>
         ),
       },
       {
         titulo: 'DNI',
         key: 'dni',
-        render: (runner) => <span style={{ fontSize: '0.8rem' }}>{runner.dni}</span>,
-      },
-      {
-        titulo: 'Carreras',
-        key: 'racesCompleted',
-        render: (runner) => (
-          <Badge
-            pill
-            style={{
-              padding: '4px 9px',
-              backgroundColor: '#d8f3e2',
-              color: '#ffffffff',
-              fontSize: '0.8rem',
-              fontWeight: 600,
-            }}
-          >
-            {runner.racesCompleted} / {runner.totalRaces}
-          </Badge>
-        ),
+        render: (runner) => <span style={{ fontSize: '0.8rem' }}>{runner.corredor.dni}</span>,
       },
       {
         titulo: 'Puntos Totales',
@@ -170,7 +144,7 @@ export default function GrandPrix() {
         render: (runner) => (
           <div className="text-end">
             <strong style={{ color: '#06763d', fontSize: '0.8rem' }}>
-              {runner.points.toLocaleString('es-AR')}
+              {runner.puntajeTotal.toLocaleString('es-AR')}
             </strong>
           </div>
         ),
@@ -178,27 +152,6 @@ export default function GrandPrix() {
     ],
     []
   )
-
-  const startCreate = () =>
-    setFormCircuit({
-      id: `gp-${Date.now()}`,
-      name: '',
-      year: new Date().getFullYear(),
-      status: 'Borrador',
-      races: 0,
-      participants: 0,
-      pointsRule: 'Por posición general',
-    })
-
-  const saveCircuit = () => {
-    if (!formCircuit || !formCircuit.name.trim()) return
-    setCircuits((current) =>
-      current.some((item) => item.id === formCircuit.id)
-        ? current.map((item) => (item.id === formCircuit.id ? formCircuit : item))
-        : [...current, formCircuit]
-    )
-    setFormCircuit(null)
-  }
 
   // ==========================
   // FUNCIONES DE EXPORTACIÓN
@@ -208,13 +161,12 @@ export default function GrandPrix() {
   const handleExportCSV = () => {
     if (filtered.length === 0) return
 
-    const headers = ['PUESTO', 'CORREDOR', 'DNI', 'CARRERAS', 'PUNTOS TOTALES']
+    const headers = ['PUESTO', 'CORREDOR', 'DNI', 'PUNTOS TOTALES']
     const rows = filtered.map((r) => [
-      r.position,
-      `"${r.name}"`,
-      `"${r.dni}"`,
-      `"${r.racesCompleted} / ${r.totalRaces}"`,
-      r.points,
+      r.puesto,
+      `"${r.corredor.nombreApellido}"`,
+      `"${r.corredor.dni}"`,
+      r.puntajeTotal,
     ])
 
     const csvContent =
@@ -235,11 +187,10 @@ export default function GrandPrix() {
     if (filtered.length === 0) return
 
     const datosParaExcel = filtered.map((r) => ({
-      Puesto: r.position,
-      Corredor: r.name,
-      DNI: r.dni,
-      'Carreras Completadas': `${r.racesCompleted} / ${r.totalRaces}`,
-      'Puntos Totales': r.points,
+      Puesto: r.puesto,
+      Corredor: r.corredor.nombreApellido,
+      DNI: r.corredor.dni,
+      'Puntos Totales': r.puntajeTotal,
     }))
 
     const worksheet = XLSX.utils.json_to_sheet(datosParaExcel)
@@ -256,23 +207,22 @@ export default function GrandPrix() {
     const doc = new jsPDF()
 
     doc.setFontSize(16)
-    doc.text(`Clasificación General - Grand Prix ${year}`, 14, 20)
+    doc.text(`Clasificación - Grand Prix ${year}`, 14, 20)
 
     doc.setFontSize(10)
     doc.setTextColor(100)
     doc.text(
-      `Filtros: Categoría (${category}) | Sexo (${gender}) | Generado el: ${new Date().toLocaleDateString()}`,
+      `Filtros: ${tipo} | ${criterio} | Generado el: ${new Date().toLocaleDateString()}`,
       14,
       28
     )
 
-    const columnasPDF = ['Puesto', 'Corredor', 'DNI', 'Carreras', 'Puntos Totales']
+    const columnasPDF = ['Puesto', 'Corredor', 'DNI', 'Puntos Totales']
     const filasPDF = filtered.map((r) => [
-      r.position,
-      r.name,
-      r.dni,
-      `${r.racesCompleted} / ${r.totalRaces}`,
-      r.points.toLocaleString('es-AR'),
+      r.puesto,
+      r.corredor.nombreApellido,
+      r.corredor.dni,
+      r.puntajeTotal.toLocaleString('es-AR'),
     ])
 
     autoTable(doc, {
@@ -302,542 +252,190 @@ export default function GrandPrix() {
       <header className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
         <div>
           <h1 style={{ margin: 0, fontSize: '2rem', fontWeight: 700, color: '#293246' }}>
-            {view === 'standings' ? `Grand Prix ${year}` : 'Gestión de Grand Prix'}
+            {circuito?.name ?? 'Grand Prix'}
           </h1>
           <p style={{ margin: '6px 0 0', color: '#68736d', fontSize: '11px' }}>
-            {view === 'standings'
-              ? 'Clasificación general acumulada del circuito anual.'
-              : 'Creación y administración de circuitos, reglas y temporadas.'}
+            Datos de ejemplo de la clasificación del circuito anual.
           </p>
         </div>
 
         <div className="d-flex flex-wrap gap-2">
-        {view === 'standings' ? (
-          <>
-            <Button
-              type="button"
-              variant="outline-secondary"
-              size="sm"
-              onClick={handleExportPDF}
-              title="Exportar a PDF"
-              className="fw-semibold d-inline-flex align-items-center gap-2"
-            >
-              <FileText size={16} className="text-success" aria-hidden="true" />
-              PDF
-            </Button>
+        <Button
+          type="button"
+          variant="outline-secondary"
+          size="sm"
+          onClick={handleExportPDF}
+          title="Exportar a PDF"
+          className="fw-semibold d-inline-flex align-items-center gap-2"
+        >
+          <FileText size={16} className="text-success" aria-hidden="true" />
+          PDF
+        </Button>
 
-            <Button
-              type="button"
-              variant="outline-secondary"
-              size="sm"
-              onClick={handleExportExcel}
-              title="Exportar a Excel"
-              className="fw-semibold d-inline-flex align-items-center gap-2"
-            >
-              <FileSpreadsheet size={16} className="text-success" aria-hidden="true" />
-              Excel
-            </Button>
+        <Button
+          type="button"
+          variant="outline-secondary"
+          size="sm"
+          onClick={handleExportExcel}
+          title="Exportar a Excel"
+          className="fw-semibold d-inline-flex align-items-center gap-2"
+        >
+          <FileSpreadsheet size={16} className="text-success" aria-hidden="true" />
+          Excel
+        </Button>
 
-            <Button
-              type="button"
-              variant="outline-secondary"
-              size="sm"
-              onClick={handleExportCSV}
-              title="Exportar a CSV"
-              className="fw-semibold d-inline-flex align-items-center gap-2"
-            >
-              <TableIcon size={16} className="text-success" aria-hidden="true" />
-              CSV
-            </Button>
+        <Button
+          type="button"
+          variant="outline-secondary"
+          size="sm"
+          onClick={handleExportCSV}
+          title="Exportar a CSV"
+          className="fw-semibold d-inline-flex align-items-center gap-2"
+        >
+          <TableIcon size={16} className="text-success" aria-hidden="true" />
+          CSV
+        </Button>
 
-            <Button
-              type="button"
-              variant="outline-secondary"
-              size="sm"
-              onClick={() => setView('manage')}
-              className="fw-semibold d-inline-flex align-items-center gap-2"
-            >
-              <Settings size={16} className="text-success" aria-hidden="true" />
-              Gestionar
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline-secondary"
-              size="sm"
-              className="fw-semibold d-inline-flex align-items-center gap-2"
-            >
-              <Calculator size={16} className="text-success" aria-hidden="true" />
-              Recalcular Puntos
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button
-              type="button"
-              variant="outline-secondary"
-              size="sm"
-              onClick={() => setView('standings')}
-              className="fw-semibold d-inline-flex align-items-center gap-2"
-            >
-              <ChevronLeft size={16} className="text-success" aria-hidden="true" />
-              Clasificación
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline-secondary"
-              size="sm"
-              onClick={startCreate}
-              className="fw-semibold d-inline-flex align-items-center gap-2"
-            >
-              <Plus size={16} className="text-success" aria-hidden="true" />
-              Nuevo Grand Prix
-            </Button>
-          </>
-        )}
-      </div>
+        </div>
       </header>
 
-      {view === 'standings' ? (
-        <>
-          {/* Tarjeta de Filtros */}
-          <Card
-            as="section"
-            className="mb-4 border shadow-none"
-            style={{
-              borderColor: '#ccd8d0',
-              borderRadius: '8px',
-              backgroundColor: '#ffffff',
-              boxShadow: '0 4px 11px rgba(27,43,65,.04)',
-            }}
-          >
-            <Card.Header
-              className="bg-transparent px-3 py-3 border-bottom"
-              style={{ borderColor: '#e3e8e5' }}
-            >
-              <h2 className="h6 fw-bold pb-2 mb-3 border-bottom">
-                <Filter size={15} style={{ color: '#087840' }} />
-                Filtros de Clasificación
-              </h2>
-            </Card.Header>
+      {/* Tarjeta de Filtros */}
+      <Card
+        as="section"
+        className="mb-4 border shadow-none"
+        style={{
+          borderColor: '#ccd8d0',
+          borderRadius: '8px',
+          backgroundColor: '#ffffff',
+          boxShadow: '0 4px 11px rgba(27,43,65,.04)',
+        }}
+      >
+        <Card.Header
+          className="bg-transparent px-3 py-3 border-bottom"
+          style={{ borderColor: '#e3e8e5' }}
+        >
+          <h2 className="h6 fw-bold pb-2 mb-3 border-bottom">
+            <Filter size={15} style={{ color: '#087840' }} />
+            Filtros de Clasificación
+          </h2>
+        </Card.Header>
 
-            <Card.Body className="p-3">
-              <Row className="g-3">
-                <Col xs={12} sm={6} md={3}>
-                  <Form.Group>
-                    <Form.Label
-                      className="form-label small fw-semibold"
-                      style={{ marginBottom: '6px' }}
-                    >
-                      CATEGORÍA
-                    </Form.Label>
-                    <Form.Select
-                      value={category}
-                      onChange={(event) => setCategory(event.target.value)}
-                      style={{
-                      height: '38px',
-                      border: '1px solid #ced7d2',
-                      borderRadius: '4px',
+        <Card.Body className="p-3">
+          <Row className="g-3">
+            <Col xs={12} sm={6} md={3}>
+              <Form.Group controlId="grand-prix-circuito">
+                <Form.Label className="small fw-semibold">Grand Prix</Form.Label>
+                <Form.Select
+                  value={circuito?.id ?? ''}
+                  disabled={!circuits.length}
+                  onChange={(event) => {
+                    navigate(`/clasificador/grand-prix/${encodeURIComponent(event.target.value)}`)
+                    setTipoSeleccionado('')
+                    setCriterioSeleccionado('')
+                    setPaginaActual(1)
+                  }}
+                >
+                  {!circuits.length && <option value="">Sin Grand Prix</option>}
+                  {circuits.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </Form.Select>
+              </Form.Group>
+            </Col>
+
+            <Col xs={12} sm={6} md={3}>
+              <Form.Group controlId="grand-prix-tipo">
+                <Form.Label className="small fw-semibold">Tipo de clasificación</Form.Label>
+                <Form.Select
+                  value={tipo ?? ''}
+                  disabled={!tipos.length}
+                  onChange={(event) => {
+                    setTipoSeleccionado(event.target.value)
+                    setCriterioSeleccionado('')
+                    setPaginaActual(1)
+                  }}
+                >
+                  {!tipos.length && <option value="">Sin clasificaciones</option>}
+                  {tipos.map((item) => <option key={item} value={item}>{item === 'Categoria' ? 'Categoría' : item}</option>)}
+                </Form.Select>
+              </Form.Group>
+            </Col>
+
+            <Col xs={12} sm={6} md={3}>
+              <Form.Group controlId="grand-prix-criterio">
+                <Form.Label className="small fw-semibold">Criterio</Form.Label>
+                <Form.Select
+                  value={criterio ?? ''}
+                  disabled={!criterios.length}
+                  onChange={(event) => {
+                    setCriterioSeleccionado(event.target.value)
+                    setPaginaActual(1)
+                  }}
+                >
+                  {!criterios.length && <option value="">Sin criterios</option>}
+                  {criterios.map((item) => <option key={item} value={item}>{item}</option>)}
+                </Form.Select>
+              </Form.Group>
+            </Col>
+
+            <Col xs={12} sm={6} md={3}>
+              <Form.Group>
+                <Form.Label
+                  className="form-label small fw-semibold"
+                  style={{ marginBottom: '6px' }}
+                >
+                  BÚSQUEDA
+                </Form.Label>
+                <InputGroup
+                  style={{
+                    height: '36px',
+                    border: '1px solid #ced7d2',
+                    borderRadius: '4px',
+                    overflow: 'hidden',
+                  }}
+                >
+                  <InputGroup.Text
+                    style={{
                       backgroundColor: '#ffffff',
+                      border: 'none',
+                      padding: '0 8px',
+                      color: '#4f5a53',
+                    }}
+                  >
+                    <Search size={15} />
+                  </InputGroup.Text>
+                  <Form.Control
+                    value={search}
+                    onChange={(event) => {
+                      setSearch(event.target.value)
+                      setPaginaActual(1)
+                    }}
+                    placeholder="Buscar DNI o Nombre"
+                    style={{
+                      height: '100%',
+                      border: 'none',
+                      boxShadow: 'none',
                       color: '#39443d',
                     }}
-                    >
-                      <option>Todas</option>
-                      <option>Mayores</option>
-                      <option>Máster A</option>
-                    </Form.Select>
-                  </Form.Group>
-                </Col>
+                  />
+                </InputGroup>
+              </Form.Group>
+            </Col>
+          </Row>
+        </Card.Body>
+      </Card>
 
-                <Col xs={12} sm={6} md={3}>
-                  <Form.Group>
-                    <Form.Label
-                      className="form-label small fw-semibold"
-                      style={{ marginBottom: '6px' }}
-                    >
-                      SEXO
-                    </Form.Label>
-                    <Form.Select
-                      value={gender}
-                      onChange={(event) => setGender(event.target.value)}
-                      style={{
-                        height: '38px',
-                        border: '1px solid #ced7d2',
-                        borderRadius: '4px',
-                        backgroundColor: '#ffffff',
-                        color: '#39443d',
-                      }}
-                    >
-                      <option>Todos</option>
-                      <option>Femenino</option>
-                      <option>Masculino</option>
-                    </Form.Select>
-                  </Form.Group>
-                </Col>
-
-                <Col xs={12} sm={6} md={3}>
-                  <Form.Group>
-                    <Form.Label
-                      className="form-label small fw-semibold"
-                      style={{ marginBottom: '6px' }}
-                    >
-                      AÑO
-                    </Form.Label>
-                    <Form.Select
-                      value={year}
-                      onChange={(event) => setYear(event.target.value)}
-                      style={{
-                        height: '38px',
-                        border: '1px solid #ced7d2',
-                        borderRadius: '4px',
-                        backgroundColor: '#ffffff',
-                        color: '#39443d',
-                      }}
-                    >
-                      <option>2026</option>
-                      <option>2025</option>
-                    </Form.Select>
-                  </Form.Group>
-                </Col>
-
-                <Col xs={12} sm={6} md={3}>
-                  <Form.Group>
-                    <Form.Label
-                      className="form-label small fw-semibold"
-                      style={{ marginBottom: '6px' }}
-                    >
-                      BÚSQUEDA
-                    </Form.Label>
-                    <InputGroup
-                      style={{
-                        height: '36px',
-                        border: '1px solid #ced7d2',
-                        borderRadius: '4px',
-                        overflow: 'hidden',
-                      }}
-                    >
-                      <InputGroup.Text
-                        style={{
-                          backgroundColor: '#ffffff',
-                          border: 'none',
-                          padding: '0 8px',
-                          color: '#4f5a53',
-                        }}
-                      >
-                        <Search size={15} />
-                      </InputGroup.Text>
-                      <Form.Control
-                        value={search}
-                        onChange={(event) => setSearch(event.target.value)}
-                        placeholder="Buscar DNI o Nombre"
-                        style={{
-                          height: '100%',
-                          border: 'none',
-                          boxShadow: 'none',
-                          color: '#39443d',
-                        }}
-                      />
-                    </InputGroup>
-                  </Form.Group>
-                </Col>
-              </Row>
-            </Card.Body>
-          </Card>
-
-          {/* Tabla usando componente Tabla */}
-          <section className="mb-4">
-            <Tabla
-              columnas={columnas}
-              datos={datosPaginados}
-              paginaActual={paginaActual}
-              totalPaginas={totalPaginas}
-              onCambiarPagina={setPaginaActual}
-              textoPaginacion={`Mostrando ${filtered.length} de 2.450 corredores`}
-              mensajeVacio="No se encontraron corredores."
-            />
-          </section>
-        </>
-      ) : (
-        <section>
-          {/* Grid de Circuitos */}
-          <div className="d-flex flex-column gap-3">
-            {circuits.map((circuit) => {
-              const statusStyles: Record<string, React.CSSProperties> = {
-                Activo: { backgroundColor: '#d9f4e3', color: '#08743d' },
-                Finalizado: { backgroundColor: '#eef1f3', color: '#59655e' },
-                Borrador: { backgroundColor: '#fff1ca', color: '#976b10' },
-              }
-
-              return (
-                <Card
-                  key={circuit.id}
-                  className="border shadow-none"
-                  style={{
-                    borderColor: '#d6dfd9',
-                    borderRadius: '8px',
-                    backgroundColor: '#ffffff',
-                    boxShadow: '0 3px 10px rgba(30,45,66,.04)',
-                  }}
-                >
-                  <Card.Body className="p-3 d-flex flex-column flex-sm-row align-items-start align-items-sm-center gap-3">
-                    <div
-                      style={{
-                        width: '40px',
-                        height: '40px',
-                        flex: '0 0 40px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        borderRadius: '8px',
-                        backgroundColor: '#e7f7ed',
-                        color: '#05743b',
-                      }}
-                    >
-                      <Trophy size={20} />
-                    </div>
-
-                    <div className="flex-grow-1 min-w-0">
-                      <div className="d-flex align-items-center gap-2">
-                        <h2 style={{ margin: 0, fontSize: '14px', fontWeight: 600 }}>
-                          {circuit.name}
-                        </h2>
-                        <Badge
-                          pill
-                          style={{
-                            padding: '3px 8px',
-                            fontSize: '8px',
-                            fontWeight: 600,
-                            ...statusStyles[circuit.status],
-                          }}
-                        >
-                          {circuit.status}
-                        </Badge>
-                      </div>
-                      <p style={{ margin: '5px 0 2px', color: '#647068', fontSize: '10px' }}>
-                        {circuit.races} carreras · {circuit.participants.toLocaleString('es-AR')}{' '}
-                        participantes
-                      </p>
-                      <small style={{ color: '#8a938d', fontSize: '9px' }}>
-                        {circuit.pointsRule}
-                      </small>
-                    </div>
-
-                    <div className="d-flex gap-1 ms-auto">
-                      <Button
-                        type="button"
-                        variant="light"
-                        size="sm"
-                        aria-label={`Editar ${circuit.name}`}
-                        onClick={() => setFormCircuit(circuit)}
-                        style={{
-                          width: '30px',
-                          height: '30px',
-                          padding: 0,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          border: '1px solid #ccd6d0',
-                          borderRadius: '4px',
-                          color: '#526058',
-                        }}
-                      >
-                        <Pencil size={14} />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="light"
-                        size="sm"
-                        aria-label={`Eliminar ${circuit.name}`}
-                        onClick={() =>
-                          setCircuits((current) =>
-                            current.filter((item) => item.id !== circuit.id)
-                          )
-                        }
-                        style={{
-                          width: '30px',
-                          height: '30px',
-                          padding: 0,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          border: '1px solid #ccd6d0',
-                          borderRadius: '4px',
-                          color: '#c5454c',
-                        }}
-                      >
-                        <Trash2 size={14} />
-                      </Button>
-                    </div>
-                  </Card.Body>
-                </Card>
-              )
-            })}
-          </div>
-
-          {/* Modal Formulario Grand Prix */}
-          <Modal
-            show={Boolean(formCircuit)}
-            onHide={() => setFormCircuit(null)}
-            centered
-            backdrop="static"
-          >
-            <Form
-              onSubmit={(event) => {
-                event.preventDefault()
-                saveCircuit()
-              }}
-            >
-              <Modal.Header closeButton className="border-bottom-0 pb-0">
-                <Modal.Title style={{ fontSize: '17px', fontWeight: 700 }}>
-                  {formCircuit && circuits.some((item) => item.id === formCircuit.id)
-                    ? 'Editar Grand Prix'
-                    : 'Nuevo Grand Prix'}
-                </Modal.Title>
-              </Modal.Header>
-
-              <Modal.Body className="d-flex flex-column gap-3 py-3">
-                {formCircuit && (
-                  <>
-                    <Form.Group>
-                      <Form.Label
-                      className="form-label small fw-semibold"
-                      style={{ marginBottom: '6px' }}
-                    >
-                        Nombre
-                      </Form.Label>
-                      <Form.Control
-                        required
-                        value={formCircuit.name}
-                        onChange={(event) =>
-                          setFormCircuit({ ...formCircuit, name: event.target.value })
-                        }
-                        style={{
-                          height: '36px',
-                          fontSize: '11px',
-                          borderColor: '#ccd6d0',
-                        }}
-                      />
-                    </Form.Group>
-
-                    <Form.Group>
-                      <Form.Label
-                      className="form-label small fw-semibold"
-                      style={{ marginBottom: '6px' }}
-                    >
-                        Año
-                      </Form.Label>
-                      <Form.Control
-                        type="number"
-                        value={formCircuit.year}
-                        onChange={(event) =>
-                          setFormCircuit({
-                            ...formCircuit,
-                            year: Number(event.target.value),
-                          })
-                        }
-                        style={{
-                          height: '36px',
-                          fontSize: '11px',
-                          borderColor: '#ccd6d0',
-                        }}
-                      />
-                    </Form.Group>
-
-                    <Form.Group>
-                      <Form.Label
-                      className="form-label small fw-semibold"
-                      style={{ marginBottom: '6px' }}
-                    >
-                        Estado
-                      </Form.Label>
-                      <Form.Select
-                        value={formCircuit.status}
-                        onChange={(event) =>
-                          setFormCircuit({
-                            ...formCircuit,
-                            status: event.target.value as GrandPrixCircuit['status'],
-                          })
-                        }
-                        style={{
-                          height: '38px',
-                          border: '1px solid #ced7d2',
-                          borderRadius: '4px',
-                          backgroundColor: '#ffffff',
-                          color: '#39443d',
-                        }}
-                      >
-                        <option>Activo</option>
-                        <option>Borrador</option>
-                        <option>Finalizado</option>
-                      </Form.Select>
-                    </Form.Group>
-
-                    <Form.Group>
-                      <Form.Label
-                      className="form-label small fw-semibold"
-                      style={{ marginBottom: '6px' }}
-                    >
-                        Regla de puntaje
-                      </Form.Label>
-                      <Form.Select
-                        value={formCircuit.pointsRule}
-                        onChange={(event) =>
-                          setFormCircuit({
-                            ...formCircuit,
-                            pointsRule: event.target.value,
-                          })
-                        }
-                        style={{
-                          height: '38px',
-                          border: '1px solid #ced7d2',
-                          borderRadius: '4px',
-                          backgroundColor: '#ffffff',
-                          color: '#39443d',
-                        }}
-                      >
-                        <option>Por posición general</option>
-                        <option>Por categoría</option>
-                        <option>Puntos personalizados</option>
-                      </Form.Select>
-                    </Form.Group>
-                  </>
-                )}
-              </Modal.Body>
-
-              <Modal.Footer className="border-top-0 pt-0">
-                <Button
-                  type="button"
-                  variant="outline-secondary"
-                  size="sm"
-                  onClick={() => setFormCircuit(null)}
-                  style={{
-                    minHeight: '31px',
-                    padding: '0 14px',
-                    fontSize: '10px',
-                    borderColor: '#ccd6d0',
-                  }}
-                >
-                  Cancelar
-                </Button>
-                <Button
-                  type="submit"
-                  size="sm"
-                  className="text-white border-0"
-                  style={{
-                    minHeight: '31px',
-                    padding: '0 14px',
-                    fontSize: '10px',
-                    backgroundColor: '#057238',
-                  }}
-                >
-                  Guardar
-                </Button>
-              </Modal.Footer>
-            </Form>
-          </Modal>
-        </section>
-      )}
+      {/* Tabla usando componente Tabla */}
+      <section className="mb-4">
+        <Tabla
+          columnas={columnas}
+          datos={datosPaginados}
+          paginaActual={paginaVisible}
+          totalPaginas={totalPaginas}
+          onCambiarPagina={setPaginaActual}
+          textoPaginacion={`${filtered.length} corredores`}
+          mostrarNumeros={false}
+          mensajeVacio="No se encontraron corredores."
+        />
+      </section>
     </Container>
   )
 }

@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Badge, Button, Card, Col, Container, Row, Table } from 'react-bootstrap'
-import { Award, Cpu, GitMerge, KeyRound, Pencil, Shapes, UserCog, type LucideIcon } from 'lucide-react'
+import { Award, Cpu, GitMerge, KeyRound, Pencil, Shapes, Trophy, UserCog, type LucideIcon } from 'lucide-react'
 import type { EstadoUsuario, RolUsuario, UsuarioAdministracion } from '../../types/administracion'
 import { listarUsuarios } from '../../services/usuarioGestionService'
 import ClavesRespaldoModal from '../../components/modales/ClavesRespaldoModal'
@@ -18,6 +18,12 @@ type Atajo = {
 const RUTA_PERSONAS_DUPLICADAS = '/administrador/configuraciones/personas-duplicadas'
 
 const atajos: Atajo[] = [
+  {
+    titulo: 'Grand Prix',
+    descripcion: 'Alta e historial de temporadas.',
+    icon: Trophy,
+    path: '/administrador/configuraciones/grand-prix',
+  },
   {
     titulo: 'Categorías',
     descripcion: 'Clasificaciones de corredores.',
