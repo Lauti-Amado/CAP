@@ -16,6 +16,7 @@
     "build:frontend": "cd frontend && npm run build",
     "build:electron": "tsc",
     "build": "npm run build:backend && npm run build:frontend && npm run build:electron",
+    "config:exportar": "node --env-file=backend/.env scripts/exportarConfiguracion.mjs",
     "dist": "npm run build && npm run rebuild:electron && electron-builder --win nsis && npm run rebuild:node"
   },
   "devDependencies": {

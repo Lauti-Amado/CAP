@@ -27,6 +27,7 @@ dist-ssr
 
 node_modules/
 .env
+cap-config.json
 
 generated/prisma/
 src/generated/prisma/
