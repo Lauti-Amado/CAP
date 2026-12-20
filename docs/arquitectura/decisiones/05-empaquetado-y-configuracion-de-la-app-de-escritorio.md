@@ -30,12 +30,13 @@ Todo vive en la carpeta de datos del usuario, `%APPDATA%\sistema-clasificacion-c
 | Archivo | Contenido |
 |---|---|
 | `production.db` | Base SQLite de la instalación |
-| `secrets.json` | `JWT_SECRET` y `CLAVES_RESPALDO_SECRET` |
+| `secrets.json` | `JWT_SECRET`, `CLAVES_RESPALDO_SECRET` y, si se configuraron, Brevo y PowerSync |
 | `logs\cap.log` | Logs (`electron-log`, máximo 5 MB) |
 
 - Los respaldos se guardan en `Documentos\CAP\backups`.
 - `JWT_SECRET` se genera aleatorio en el primer arranque y persiste. Debe coincidir con el del sistema web, según `04-usar-auth-cookies`.
-- `CLAVES_RESPALDO_SECRET` **no se genera**: debe ser idéntico al de la web y al de todas las estaciones (ver `integracion/claves-respaldo-web.md`). Si falta, la app no arranca y muestra el error con la ruta de los logs.
+- `CLAVES_RESPALDO_SECRET` **no se genera**: debe ser idéntico al de la web y al de todas las estaciones (ver `integracion/claves-respaldo-web.md`).
+- **Primera configuración** (`electron/configuracion.ts`): si falta `CLAVES_RESPALDO_SECRET`, la app pide el archivo `cap-config.json` antes de arrancar el backend, lo valida y guarda los valores en `secrets.json`. Se genera con `npm run config:exportar` y es el mismo para todos los equipos. Alternativas descartadas: incluir los secretos en el instalador (los tendría cualquiera que reciba el `.exe`) y generar uno por equipo (las claves de respaldo no servirían en los demás).
 
 ### Migraciones
 - En cada arranque empaquetado se aplican las migraciones pendientes de `backend/prisma/migrations/*/migration.sql`, en orden, dentro de una transacción.
@@ -63,6 +64,6 @@ Todo vive en la carpeta de datos del usuario, `%APPDATA%\sistema-clasificacion-c
 - Generar el instalador exige Windows con Developer Mode o terminal de administrador (`winCodeSign`), Visual Studio Build Tools (C++) y Python. Los pasos están en `setup/instalacion.md`.
 
 ## Pendiente de definir
-- **Entrega de `CLAVES_RESPALDO_SECRET` a cada estación.** Hoy se copia a mano a `secrets.json`. Falta decidir el mecanismo definitivo (por ejemplo, un asistente de primera configuración).
-- **Prueba en máquina limpia** (Windows 10/11 sin Node ni el proyecto): checklist en `setup/instalacion.md`.
+- **Usuarios en un equipo nuevo.** Llegan por la sincronización de arranque (decisión [08]), que falta probar contra un servicio de PowerSync real.
+- **Prueba en Windows 11.** En Windows 10 limpio se probó el 20/12/2026 (guía en `setup/prueba-en-maquina-virtual.md`).
 - **Host `127.0.0.1` vs. red**, si el lector RFID lo requiere.
