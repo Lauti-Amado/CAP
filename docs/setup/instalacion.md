@@ -22,7 +22,14 @@ Estando en el directorio root (`CAP/`), en Windows:
 
 Si `electron-builder` falla, ejecutar `npm run rebuild:node` para que `npm run dev:backend` siga funcionando.
 
+## CONFIGURAR UN EQUIPO NUEVO
+`npm run config:exportar`: genera `cap-config.json` en el directorio root con los valores de `backend/.env` que necesita cada equipo (`CLAVES_RESPALDO_SECRET` y, si están cargados, Brevo y PowerSync).
+
+La primera vez que se abre la app instalada, pide ese archivo. Hay que usar **el mismo** en todos los equipos y borrarlo del pendrive al terminar. Contiene secretos: no se sube al repositorio.
+
 ## PROBAR EL INSTALADOR EN UNA MÁQUINA LIMPIA
+Si no hay otra PC disponible, se puede usar una máquina virtual: ver `prueba-en-maquina-virtual.md`.
+
 Antes de entregar un instalador hay que probarlo en un Windows 10 u 11 sin Node, Git ni el proyecto:
 1. Instalar y abrir la app: no debe mostrar errores de arranque.
 2. Verificar que se crearon `production.db` y `logs/cap.log` en la carpeta de datos de la app (`%APPDATA%`).
