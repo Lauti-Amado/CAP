@@ -64,6 +64,12 @@ export function eliminar(id: string): Promise<void> {
     });
 }
 
+// La plantilla en uso, o null si todavía no se creó ninguna
+export async function obtenerActiva(): Promise<PlantillaCertificadoDTO | null> {
+    const activa = await prisma.plantillaCertificado.findFirst({ where: { activa: true } });
+    return activa ? toPlantillaCertificadoDto(activa) : null;
+}
+
 // Estilo de la plantilla activa como params del mail (Brevo no acepta booleanos en la plantilla de forma cómoda)
 export async function obtenerParametrosEstiloActivo(): Promise<Record<string, string | number>> {
     const activa = await prisma.plantillaCertificado.findFirst({ where: { activa: true } });
