@@ -67,17 +67,18 @@ async function conteos() {
 test("el seed completa todos los estados del dominio y Prisma lee lo que escribió el SDK", async () => {
     await sembrar();
     const c = await conteos();
-    assert.ok(c.carreras === 7, `se esperaban 7 carreras (una por estado), hay ${c.carreras}`);
+    // Sin carrera En_curso: así se pueden correr todos los seeds juntos sin chocar con la regla de una sola En_curso
+    assert.ok(c.carreras === 6, `se esperaban 6 carreras (una por estado, salvo En_curso), hay ${c.carreras}`);
     assert.ok(c.resultados >= 35, `se esperaban >= 35 resultados, hay ${c.resultados}`);
     assert.ok(c.resultadosCategoria > 0, "debe generar resultados por categoría en la carrera finalizada");
     assert.ok(c.lecturasRfid > 0, "debe registrar lecturas RFID de chips");
     assert.ok(c.lecturasHuerfanas === 2, "debe registrar lecturas RFID huérfanas");
 
-    // Todos los estados de Carrera representados
+    // Todos los estados de Carrera representados, salvo En_curso
     const estadosCarrera = new Set((await prisma.carrera.findMany({ select: { estado: true } })).map((x) => x.estado));
     assert.deepEqual(
         estadosCarrera,
-        new Set(["Creada", "Publicada", "Activa", "Entrega_kits", "En_curso", "Finalizada", "Cancelada"])
+        new Set(["Creada", "Publicada", "Activa", "Entrega_kits", "Finalizada", "Cancelada"])
     );
 
     // Todos los estados de Inscripcion representados
@@ -90,20 +91,19 @@ test("el seed completa todos los estados del dominio y Prisma lee lo que escribi
     const estadosCompra = new Set((await prisma.compra.findMany({ select: { estado: true } })).map((x) => x.estado));
     assert.deepEqual(estadosCompra, new Set(["En_proceso", "Pagada", "Expirada", "Anulada", "Reembolsada"]));
 
-    // Todos los estados de Clasificacion representados
+    // Todos los estados de Clasificacion representados, salvo Pendiente (solo existía en la carrera En_curso)
     const estadosClasificacion = new Set(
         (await prisma.clasificacion.findMany({ select: { estado: true } })).map((x) => x.estado)
     );
     assert.deepEqual(
         estadosClasificacion,
-        new Set(["Pendiente", "Finalizo", "No_finalizo", "No_largo", "Descalificado"])
+        new Set(["Finalizo", "No_finalizo", "No_largo", "Descalificado"])
     );
 
-    // Todos los estados de Resultado representados (y casos con y sin tiempo parcial)
+    // Todos los estados de Resultado representados (los puestos manuales sin tiempo solo existían en la carrera En_curso)
     const resultados = await prisma.resultado.findMany({ select: { estado: true, tiempoLlegada: true } });
     assert.deepEqual(new Set(resultados.map((r) => r.estado)), new Set(["Oficial", "En_revision"]));
     assert.ok(resultados.some((r) => r.tiempoLlegada !== null), "debe haber resultados con tiempo");
-    assert.ok(resultados.some((r) => r.tiempoLlegada === null), "debe haber puestos manuales sin tiempo aún");
 
     // Todos los estados de Usuario y credenciales clave preservadas
     const estadosUsuario = new Set((await prisma.usuario.findMany({ select: { estado: true } })).map((u) => u.estado));
