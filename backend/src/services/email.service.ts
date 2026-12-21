@@ -21,10 +21,14 @@ export function leerConfiguracionBrevo(): ConfiguracionBrevo {
   return { apiKey, plantillaCertificadoId }
 }
 
+type Adjunto = { nombre: string; contenido: Buffer }
+
 type EnviarConPlantillaParams = {
   para: { email: string; nombre?: string }
   plantillaId: number
   parametros: Record<string, string | number>
+  // Brevo solo los manda si la plantilla usa el lenguaje nuevo (el viejo ignora los adjuntos)
+  adjuntos?: Adjunto[]
 }
 
 // Falla temporal: sin conexión o Brevo caído. El envío puede quedar en cola y reintentarse.
@@ -34,6 +38,7 @@ export async function enviarEmailConPlantilla({
   para,
   plantillaId,
   parametros,
+  adjuntos = [],
 }: EnviarConPlantillaParams): Promise<string | undefined> {
   const { apiKey } = leerConfiguracionBrevo()
 
@@ -50,6 +55,9 @@ export async function enviarEmailConPlantilla({
         to: [{ email: para.email, name: para.nombre }],
         templateId: plantillaId,
         params: parametros,
+        ...(adjuntos.length > 0
+          ? { attachment: adjuntos.map((a) => ({ name: a.nombre, content: a.contenido.toString('base64') })) }
+          : {}),
       }),
     })
   } catch (error) {
