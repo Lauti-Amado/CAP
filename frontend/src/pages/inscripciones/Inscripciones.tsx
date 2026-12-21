@@ -1,5 +1,5 @@
 //frontend/src/pages/inscripciones/Inscripciones.tsx
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Alert, Button, Container, Spinner } from 'react-bootstrap'
 import { Undo2, UserRoundPlus } from 'lucide-react'
@@ -24,7 +24,9 @@ import type {
   InscripcionListadoDTO,
 } from '../../types/inscripcion'
 
-const INSCRIPCIONES_POR_PAGINA = 10
+// La página guardada en la sesión puede venir rota (vacía, 0 o negativa): en ese caso se usa la primera
+const paginaValida = (pagina: unknown) =>
+  typeof pagina === 'number' && Number.isInteger(pagina) && pagina >= 1 ? pagina : 1
 
 const filtrosIniciales: FiltrosInscripcionesForm = {
   dni: '',
@@ -56,6 +58,23 @@ function Inscripciones() {
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  // Cuántas filas entran sin scroll; hasta medirlas no se consulta nada
+  const [filasPorPagina, setFilasPorPagina] = useState<number | null>(null)
+  const filasAnteriores = useRef<number | null>(null)
+
+  // Si cambia el alto disponible, se sigue mostrando la página donde estaba el primer corredor visible
+  const cambiarFilasVisibles = useCallback(
+    (filas: number) => {
+      const anteriores = filasAnteriores.current
+      filasAnteriores.current = filas
+      setFilasPorPagina(filas)
+      if (anteriores !== null && anteriores !== filas) {
+        setPaginaActual((pagina) => Math.floor(((paginaValida(pagina) - 1) * anteriores) / filas) + 1)
+      }
+    },
+    [setPaginaActual],
+  )
+
   const cambiarFiltro = <K extends keyof FiltrosInscripcionesForm>(
     campo: K,
     valor: FiltrosInscripcionesForm[K],
@@ -79,7 +98,7 @@ function Inscripciones() {
     : undefined
 
   const filtrosConsulta = useMemo<FiltrosListadoInscripciones | null>(() => {
-    if (!carreraActual || !validacionFiltros.success) return null
+    if (!carreraActual || !validacionFiltros.success || filasPorPagina === null) return null
 
     const datos = validacionFiltros.data
     const distancia = parsearDistanciaModalidad(datos.distanciaModalidad)
@@ -95,10 +114,10 @@ function Inscripciones() {
         : {}),
       ...(datos.pago !== '' ? { pagado: datos.pago === 'true' } : {}),
       ...(datos.estado ? { estado: datos.estado } : {}),
-      pagina: paginaActual,
-      limite: INSCRIPCIONES_POR_PAGINA,
+      pagina: paginaValida(paginaActual),
+      limite: filasPorPagina,
     }
-  }, [carreraActual, validacionFiltros, paginaActual])
+  }, [carreraActual, validacionFiltros, paginaActual, filasPorPagina])
 
   useEffect(() => {
     if (!filtrosConsulta) return
@@ -137,6 +156,12 @@ function Inscripciones() {
       cancelado = true
     }
   }, [filtrosConsulta])
+
+  // Corrige la página guardada si está rota o quedó fuera de rango (por ejemplo, al agrandar la ventana)
+  useEffect(() => {
+    if (paginaValida(paginaActual) !== paginaActual) setPaginaActual(1)
+    else if (!cargando && total > 0 && paginaActual > totalPaginas) setPaginaActual(Math.max(1, totalPaginas))
+  }, [cargando, total, paginaActual, totalPaginas, setPaginaActual])
 
   const handleIrAtras = () => {
     const pathVolver = location.pathname.replace(/\/inscripciones\/?$/, '/buscar-corredor')
@@ -227,6 +252,7 @@ function Inscripciones() {
           totalPaginas={totalPaginas}
           total={total}
           onCambiarPagina={setPaginaActual}
+                    onCambiarFilasVisibles={cambiarFilasVisibles}
           onVerDetalle={(inscripcionId) =>
             navigate(`/clasificador/entrega-kits/${nombreCarrera}/inscripciones/${inscripcionId}`)
           }
