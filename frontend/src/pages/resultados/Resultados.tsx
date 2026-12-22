@@ -10,6 +10,7 @@ import { useCarreraActual } from '../../hooks/useCarreraActual';
 import { useClasificacion } from '../../hooks/useClasificacion';
 import CertificadosSocios from '../../components/certificados/CertificadosSocios';
 import { calcularEdad, formatearTiempo, obtenerRangoEdad } from '../../utils/clasificacionUtils';
+import { useAuth } from '../../context/AuthContext';
 
 interface ResultadoAtleta {
   id: string;
@@ -27,6 +28,7 @@ interface ResultadoAtleta {
 const Resultados: React.FC = () => {
   // La carrera elegida para la sección "resultados" (se resuelve por la URL)
   const carrera = useCarreraActual();
+  const { tieneRol } = useAuth();
 
   // Estados para filtros y búsqueda locales (para inputs)
   const [distancia, setDistancia] = useState('');
@@ -472,7 +474,7 @@ const Resultados: React.FC = () => {
         />
       </div>
 
-      {carrera && <CertificadosSocios carreraId={carrera.id} />}
+      {carrera && tieneRol('Administrador') && <CertificadosSocios carreraId={carrera.id} />}
     </main>
   );
 };

@@ -9,7 +9,7 @@ export function PrivateRoute({ roles }: { roles?: Rol[] }) {
   // 1. ¿Ya sé quién sos?
   if (cargando) {
     return (
-      <div className="d-flex justify-content-center align-items-center" style={{ height: '100vh' }}>
+      <div className="d-flex justify-content-center align-items-center" style={{ height: '100%' }}>
         <Spinner animation="border" />
       </div>
     );
