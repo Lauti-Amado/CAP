@@ -1,6 +1,6 @@
 # Inventario y estrategia de la capa de escritura local
 
-Complementa la decisión [03] (opción A: Prisma solo lee; las escrituras de la base local pasan por el SDK de PowerSync) y `restricciones-locales.md`. Este documento lista **todas** las escrituras que hoy hace el backend, para migrarlas de a una.
+Complementa la decisión [03] (opción A: Prisma solo lee; las escrituras de la base local pasan por el SDK de PowerSync) y `restricciones-locales.md`. Este documento listó **todas** las escrituras que hacía el backend para migrarlas de a una. **La migración está completa** (ver "Oleadas de la etapa 1"): el inventario queda como registro, y sus números de línea son los de antes de migrar.
 
 Fuente: búsqueda de `.create(`, `.createMany(`, `.update(`, `.updateMany(`, `.upsert(`, `.delete(` y `.deleteMany(` sobre `prisma` y `tx` en `backend/src`. No hay `$executeRaw` ni `$queryRaw`.
 
@@ -62,7 +62,7 @@ Oleada: orden de migración al módulo de escritura (ver estrategia).
 | 3 | `dorsal.service.ts:56` | `asociarChip` | `chip` | `create` | Unique `numero` y `dorsalId` (T + S). |
 | 3 | `dorsal.service.ts:79` | `crear` | `dorsal` | `create` |  |
 | 3 | `dorsal.service.ts:96` | `cargarInventario` | `dorsal` | `create` |  |
-| 3 | `dorsal.service.ts:124` | `desvincularChip` | `chip` | `delete` | **Cascada manual:** borrar antes las `LecturaRFID` del chip en la misma transacción. |
+| 3 | `dorsal.service.ts:124` | `desvincularChip` | `chip` | `delete` | Sin cascada manual: el service rechaza borrar un chip que tiene lecturas (ver notas de la oleada 3). |
 | 3 | `entregaKit.service.ts:114` | `entregarKit` | `entregaKit` | `create` | Unique `inscripcionId` (T + S). Registra trazabilidad. |
 | 3 | `entregaKit.service.ts:118` | `entregarKit` | `inscripcion` | `update` |  |
 | 3 | `entregaKit.service.ts:172` | `deshacerEntrega` | `entregaKit` | `delete` | Registra trazabilidad. |
@@ -107,7 +107,7 @@ Oleada: orden de migración al módulo de escritura (ver estrategia).
 
 `tablas.ts` se deriva de `schema.prisma` y un test falla si dejan de coincidir.
 
-El SQL se ejecuta a través de un `Ejecutor`. Hoy es `ejecutorPrisma.ts`, que usa la misma conexión y la misma transacción del cliente de Prisma que reciba (`prisma` o el `tx` de un `$transaction`), sobre las tablas reales. Cuando la base local pase a ser de PowerSync, se reemplaza por un ejecutor del SDK y los services no cambian.
+El SQL se ejecuta a través de un `Ejecutor`, y hay dos: `ejecutorPrisma.ts`, que usa la conexión y la transacción del cliente de Prisma sobre las tablas reales, y `ejecutorPowerSync.ts`, que escribe con el SDK. `escribir()` (`db/transaccion.ts`) elige uno según `BASE_LOCAL`, así que los services no cambian.
 
 ### 2. Por qué no se migra "service por service" contra PowerSync
 La base local solo puede ser de uno: si PowerSync crea sus vistas, todas las tablas pasan a ser vistas y Prisma deja de poder escribir en cualquiera (decisión [03], verificaciones 6 y 11). Por eso la migración se hace en dos etapas:
@@ -139,6 +139,7 @@ Notas de la oleada 3:
 - `sincronizarPendientes` vuelve a mirar qué clasificaciones faltan dentro de la transacción y, si otra request ganó la carrera, reconoce el error de unicidad con `esViolacionDeUnicidad` (reemplaza el código `P2002` de Prisma).
 - Los upserts de `Resultado` y `EjecucionCarrera` se resuelven con la lectura previa de la misma transacción.
 - Los servicios que devolvían un DTO armado dentro de la transacción ahora devuelven solo el id y releen con Prisma al confirmar. Así, al cambiar de ejecutor, no queda ninguna lectura que dependa de ver escrituras sin confirmar.
+- Escrituras agregadas después de la migración: `clasificacion.importarResultados` (importación desde Excel) escribe `Resultado` y `Clasificacion` con `escribir()` y `enCola()`, con ids determinísticos y trazabilidad, igual que `registrarResultado`.
 
 ### 4. Decisiones tomadas
 - **Ids determinísticos (D):** UUIDv5 sobre la clave natural (`db/ids.ts`, `idDeterministico`), para `Clasificacion` (`inscripcionId`), `UsuarioRol` (`usuarioId + rolAdministrativoId`) y `Dorsal` (`numero`). `UsuarioRol` ya lo usa; `Clasificacion`, `Dorsal`, `Resultado` y `EjecucionCarrera` también (oleada 3).
@@ -148,10 +149,10 @@ Notas de la oleada 3:
 - `tests/escritura.test.ts`: el módulo contra una base SQLite con las migraciones reales (tipos, defaults, `RETURNING`, lotes, inyección de nombres) y la coincidencia de `tablas.ts` con `schema.prisma`.
 - `tests/escritura.prisma.test.ts`: lo que escribe el módulo lo lee Prisma con los tipos correctos, los filtros de fecha funcionan y la escritura respeta `$transaction`. Requiere `npx prisma generate`.
 - `tests/bufferEscritura.test.ts`: lotes, tiempo de espera, orden y reintentos.
-- Al cambiar de ejecutor se repite la misma batería contra una base de PowerSync en modo local, incluida la cola de subida (`getNextCrudTransaction`).
-- Casos críticos a cubrir al migrarlos: doble `consumir` de una clave, `sincronizarPendientes` repetido, `chip.delete` con lecturas, `deshacerEntrega`.
+- Los escenarios de cada service corren completos en los dos modos (`tests/*.prisma.test.ts` y `tests/*.powersync.test.ts`, con `tests/helpers/`).
+- Casos críticos cubiertos: doble `consumir` de una clave (`escritura.test.ts`), `sincronizarPendientes` repetido en paralelo (`escenarioCarrera`), y desvincular un chip y deshacer una entrega (`escenarioOleada2`). Falta un test del rechazo al desvincular un chip que tiene lecturas.
 
 ### 6. Qué no se resuelve acá
 - Verificaciones 8, 9 y 10 de la decisión [03] (requieren el servicio de sync).
-- Política de conflicto de las restricciones marcadas S: ver `restricciones-locales.md` y `fusion-persona-dni-web.md`.
+- Política de conflicto de las restricciones marcadas S: la de las Personas con el mismo DNI ya está resuelta (`fusion-persona-dni-web.md`, fusión manual del Administrador); las demás (stock, entrega de kit, clave repetida entre equipos) dependen de cómo responda la web a un rechazo (`subida-powersync-web.md`) y se detallan en `restricciones-locales.md`.
 - Escritura automática de resultados desde RFID (sin usuario): decisión [07].
