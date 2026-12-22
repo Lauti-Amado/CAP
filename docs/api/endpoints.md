@@ -39,7 +39,7 @@ Todas las rutas están implementadas y montadas en `backend/src/app.ts`. Esta li
 | `GET` | `/api/carreras/{id}/actividad?limite={n}` | Ambos | Últimos movimientos de una carrera (kits entregados, inscripciones presenciales y lecturas RFID), los más recientes primero. `limite` de 1 a 50 (10 por defecto) |
 | `GET` | `/api/carreras/{id}/modificaciones?entidad={e}&entidadId={id}&usuarioId={id}&pagina={n}&limite={n}` | Admin | Historial de modificaciones manuales (trazabilidad), paginado y con las más recientes primero. `limite` hasta 100 (50 por defecto) |
 | `POST` | `/api/carreras/{id}/iniciar` | Admin | Iniciar la carrera: pasa a `En_curso` y crea la clasificación `Pendiente` de cada corredor con kit |
-| `POST` | `/api/carreras/{id}/finalizar` | Ambos | Finalizar la carrera: pasa a `Finalizada` y guarda la hora de fin |
+| `POST` | `/api/carreras/{id}/finalizar` | Admin | Finalizar la carrera: pasa a `Finalizada` y guarda la hora de fin |
 
 #### Inscripciones
 
