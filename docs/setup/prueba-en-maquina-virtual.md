@@ -1,6 +1,6 @@
 # Probar el instalador en una máquina virtual
 
-Guía para hacer la "prueba en máquina limpia" de `instalacion.md` sin otra PC: se crea un Windows 10 virtual, se instala el `.exe` y se comprueba que la app funciona sin Node, Git ni el proyecto.
+Guía para hacer la "prueba en máquina limpia" de `instalacion.md` sin otra PC: se crea un Windows 10 u 11 virtual, se instala el `.exe` y se comprueba que la app funciona sin Node, Git ni el proyecto.
 
 Probada con VMware Workstation Pro 26H2 sobre Windows 11 Home: en Windows 10 el 20/12/2026 y en Windows 11 el 22/12/2026.
 
@@ -74,14 +74,14 @@ rm prueba-vm.db
 
 ## Parte E. Qué comprobar
 - [ ] La primera vez pide la configuración y después no vuelve a pedirla.
-- [ ] Con *Salir*, o con un archivo equivocado, no queda abierta ni a medio configurar.
+- [ ] Con un archivo equivocado muestra el error y deja elegir otro; con *Salir* se cierra sin quedar a medio configurar.
 - [ ] Inicia sesión y se ven los datos del seed.
 - [ ] En Administración se ven las claves de respaldo de un clasificador.
 - [ ] Al cerrar y volver a abrir, los datos siguen.
 - [ ] Al abrirla dos veces, la segunda trae la ventana al frente.
 - [ ] Exporta PDF y Excel.
 - [ ] Funciona sin red (*Configuración* → *Adaptador de red* → destildar *Conectado*).
-- [ ] Los respaldos se guardan en `Documentos\CAP\backups`.
+- [ ] Al iniciar una carrera, los respaldos se guardan en `Documentos\CAP\backups`.
 - [ ] Al cerrar, no queda ningún proceso `CAP` en el Administrador de tareas. Con la app abierta es normal ver cuatro.
 - [ ] Al volver a ejecutar el instalador con la app cerrada, no pide la configuración y los datos siguen.
 - [ ] Al desinstalar, la carpeta `%APPDATA%\sistema-clasificacion-cap` queda; al instalar de nuevo, no pide la configuración y los datos siguen.
@@ -89,7 +89,7 @@ rm prueba-vm.db
 ## Si algo falla
 | Síntoma | Qué hacer |
 |---|---|
-| "No se pudo usar el archivo" | Volver a generar `cap-config.json` con `npm run config:exportar` |
+| La ventana dice que el archivo no se puede leer o que falta `CLAVES_RESPALDO_SECRET` | Volver a generar `cap-config.json` con `npm run config:exportar` |
 | `config:exportar` rechaza el secreto | `CLAVES_RESPALDO_SECRET` de `backend/.env` tiene que tener 64 caracteres hexadecimales |
 | El login rechaza las credenciales | `production.db` no es la base de prueba: repetir D.5 |
 | Las claves de respaldo no se pueden ver | La base se generó con otro `CLAVES_RESPALDO_SECRET`: repetir la parte C completa |
