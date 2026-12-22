@@ -1,7 +1,7 @@
 # [05] - Visibilidad y distribución de las claves de respaldo
 
 - **Afecta:** backend, frontend y sistema web
-- **Estado:** aplicado
+- **Estado:** aplicado en parte: la visibilidad por rol está implementada; las mitigaciones de "Riesgos a evaluar" están decididas pero sin implementar, y requieren coordinarse con el sistema web
 
 ## Contexto y problemática
 Las claves de respaldo permiten a un Clasificador ingresar con su email cuando no puede usar su contraseña, por ejemplo sin conexión. Se generan en la web al asignar el rol, y el sistema local repone hasta 8 cuando quedan menos de 2 en las 48 horas previas a una carrera (`claveRespaldo.job.ts`).
@@ -87,4 +87,4 @@ No bloquean la decisión.
 - Implementar el desbloqueo explícito y el bloqueo automático del acceso a la clave privada en los equipos locales.
 - Adaptar la consulta de claves del backend para utilizar el mismo par de claves.
 - Definir y ejecutar la migración de las claves existentes desde AES-256-GCM al nuevo mecanismo.
-- Verificar que la sincronización no distribuya la clave privada a los equipos de Clasificador.
+- La clave privada nunca se guarda en la base de datos ni en `cap-config.json` (que se copia a todos los equipos), así que la sincronización no puede distribuirla. Se provisiona aparte, solo en los equipos de Administrador.

@@ -13,7 +13,7 @@ Aplica a la opción A de la decisión [03] (Prisma solo lee; las escrituras pasa
 | **S** | Arbitra el servidor: entre dos equipos sin conexión ningún chequeo local alcanza. Hace falta política de conflicto (ver `docs/integracion/fusion-persona-dni-web.md`). |
 | **D** | Candidato a id determinístico (UUIDv5 de la clave natural): dos equipos generan la misma fila en vez de un conflicto. A evaluar tras el spike. |
 
-## Restricciones de unicidad (24)
+## Restricciones de unicidad (25)
 
 | # | Tabla | Restricción | ¿Se crea en local? | Estrategia |
 |---|---|---|---|---|
@@ -51,9 +51,9 @@ La columna "¿Se crea en local?" indica si algún service de `backend/src` crea 
 
 ## Claves foráneas (36, de las cuales 17 con cascada)
 
-### Con `ON DELETE CASCADE` (16)
+### Con `ON DELETE CASCADE` (17)
 
-| # | Hijo | Padre | ¿El backend borra el padre | # | Hijo | Padre | ¿El backend borra el padre hoy? |
+| # | Hijo | Padre | ¿El backend borra el padre hoy? |
 |---|---|---|---|
 | 1 | `UsuarioRol` | `Usuario` | No se observa |
 | 2 | `UsuarioRol` | `RolAdministrativo` | No se observa |
@@ -75,7 +75,7 @@ La columna "¿Se crea en local?" indica si algún service de `backend/src` crea 
 
 "No se observa" significa que no hay un borrado del padre en `backend/src` según una búsqueda de `.delete(` y `deleteMany(`. Los borrados existentes son: `usuarioRol.deleteMany`, `plantillaCertificado.delete`, `resultadoCategoria.deleteMany`, `entregaKit.delete`, `criterioCategoria.deleteMany`, `categoria.delete` y `chip.delete`. Casi todos borran filas hoja.
 
-**Acción:** al borrar un `Chip`, el service debe borrar antes sus `LecturaRFID` dentro de la misma transacción.
+**Acción:** `desvincularChip` rechaza borrar un `Chip` que tiene lecturas, así que la cascada a `LecturaRFID` no hace falta.
 
 ### Sin cascada (19)
 Por defecto de Prisma, las relaciones requeridas restringen el borrado del padre y las opcionales (`DetalleCompra.idDetalleProducto`, `Comprobante.entidadEmisoraId`, `Inscripcion.equipoId`) ponen la FK en `NULL`.
