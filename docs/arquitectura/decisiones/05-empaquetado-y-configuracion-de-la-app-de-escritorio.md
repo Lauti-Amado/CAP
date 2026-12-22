@@ -10,7 +10,7 @@ La decisión `02-usar-electron` establece que Electron levanta backend y fronten
 
 ### Modo desarrollo vs. empaquetado
 - `IS_DEV = !app.isPackaged`. En desarrollo, backend y Vite corren con `npm run dev` y Electron solo espera a que respondan los puertos `3000` y `5173` antes de cargar la ventana.
-- Empaquetada, Electron importa el backend compilado (`backend/dist/index.js`) **en el mismo proceso**. Las variables de entorno (`IS_PACKAGED`, `PORT`, `FRONTEND_URL`, `DATABASE_URL`, `JWT_SECRET`, `CLAVES_RESPALDO_SECRET`, `BACKUP_DIR`) se definen en `electron/server.ts` **antes** del import, porque `env.ts` y `app.ts` las leen al cargarse.
+- Empaquetada, Electron importa el backend compilado (`backend/dist/index.js`) **en el mismo proceso**. Las variables de entorno se definen en `electron/server.ts` y `electron/configuracion.ts` **antes** del import, porque `env.ts` y `app.ts` las leen al cargarse: `IS_PACKAGED`, `PORT`, `FRONTEND_URL`, `DATABASE_URL`, `BACKUP_DIR` y las que guarda `secrets.json` (`JWT_SECRET`, `CLAVES_RESPALDO_SECRET`, `BASE_LOCAL`, Brevo y PowerSync).
 - No se define `NODE_ENV` desde Electron. La cookie de sesión es `secure` solo si `NODE_ENV=production` e `IS_PACKAGED` no es `true` (`COOKIE_SECURE` en `env.ts`): el servidor local sirve por HTTP en `127.0.0.1`.
 
 ### Servidor local: host y puerto
@@ -42,10 +42,11 @@ Todo vive en la carpeta de datos del usuario, `%APPDATA%\sistema-clasificacion-c
 - En cada arranque empaquetado se aplican las migraciones pendientes de `backend/prisma/migrations/*/migration.sql`, en orden, dentro de una transacción.
 - Se registran en `_prisma_migrations` con checksum sha256, con el mismo formato que Prisma, así que la base queda compatible con `prisma migrate`.
 - No se usa el CLI de Prisma en producción: no se instala en la máquina del usuario.
+- Con `BASE_LOCAL=powersync` no se aplican: el esquema lo crea PowerSync al arrancar el backend (decisión [08]).
 
 ### Usuarios
 - No hay pantalla de alta del primer administrador. Los usuarios llegan por la sincronización inicial desde el sistema web, según `04-usar-auth-cookies` y `0X-usuarios-y-contrasenas-en-sistema-web`.
-- Para pruebas locales se copia `backend/dev.db` como `production.db`.
+- Para pruebas se carga una base generada con el seed (ver `setup/prueba-en-maquina-virtual.md`, parte C).
 
 ### Módulos nativos
 - `better-sqlite3` y `bcrypt` se reconstruyen para la ABI de Electron (`@electron/rebuild -f -m backend`) antes de empaquetar.
@@ -58,13 +59,15 @@ Todo vive en la carpeta de datos del usuario, `%APPDATA%\sistema-clasificacion-c
 - Una sola instancia: abrir la app por segunda vez trae la ventana existente al frente.
 - Al cerrar, se detiene el servidor y se desconecta Prisma antes de terminar el proceso, para no dejar procesos `CAP.exe` ni la base bloqueada.
 - Los errores no capturados y los `console.*` se escriben en `cap.log`.
+- Desinstalar no borra la carpeta de datos ni los respaldos: al reinstalar, la app sigue configurada y con sus datos.
 
 ## Consecuencias
 - Cada instalación es independiente: secretos y base propios.
-- El instalador no está firmado ni tiene icono propio (`description`, `author` e icono pendientes en `package.json`).
+- El instalador no está firmado: si se descarga de internet, Windows muestra *Windows protegió su PC*. Firmarlo requiere un certificado de firma de código a nombre de una persona u organización.
 - Generar el instalador exige Windows con Developer Mode o terminal de administrador (`winCodeSign`), Visual Studio Build Tools (C++) y Python. Los pasos están en `setup/instalacion.md`.
 
 ## Pendiente de definir
-- **Usuarios en un equipo nuevo.** Llegan por la sincronización de arranque (decisión [08]), que falta probar contra un servicio de PowerSync real.
-- **Prueba en Windows 11.** En Windows 10 limpio se probó el 20/12/2026 (guía en `setup/prueba-en-maquina-virtual.md`).
-- **Host `127.0.0.1` vs. red**, si el lector RFID lo requiere.
+- **Usuarios en un equipo nuevo.** Llegan por la sincronización de arranque (decisión [08]), que falta probar contra un servicio de PowerSync real. Hasta entonces, un equipo recién instalado no tiene con quién iniciar sesión.
+- **Host `127.0.0.1` vs. red.** Alcanza con `127.0.0.1` si la app se conecta a la CloudBox para leer los chips. Solo hay que abrirlo a la red si es la CloudBox la que envía las lecturas a la notebook, o si varias notebooks tienen que usar un mismo backend.
+
+Probado en Windows 10 (20/12/2026) y Windows 11 (22/12/2026) limpios: instalación, configuración inicial, reinstalación y desinstalación (`setup/prueba-en-maquina-virtual.md`).

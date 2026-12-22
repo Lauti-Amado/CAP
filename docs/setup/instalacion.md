@@ -27,13 +27,19 @@ Si `electron-builder` falla, ejecutar `npm run rebuild:node` para que `npm run d
 
 La primera vez que se abre la app instalada, pide ese archivo. Hay que usar **el mismo** en todos los equipos y borrarlo del pendrive al terminar. Contiene secretos: no se sube al repositorio.
 
+## ACTUALIZAR Y DESINSTALAR
+- **Aviso de Windows:** el instalador no está firmado. Si se descargó de internet, Windows muestra *Windows protegió su PC*: *Más información* → *Ejecutar de todas formas*.
+- **Actualizar:** ejecutar el instalador de la versión nueva con la app cerrada. Conserva la base, los secretos y los respaldos, y aplica las migraciones pendientes al abrir. Cada versión que se reparte sube el número de `version` en `package.json`.
+- **Desinstalar:** desde *Configuración* → *Aplicaciones*. **No borra los datos**: `%APPDATA%\sistema-clasificacion-cap` (base, `secrets.json` y logs) y `Documentos\CAP\backups` quedan. Si se reinstala, no vuelve a pedir la configuración. Para dejar el equipo limpio hay que borrar esas carpetas a mano.
+
 ## PROBAR EL INSTALADOR EN UNA MÁQUINA LIMPIA
 Si no hay otra PC disponible, se puede usar una máquina virtual: ver `prueba-en-maquina-virtual.md`.
 
-Antes de entregar un instalador hay que probarlo en un Windows 10 u 11 sin Node, Git ni el proyecto:
+Antes de entregar un instalador hay que probarlo en un Windows 10 y un Windows 11 sin Node, Git ni el proyecto:
 1. Instalar y abrir la app: no debe mostrar errores de arranque.
 2. Verificar que se crearon `production.db` y `logs/cap.log` en la carpeta de datos de la app (`%APPDATA%`).
 3. Iniciar sesión.
 4. Cerrar la app y abrirla de nuevo: no se repiten las migraciones y los datos siguen.
 5. Abrir la app dos veces: la segunda trae la ventana al frente.
 6. Cerrar la ventana: no debe quedar ningún proceso `CAP.exe` en el Administrador de tareas.
+7. Ejecutar el instalador otra vez con la app cerrada: no pide la configuración y los datos siguen.
