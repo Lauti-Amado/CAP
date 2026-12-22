@@ -2,6 +2,7 @@
 La estructura de archivos sigue la arquitectura clásica cliente-servidor para el backend/frontend, mientras que la carpeta Electron contiene al empaquetador (wrapper) que levanta front y back en una sola aplicación. 
 
 Debe notarse que Electron tan sólo cumple la función de ser un empaquetador, quedando sin uso sus funcionalidades típicas de piping mediante las cuales se realizan llamadas constantes a funciones nativas de la aplicación de escritorio.
+La única excepción es la ventana de activación de un equipo nuevo (`ventanaActivacion.html`), que se comunica con Electron antes de que arranque el backend.
 
 ### Electron
 Define al wrapper que levanta el front y back en una aplicación de escritorio.
@@ -9,7 +10,12 @@ Define al wrapper que levanta el front y back en una aplicación de escritorio.
 - `main.ts`: entrada principal donde se levanta el server backend y la interfaz gráfica frontend.
 - `window.ts`: funciones para levantar la interfaz gráfica frontend y gestionar las ventanas de la app de escritorio.
 - `server.ts`: funciones para levantar el servidor backend.
+- `configuracion.ts`: primera configuración del equipo (`cap-config.json`) y carga de los secretos de `secrets.json`.
+- `migraciones.ts`: aplica las migraciones de Prisma sobre la base de la instalación.
+- `logger.ts`: logs en `cap.log`.
 - `ventanaCarga.html`: pantalla de carga para inicialización de la app.
+- `web.ts`: dirección del sistema web que configura los equipos nuevos.
+- `ventanaActivacion.html` y `preloadActivacion.cjs`: ventana para configurar un equipo nuevo iniciando sesión contra la web.
 
 ### Backend
 Define la API del sistema, con los endpoints que se utilizan.
@@ -28,6 +34,11 @@ Define la API del sistema, con los endpoints que se utilizan.
     - `validations/`: validaciones de formato de Zod de las entidades a partir de esquemas, para comprobar que una request ha llegado con el formato correcto.
     - `types/`: tipos de datos + tipos de datos globales (`express.d`). No confundir con DTOs.
     - `errors/`: errores custom que heredan de `base.error`, arrojados en un service e interceptados por `errorHandler.middleware` cuando se incumple una regla de negocio. Por ejemplo, `throw new ErrorDniDuplicado()` en un service.
+        - `db/`: capa de escritura de la base local (`escribir()`, `enCola()`, ejecutores de Prisma y de PowerSync, ids determinísticos).
+    - `sync/`: conexión con PowerSync (token, conector, esquema y estado de sincronización).
+    - `rules/`: reglas de negocio puras, sin acceso a la base, que usan los services.
+    - `jobs/`, `listeners/` y `events/`: tareas periódicas y avisos entre módulos (por ejemplo, la reposición de claves de respaldo y los resultados por categoría al cambiar la clasificación).
+    - `utils/`: funciones auxiliares (claves de respaldo, ejecución de la fusión de personas).
 
 ### Frontend
 Define la interfaz gráfica con la que el usuario interactúa y llama a los endpoints de la API.
@@ -44,5 +55,5 @@ Define la interfaz gráfica con la que el usuario interactúa y llama a los endp
     - `services`: funciones para hacer requests a los endpoints de una API, entre las que se encuentra la de este sistema.
     - `types/`: definición de tipos de TypeScript utilizados en los componentes. Para nuestra API, es un calco de lo que esta devuelve en el DTO.
     - `schemas`: esquemas de validación de zod, para registrar formularios en la app.
-
-Varias pantallas utilizan archivos de datos de prueba `*Mock.ts` mientras se realiza la integración con la API.
+    - `hooks/`: hooks de React reutilizables (por ejemplo, el estado de sincronización o la paginación de las tablas).
+    - `utils/`: funciones auxiliares sin componentes (por ejemplo, la lectura del Excel de resultados).

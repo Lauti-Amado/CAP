@@ -16,17 +16,20 @@ Las pantallas siempre leen y escriben en la base local. La sincronización con l
 |---|---|---|---|---|
 | Entrega de kits | El día pactado antes de la carrera. Al buscar un DNI o tocar "Dar kit" en la lista, se lee lo ya descargado. | Corredores inscriptos, estado de pago de la inscripción, apto médico, carrera, productos adquiridos. | Al entregar cada kit, apenas haya conexión (*1). | Entrega de kit, dorsal asignado y cambio de estado de la inscripción a Confirmada. Si el corredor llegó sin pago o sin apto médico: el pago registrado en el lugar (compra y comprobante) y el apto médico cargado. |
 | Lista de inscripciones | El día pactado antes de la carrera. | Inscripciones y datos de los corredores. | No se envían datos. | Ninguno. |
-| Nuevas inscripciones | El día pactado antes de la carrera. | Carrera, distancias con precio, productos, corredores existentes (para no duplicar por DNI). | Al terminar de crear una inscripción correctamente (desde cualquiera de los 3 botones). | Persona, corredor, contacto de emergencia, apto médico (si se requiere), compra presencial y su comprobante y productos (si la persona lo quiere) si no existían y la inscripción. |
-| Clasificación manual | El día anterior a la carrera como mínimo. | Entregas de kits actualizadas, dorsales y datos de los corredores. | Apenas se registra cada puesto, si hay conexión. Obligatorio al terminar la carrera. | Puesto general, tiempo y estado de cada corredor. |
+| Nuevas inscripciones | El día pactado antes de la carrera. | Carrera, distancias con precio, productos, corredores existentes (para no duplicar por DNI). | Al terminar de crear una inscripción correctamente (desde cualquiera de los 3 botones). | Persona, corredor, contacto de emergencia, apto médico (obligatorio desde 10 km, opcional en las menores), compra presencial y su comprobante y productos (si la persona lo quiere) si no existían y la inscripción. |
+| Clasificación manual | El día anterior a la carrera como mínimo. | Entregas de kits actualizadas, dorsales y datos de los corredores. | Apenas se registra cada puesto, si hay conexión. Obligatorio al terminar la carrera. | Puesto general, tiempo y estado de cada corredor. También los puestos y tiempos importados desde Excel. |
 | Clasificación en tiempo real | El día anterior a la carrera como mínimo. | Entregas de kits actualizadas, dorsales y chips asociados, datos de los corredores. | Apenas se registra cada llegada, si hay conexión. Obligatorio al terminar la carrera. | Puesto general, tiempo y estado de cada corredor, con los datos de los chips. |
-| Inicio y fin de carrera | Automáticamente, previo a la carrera, consulta la carrera y su estado. | Carrera y su estado. | Al iniciar la carrera (el administrador toca "Iniciar carrera") y al finalizarla. | Estado de la carrera y hora real de inicio y de fin. Al finalizar, los corredores sin llegada pasan a "No finalizó". |
+| Inicio y fin de carrera | Automáticamente, previo a la carrera, consulta la carrera y su estado. | Carrera y su estado. | Al iniciar la carrera y al finalizarla (solo el administrador puede hacer las dos cosas). | Estado de la carrera y hora real de inicio y de fin. Al finalizar, los corredores sin llegada pasan a "No finalizó". |
 | Resultados | No recibe datos: usa todos los datos locales. | Ninguno. | Al terminar la carrera. Si no hay internet, el día posterior apenas haya conexión. Después, cada vez que se modifica la clasificación. | Resultados finales y sus modificaciones posteriores. |
 | Grand Prix | Se actualiza en segundo plano cuando hay internet, sin un momento específico. | Datos del campeonato anual, afiliaciones y resultados de las demás carreras. | Solo al usar el botón "Recalcular puntos". | Puntos totales por corredor, acumulados en todas las carreras en las que participó en el período. |
 | RFID | De la base web: nada. Del hardware: dorsal asociado al chip y lecturas del chip. | Lecturas del chip. | Al terminar la clasificación de cada persona, si es posible. | Lecturas, tiempos y demás datos registrados. |
 | Categorías | Nada. | Ninguno. | Al crear o modificar una categoría, si es posible. | Categoría y sus criterios. |
-| Certificados | Una vez finalizada la carrera, se consultan los datos en el momento para verificar su veracidad. | Datos del corredor y la carrera: nombre, carrera, fecha y tiempo. | Al intentar enviar el mail. | Estado de envío del certificado (se pudo enviar o no). |
-| Claves de respaldo | Antes del evento, con la sincronización inicial. | Hash y estado de las claves de las cuentas de Clasificador (y su valor cifrado, solo el Administrador) | Apenas se conecte a internet. | Estado de cada clave (disponible, utilizada, invalidada) y quién la usó. |
+| Certificados | No consulta la web: usa los resultados locales de la carrera finalizada y la plantilla activa (que el Administrador descarga). Solo el Administrador los envía. | Plantillas de certificado y estado de envío de cada certificado. | Al intentar enviar el mail (con el certificado en PDF adjunto). | Estado de envío del certificado (se pudo enviar o quedó en cola). |
+| Claves de respaldo | Antes del evento, con la sincronización inicial. | Hash y estado de las claves de las cuentas de Clasificador (y su valor cifrado, solo el Administrador) | Apenas se conecte a internet. | Estado de cada clave (disponible, utilizada, invalidada), quién la usó y las claves nuevas: las que se reponen solas antes de una carrera y las que regenera el Administrador. |
 | Usuarios y roles | Antes del evento, junto con la sincronización inicial. | Usuarios del personal, sus roles y el hash de contraseña (para iniciar sesión sin conexión). | Cuando un administrador cambia los roles de un usuario. | Roles asignados. |
+| Trazabilidad | El Administrador descarga el historial de todos los equipos; el Clasificador no lo descarga. | Historial de modificaciones manuales. | En la misma operación que cada cambio manual (no se puede enviar uno sin el otro). | Una fila por campo modificado, con usuario, fecha y hora, valor anterior y nuevo. |
+| Personas duplicadas | Al terminar cada sincronización se revisa si llegaron DNI repetidos. | Las Personas de la web. | Cuando el Administrador fusiona un duplicado desde su pantalla. | Las referencias repuntadas a la Persona canónica y la eliminación de la duplicada. |
+| Dorsales y plantillas | Con la sincronización inicial. | Inventario de dorsales con sus chips y plantillas de certificado. | Al crearlos o modificarlos (solo el Administrador crea dorsales y plantillas). | Dorsales, chips vinculados y plantillas. |
 
 (*1) "De ser posible" significa: si hay conexión se envía en el momento. Si no, queda en la cola local y se envía al recuperarla.
 
@@ -47,7 +50,7 @@ Información que debe estar disponible localmente antes de comenzar el evento.
 | Entrega de kits, lista de inscripciones y nuevas inscripciones | El día pactado antes de la carrera. |
 | Clasificación manual y en tiempo real | El día anterior a la carrera como mínimo. |
 | Usuarios y roles | Antes del evento, para poder iniciar sesión sin conexión. |
-| Certificados | Una vez finalizada la carrera, se necesitan los datos en el momento. |
+| Plantillas de certificado | Antes del evento, en el equipo del Administrador, para poder enviar los certificados al terminar. |
 | Claves de respaldo | Antes del evento, con la sincronización inicial. |
 
 ## Sincronización durante la carrera
@@ -74,7 +77,9 @@ La sincronización se considera completa cuando no quedan operaciones pendientes
 ## Conflictos
 #### ¿Qué sucede si un dato fue modificado tanto en la base local como en la central?
 ---
-No puede ser posible: Cuando la carrera entra en un estado específico, el sistema web deja de permitir a los usuarios (corredores) cambiar sus datos e inscribirse. Solo pueden visualizar la información de la organización y las carreras (actual, previas y futuras), sin modificar ningún registro.
+En general no ocurre: cuando la carrera entra en `Entrega_kits`, el sistema web deja de permitir a los corredores cambiar sus datos e inscribirse. Quedan dos casos conocidos:
+- **Dos Personas con el mismo DNI** (alguien se registró en la web después de la última descarga, o dos equipos sin conexión dieron de alta el mismo DNI): ver `integracion/fusion-persona-dni-web.md`.
+- **Una compra web confirmada en el lugar** (decisión [11]): la web puede pisarla al sincronizar; la política está en `restricciones-locales.md`.
 
 ## Reintentos
 Si se intenta enviar información y no hay conexión o falla la operación, la información queda lista para enviarse y almacenada de forma local hasta recuperar la conectividad.
