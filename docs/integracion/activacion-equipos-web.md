@@ -57,4 +57,4 @@ La app espera la respuesta hasta 15 segundos.
   `$env:CAP_URL_ACTIVACION = "http://127.0.0.1:4010/api/dispositivos/activar"; & "$env:LOCALAPPDATA\Programs\sistema-clasificacion-cap\CAP.exe"`
 
 ## Pendiente
-- La dirección definitiva de la web, para `electron/web.ts`.
+- La dirección definitiva de la web, para `electron/web.ts`. Depende de que la web esté publicada en su dominio de producción (que no cambie entre deploys) con este endpoint implementado. Hasta entonces, los equipos se configuran con un archivo.
