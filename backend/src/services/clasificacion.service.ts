@@ -334,29 +334,28 @@ export async function registrarResultado(
     return dto;
 }
 
-// Importación masiva de resultados/tiempos desde Excel (por DNI/Dorsal o por posición->puesto)
+// Importación masiva de resultados/tiempos desde Excel (por DNI/Dorsal o por posición->puesto).
+// Mismo patrón que registrarResultado: leer, decidir y escribir todo junto en la cola, con trazabilidad.
+// Si una fila no es válida no se escribe ninguna.
 export async function importarResultados(
     carreraId: string,
-    datos: ImportarResultados
+    datos: ImportarResultados,
+    usuarioId: string,
+    ahora: Date = new Date()
 ): Promise<{ importados: number }> {
+    // Fuera de la cola: crea las clasificaciones "Pendiente" que falten (sincronizarPendientes usa su propia cola)
     const carrera = await carreraConClasificaciones(carreraId);
     if (!reglas.carreraAdmiteClasificacion(carrera.estado)) {
         throw new ErrorReglaDeNegocio("La carrera no está en curso ni finalizada.");
     }
 
-    const importados = await prisma.$transaction(async (tx) => {
-        const clasificaciones = await tx.clasificacion.findMany({
+    const importados = await enCola(async () => {
+        const clasificaciones = await prisma.clasificacion.findMany({
             where: deCarrera(carreraId),
             select: {
                 id: true,
                 estado: true,
-                resultado: {
-                    select: {
-                        puestoGeneral: true,
-                        tiempoLlegada: true,
-                        estado: true,
-                    },
-                },
+                resultado: { select: { id: true, puestoGeneral: true, tiempoLlegada: true, estado: true } },
                 inscripcion: {
                     select: {
                         estado: true,
@@ -381,33 +380,55 @@ export async function importarResultados(
         }));
 
         const plan = reglas.planificarImportacionResultados(paraImportar, datos.filas, datos.distancia);
-        if (!plan.ok) {
-            throw new ErrorReglaDeNegocio(plan.motivo);
-        }
+        if (!plan.ok) throw new ErrorReglaDeNegocio(plan.motivo);
 
-        for (const op of plan.operaciones) {
-            await tx.resultado.upsert({
-                where: { clasificacionId: op.clasificacionId },
-                create: {
-                    clasificacionId: op.clasificacionId,
-                    puestoGeneral: op.puestoGeneral,
-                    tiempoLlegada: op.tiempoLlegada,
-                    estado: op.estadoResultado,
-                },
-                update: {
-                    puestoGeneral: op.puestoGeneral,
-                    tiempoLlegada: op.tiempoLlegada,
-                    estado: op.estadoResultado,
-                },
-            });
-            await tx.clasificacion.update({
-                where: { id: op.clasificacionId },
-                data: { estado: "Finalizo" },
-            });
-        }
+        const porId = new Map(clasificaciones.map((c) => [c.id, c]));
+        await escribir(async (ejecutor) => {
+            for (const op of plan.operaciones) {
+                const { estado, resultado } = porId.get(op.clasificacionId)!;
+                const valores = { puestoGeneral: op.puestoGeneral, tiempoLlegada: op.tiempoLlegada, estado: op.estadoResultado };
+
+                // Una sola fila por clasificación (unique clasificacionId): se decide con lo leído antes de escribir
+                let resultadoId: string;
+                if (resultado) {
+                    resultadoId = resultado.id;
+                    await actualizarFila(ejecutor, "Resultado", resultadoId, valores, { ahora });
+                } else {
+                    const id = idDeterministico("Resultado", op.clasificacionId);
+                    resultadoId = String((await insertar(ejecutor, "Resultado", { id, clasificacionId: op.clasificacionId, ...valores }, { ahora })).id);
+                }
+                if (estado !== "Finalizo") {
+                    await actualizarFila(ejecutor, "Clasificacion", op.clasificacionId, { estado: "Finalizo" }, { ahora });
+                }
+
+                // Trazabilidad: solo quedan los campos que cambiaron
+                await registrarModificacion(ejecutor, {
+                    usuarioId,
+                    carreraId,
+                    entidad: "Resultado",
+                    entidadId: resultadoId,
+                    accion: resultado ? "Modificacion" : "Creacion",
+                    cambios: [
+                        { campo: "tiempoLlegada", anterior: resultado?.tiempoLlegada, nuevo: op.tiempoLlegada },
+                        { campo: "puestoGeneral", anterior: resultado?.puestoGeneral, nuevo: op.puestoGeneral },
+                        { campo: "estado", anterior: resultado?.estado, nuevo: op.estadoResultado },
+                    ],
+                    ahora,
+                });
+                await registrarModificacion(ejecutor, {
+                    usuarioId,
+                    carreraId,
+                    entidad: "Clasificacion",
+                    entidadId: op.clasificacionId,
+                    accion: "Modificacion",
+                    cambios: [{ campo: "estado", anterior: estado, nuevo: "Finalizo" }],
+                    ahora,
+                });
+            }
+        });
 
         return plan.operaciones.length;
-    }, { timeout: 30_000 });
+    });
 
     notificarClasificacionActualizada({ carreraId });
     return { importados };

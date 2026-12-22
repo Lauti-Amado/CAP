@@ -9,6 +9,7 @@ export async function recorrerCarrera(): Promise<void> {
     const entregas = await import("../../src/services/entregaKit.service.js");
     const estado = await import("../../src/services/carreraEstado.service.js");
     const clasificacion = await import("../../src/services/clasificacion.service.js");
+    const { idDeterministico } = await import("../../src/db/ids.js");
 
     await sembrar();
     const admin = await prisma.usuario.findUniqueOrThrow({ where: { email: "admin@cap.test" } });
@@ -67,6 +68,49 @@ export async function recorrerCarrera(): Promise<void> {
     const descalificado = await clasificacion.cambiarEstado(cLucas, "Descalificado", admin.id);
     assert.equal(descalificado.estado, "Descalificado");
     await assert.rejects(() => clasificacion.registrarResultado(cLucas, { puestoGeneral: 1, tiempoLlegada: 1_400_000 } as never, admin.id, ahora), /descalificado/);
+
+    // ---- Importación desde Excel: misma capa de escritura y trazabilidad que la carga manual ----
+    const importar = (filas: object[]) => clasificacion.importarResultados(villera.id, { filas } as never, admin.id, ahora);
+
+    // Corrige un resultado existente
+    assert.deepEqual(await importar([{ filaNumero: 2, dni: "22222222", puesto: 1, tiempoLlegada: 1_250_000 }]), { importados: 1 });
+    const resultadoBianca = await prisma.resultado.findUniqueOrThrow({ where: { clasificacionId: cBianca } });
+    assert.equal(resultadoBianca.puestoGeneral, 1);
+    assert.equal(resultadoBianca.tiempoLlegada, 1_250_000);
+    assert.equal(await prisma.resultado.count({ where: { clasificacionId: cBianca } }), 1, "no duplica el resultado");
+    assert.equal(await prisma.registroModificacion.count({
+        where: { entidadId: resultadoBianca.id, accion: "Modificacion", campo: "puestoGeneral", valorAnterior: "2", valorNuevo: "1" },
+    }), 1);
+
+    // Crea el resultado de un corredor que todavía no tenía, con el id determinístico
+    const pendiente = await prisma.clasificacion.findFirst({
+        where: { estado: "Pendiente", inscripcion: { idCarrera: villera.id } },
+        select: { id: true, inscripcion: { select: { idDistancia: true, corredor: { select: { persona: { select: { dni: true } } } } } } },
+    });
+    assert.ok(pendiente, "el seed deja corredores con kit y sin resultado");
+    const deSuDistancia = { inscripcion: { idCarrera: villera.id, idDistancia: pendiente.inscripcion.idDistancia } };
+    const total = await prisma.clasificacion.count({ where: deSuDistancia });
+    const usados = new Set((await prisma.resultado.findMany({ where: { clasificacion: deSuDistancia }, select: { puestoGeneral: true } })).map((r) => r.puestoGeneral));
+    const puestoLibre = Array.from({ length: total }, (_, i) => i + 1).find((p) => !usados.has(p));
+    assert.ok(puestoLibre, "queda un puesto libre en su distancia");
+
+    const dniPendiente = pendiente.inscripcion.corredor.persona.dni;
+    assert.deepEqual(await importar([{ filaNumero: 2, dni: dniPendiente, puesto: puestoLibre, tiempoLlegada: 1_500_000 }]), { importados: 1 });
+    const creado = await prisma.resultado.findUniqueOrThrow({ where: { clasificacionId: pendiente.id } });
+    assert.equal(creado.id, idDeterministico("Resultado", pendiente.id));
+    assert.equal((await prisma.clasificacion.findUniqueOrThrow({ where: { id: pendiente.id } })).estado, "Finalizo");
+    assert.equal(await prisma.registroModificacion.count({ where: { entidadId: creado.id, accion: "Creacion" } }), 3);
+    assert.equal(await prisma.registroModificacion.count({ where: { entidadId: pendiente.id, campo: "estado", valorNuevo: "Finalizo" } }), 1);
+
+    // Una fila inválida (corredor descalificado) no deja escrita ninguna otra
+    await assert.rejects(
+        () => importar([
+            { filaNumero: 2, dni: "22222222", puesto: 1, tiempoLlegada: 1_260_000 },
+            { filaNumero: 3, dni: "33333333", tiempoLlegada: 1_700_000 },
+        ]),
+        /descalificado/,
+    );
+    assert.equal((await prisma.resultado.findUniqueOrThrow({ where: { clasificacionId: cBianca } })).tiempoLlegada, 1_250_000);
 
     // La trazabilidad quedó en la misma transacción que cada cambio
     assert.ok((await prisma.registroModificacion.count({ where: { entidadId: cLucas, campo: "estado" } })) >= 1);

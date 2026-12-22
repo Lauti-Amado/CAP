@@ -45,6 +45,6 @@ export async function putResultado(req: Request, res: Response) {
 }
 
 export async function postImportar(req: Request, res: Response) {
-    const resultado = await clasificacionService.importarResultados(req.params.id as string, req.body);
+    const resultado = await clasificacionService.importarResultados(req.params.id as string, req.body, req.usuario!.id);
     return res.json(resultado);
 }
