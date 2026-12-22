@@ -37,6 +37,7 @@
     "files": [
       "dist-electron/**/*",
       "electron/**/*.html",
+      "electron/**/*.cjs",
       "frontend/dist/**/*",
       "backend/dist/**/*",
       "backend/package.json",
