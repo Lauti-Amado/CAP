@@ -17,15 +17,16 @@ export async function recorrerOleada2(): Promise<void> {
 
     // Plantillas de certificado
     const estilo = { colorPrimario: "#111111", colorSecundario: "#222222", colorFondo: "#ffffff", fuente: "Arial" };
-    const sembrada = (await plantillas.listar())[0]!; // el seed deja una activa
-    assert.equal(sembrada.activa, true);
+    // El seed no crea plantillas: la primera que se crea queda activa
+    const inicial = await plantillas.crear({ ...estilo, nombre: "Inicial" } as never);
+    assert.equal(inicial.activa, true);
     const segunda = await plantillas.crear({ ...estilo, nombre: "Segunda" } as never);
     assert.equal(segunda.activa, false); // ya había una activa
     const activada = await plantillas.activar(segunda.id);
     assert.equal(activada.activa, true);
     assert.equal((await plantillas.listar()).filter((p) => p.activa).length, 1);
     await assert.rejects(() => plantillas.eliminar(segunda.id), ErrorReglaDeNegocio); // en uso
-    await plantillas.eliminar(sembrada.id);
+    await plantillas.eliminar(inicial.id);
     await assert.rejects(() => plantillas.eliminar(segunda.id), ErrorReglaDeNegocio); // en uso y última
 
     // Resultados por categoría (carrera finalizada del seed)
