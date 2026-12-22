@@ -19,6 +19,7 @@
     "build:electron": "tsc",
     "build": "npm run build:backend && npm run build:frontend && npm run build:electron",
     "config:exportar": "node --env-file=backend/.env scripts/exportarConfiguracion.mjs",
+    "activacion:prueba": "node --env-file=backend/.env scripts/activacionDePrueba.mjs",
     "build:dependencias": "node scripts/dependenciasProduccion.mjs",
     "dist": "npm run build && npm run rebuild:electron && npm run build:dependencias && electron-builder --win nsis && npm run rebuild:node"
   },
@@ -37,6 +38,7 @@
     "files": [
       "dist-electron/**/*",
       "electron/**/*.html",
+      "electron/**/*.cjs",
       "frontend/dist/**/*",
       "backend/dist/**/*",
       "backend/package.json",
