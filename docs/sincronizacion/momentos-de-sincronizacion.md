@@ -17,7 +17,7 @@ Las pantallas siempre leen y escriben en la base local. La sincronización con l
 | Entrega de kits | El día pactado antes de la carrera. Al buscar un DNI o tocar "Dar kit" en la lista, se lee lo ya descargado. | Corredores inscriptos, estado de pago de la inscripción, apto médico, carrera, productos adquiridos. | Al entregar cada kit, apenas haya conexión (*1). | Entrega de kit, dorsal asignado y cambio de estado de la inscripción a Confirmada. Si el corredor llegó sin pago o sin apto médico: el pago registrado en el lugar (compra y comprobante) y el apto médico cargado. |
 | Lista de inscripciones | El día pactado antes de la carrera. | Inscripciones y datos de los corredores. | No se envían datos. | Ninguno. |
 | Nuevas inscripciones | El día pactado antes de la carrera. | Carrera, distancias con precio, productos, corredores existentes (para no duplicar por DNI). | Al terminar de crear una inscripción correctamente (desde cualquiera de los 3 botones). | Persona, corredor, contacto de emergencia, apto médico (si se requiere), compra presencial y su comprobante y productos (si la persona lo quiere) si no existían y la inscripción. |
-| Clasificación manual | El día anterior a la carrera como mínimo. | Entregas de kits actualizadas, dorsales y datos de los corredores. | Apenas se registra cada puesto, si hay conexión. Obligatorio al terminar la carrera. | Puesto general, tiempo y estado de cada corredor. |
+| Clasificación manual | El día anterior a la carrera como mínimo. | Entregas de kits actualizadas, dorsales y datos de los corredores. | Apenas se registra cada puesto, si hay conexión. Obligatorio al terminar la carrera. | Puesto general, tiempo y estado de cada corredor. También los puestos y tiempos importados desde Excel. |
 | Clasificación en tiempo real | El día anterior a la carrera como mínimo. | Entregas de kits actualizadas, dorsales y chips asociados, datos de los corredores. | Apenas se registra cada llegada, si hay conexión. Obligatorio al terminar la carrera. | Puesto general, tiempo y estado de cada corredor, con los datos de los chips. |
 | Inicio y fin de carrera | Automáticamente, previo a la carrera, consulta la carrera y su estado. | Carrera y su estado. | Al iniciar la carrera (el administrador toca "Iniciar carrera") y al finalizarla. | Estado de la carrera y hora real de inicio y de fin. Al finalizar, los corredores sin llegada pasan a "No finalizó". |
 | Resultados | No recibe datos: usa todos los datos locales. | Ninguno. | Al terminar la carrera. Si no hay internet, el día posterior apenas haya conexión. Después, cada vez que se modifica la clasificación. | Resultados finales y sus modificaciones posteriores. |
@@ -74,7 +74,9 @@ La sincronización se considera completa cuando no quedan operaciones pendientes
 ## Conflictos
 #### ¿Qué sucede si un dato fue modificado tanto en la base local como en la central?
 ---
-No puede ser posible: Cuando la carrera entra en un estado específico, el sistema web deja de permitir a los usuarios (corredores) cambiar sus datos e inscribirse. Solo pueden visualizar la información de la organización y las carreras (actual, previas y futuras), sin modificar ningún registro.
+En general no ocurre: cuando la carrera entra en `Entrega_kits`, el sistema web deja de permitir a los corredores cambiar sus datos e inscribirse. Quedan dos casos conocidos:
+- **Dos Personas con el mismo DNI** (alguien se registró en la web después de la última descarga, o dos equipos sin conexión dieron de alta el mismo DNI): ver `integracion/fusion-persona-dni-web.md`.
+- **Una compra web confirmada en el lugar** (decisión [11]): la web puede pisarla al sincronizar; la política está en `restricciones-locales.md`.
 
 ## Reintentos
 Si se intenta enviar información y no hay conexión o falla la operación, la información queda lista para enviarse y almacenada de forma local hasta recuperar la conectividad.

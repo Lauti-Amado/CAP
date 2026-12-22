@@ -5,4 +5,4 @@ El sistema utiliza la arquitectura clásica cliente servidor de una **Single Pag
 
 - **Backend:** API desarrollada con Node.js, Express y TypeScript. Para validaciones Zod, JWT y bcrypt.
 
-- **Base de datos:** Prisma ORM con esquema configurado para SQLite, que se utilizara para el funcionamiento offline durante las carreras.
+- **Base de datos:** SQLite local, leída con Prisma ORM, para funcionar sin conexión durante las carreras. Se sincroniza con la base del sistema web mediante PowerSync (decisiones [03] y [08]).
