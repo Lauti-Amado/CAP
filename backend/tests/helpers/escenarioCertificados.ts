@@ -84,11 +84,19 @@ export async function recorrerCertificados(): Promise<void> {
         modo = "ok";
         assert.deepEqual(await certificados.reintentarPendientes(villera.id), { enviados: 1, pendientes: 0 });
         assert.equal(enviados.length, 1);
-        const cuerpo = enviados[0] as { to: { email: string }[]; templateId: number; params: Record<string, unknown> };
+        const cuerpo = enviados[0] as {
+            to: { email: string }[];
+            templateId: number;
+            params: Record<string, unknown>;
+            attachment: { name: string; content: string }[];
+        };
         assert.equal(cuerpo.to[0].email, "corredor@cap.test");
         assert.equal(cuerpo.templateId, 7);
         assert.equal(cuerpo.params.puesto, 1);
         assert.equal(cuerpo.params.tiempo, "00:21:34");
+        assert.equal(cuerpo.attachment.length, 1, "el certificado va adjunto");
+        assert.match(cuerpo.attachment[0].name, /^Certificado_Maratón_Villera_.+\.pdf$/);
+        assert.equal(Buffer.from(cuerpo.attachment[0].content, "base64").subarray(0, 5).toString(), "%PDF-");
         assert.equal(await prisma.certificadoCarrera.count({ where: { inscripcionId: bianca.id, enviado: true } }), 1);
 
         // Solo se envía una vez

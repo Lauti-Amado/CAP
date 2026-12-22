@@ -7,7 +7,8 @@ import { ErrorReglaDeNegocio } from "../errors/errorReglaDeNegocio.error";
 import { inscripcionCertificadoInclude, toCandidatoCertificadoDto, type CandidatoCertificadoDTO, type InscripcionCertificado, type ResultadoEnvioCertificadoDTO, type ResultadoReintentoDTO,} from "../dtos/certificado.dto";
 import * as reglas from "../rules/certificado.rules";
 import { enviarEmailConPlantilla, ErrorEmailNoDisponible, leerConfiguracionBrevo } from "./email.service";
-import { obtenerParametrosEstiloActivo } from "./plantillaCertificado.service";
+import { obtenerActiva, obtenerParametrosEstiloActivo } from "./plantillaCertificado.service";
+import { generarCertificadoPdf, nombreArchivoCertificado, PLANTILLA_POR_DEFECTO, type DatosCertificado } from "./certificadoPdf.service";
 
 const LIMITE_CANDIDATOS = 20;
 
@@ -98,6 +99,15 @@ export async function enviarCertificado(inscripcionId: string): Promise<Resultad
         const { plantillaCertificadoId } = leerConfiguracionBrevo();
         const { persona } = inscripcion.corredor;
         const nombre = `${persona.nombre} ${persona.apellido}`;
+        const datos: DatosCertificado = {
+            nombre,
+            carrera: inscripcion.distanciaCarrera.carrera.nombre,
+            distancia: `${inscripcion.distanciaCarrera.distancia.kilometraje} km`,
+            puesto: `${resultado.puestoGeneral}°`,
+            tiempo: reglas.formatearTiempo(resultado.tiempoLlegada) ?? "-",
+        };
+        // El PDF se arma con la plantilla en uso; si no hay ninguna, con el diseño por defecto
+        const pdf = await generarCertificadoPdf((await obtenerActiva()) ?? PLANTILLA_POR_DEFECTO, datos);
 
         try {
             await enviarEmailConPlantilla({
@@ -105,12 +115,10 @@ export async function enviarCertificado(inscripcionId: string): Promise<Resultad
                 plantillaId: plantillaCertificadoId,
                 parametros: {
                     ...(await obtenerParametrosEstiloActivo()),
-                    nombre,
-                    carrera: inscripcion.distanciaCarrera.carrera.nombre,
-                    distancia: `${inscripcion.distanciaCarrera.distancia.kilometraje} km`,
+                    ...datos,
                     puesto: resultado.puestoGeneral,
-                    tiempo: reglas.formatearTiempo(resultado.tiempoLlegada) ?? "-",
                 },
+                adjuntos: [{ nombre: nombreArchivoCertificado(datos), contenido: pdf }],
             });
         } catch (error) {
             if (!(error instanceof ErrorEmailNoDisponible)) throw error;
