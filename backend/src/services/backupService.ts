@@ -111,9 +111,10 @@ export async function generarBackupExcel(carreraId: string): Promise<string | nu
       fs.mkdirSync(dirAbsoluta, { recursive: true });
     }
 
-    // 5. Generar archivo con marca de tiempo exacta de la clasificación
-    const fechaTimestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const nombreArchivo = `clasificacion_${carrera.nombre.replace(/\s+/g, '_')}_${fechaTimestamp}.xlsx`;
+    // 5. Generar archivo con la hora local de la clasificación (AAAA-MM-DD_HH-MM-SS)
+    const fechaLocal = new Date().toLocaleString('sv-SE').replace(' ', '_').replace(/:/g, '-');
+    const nombreCarrera = carrera.nombre.replace(/[<>:"/\\|?*]/g, '-').replace(/\s+/g, '_');
+    const nombreArchivo = `clasificacion_${nombreCarrera}_${fechaLocal}.xlsx`;
     const rutaCompleta = path.join(dirAbsoluta, nombreArchivo);
 
     XLSX.writeFile(workbook, rutaCompleta);
