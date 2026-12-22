@@ -43,3 +43,16 @@ Antes de entregar un instalador hay que probarlo en un Windows 10 y un Windows 1
 5. Abrir la app dos veces: la segunda trae la ventana al frente.
 6. Cerrar la ventana: no debe quedar ningún proceso `CAP.exe` en el Administrador de tareas.
 7. Ejecutar el instalador otra vez con la app cerrada: no pide la configuración y los datos siguen.
+
+## REPARTIR UNA VERSIÓN
+Recién cuando la versión se va a instalar en las notebooks del CAP:
+
+1. Con todo mergeado en `develop`, subir el número de versión. El comando actualiza `package.json` y `package-lock.json`, hace el commit y crea la etiqueta:
+   - `npm version patch -m "chore(release): %s"` para correcciones (`1.0.0` → `1.0.1`).
+   - `npm version minor -m "chore(release): %s"` para funcionalidades nuevas (`1.0.0` → `1.1.0`).
+2. `git push --follow-tags` para subir el commit y la etiqueta.
+3. `npm run dist` y probar el instalador en Windows 10 y 11 (ver arriba).
+4. Subir el `.exe` a una *Release* de GitHub con esa etiqueta. **Nunca** subir `cap-config.json`.
+5. Llevar el `.exe` y `cap-config.json` a cada notebook en un pendrive, y borrar `cap-config.json` del pendrive al terminar.
+
+Copiado desde un pendrive, Windows no muestra el aviso *Windows protegió su PC*. Si el `.exe` se descargó de internet, se puede quitar el aviso antes de instalar: clic derecho → *Propiedades* → tildar *Desbloquear*.
