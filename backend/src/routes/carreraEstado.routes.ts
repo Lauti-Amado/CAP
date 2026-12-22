@@ -7,11 +7,13 @@ import { idParamSchema } from "../validations/id.validations";
 
 const router = Router();
 
-// Solo el administrador da inicio a la carrera
+// Solo el administrador da inicio y fin a la carrera
+const soloAdmin = [authenticate, authorize("Administrador")];
+
 router.post("/carreras/:id/iniciar",
-    authenticate, authorize("Administrador"), validateParams(idParamSchema), carreraEstadoController.iniciar);
+    ...soloAdmin, validateParams(idParamSchema), carreraEstadoController.iniciar);
 
 router.post("/carreras/:id/finalizar",
-    authenticate, authorize("Administrador", "Clasificador"), validateParams(idParamSchema), carreraEstadoController.finalizar);
+    ...soloAdmin, validateParams(idParamSchema), carreraEstadoController.finalizar);
 
 export default router;
