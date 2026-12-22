@@ -34,7 +34,7 @@ Todo vive en la carpeta de datos del usuario, `%APPDATA%\sistema-clasificacion-c
 | `logs\cap.log` | Logs (`electron-log`, máximo 5 MB) |
 
 - Los respaldos se guardan en `Documentos\CAP\backups`.
-- `JWT_SECRET` se genera aleatorio en el primer arranque y persiste. Debe coincidir con el del sistema web, según `04-usar-auth-cookies`.
+- `JWT_SECRET` se genera aleatorio en el primer arranque y persiste. Es propio de cada instalación: solo firma la sesión local (ver `04-usar-auth-cookies`).
 - `CLAVES_RESPALDO_SECRET` **no se genera**: debe ser idéntico al de la web y al de todas las estaciones (ver `integracion/claves-respaldo-web.md`).
 - **Primera configuración** (`electron/configuracion.ts`): si falta `CLAVES_RESPALDO_SECRET`, la app pide el archivo `cap-config.json` antes de arrancar el backend, lo valida y guarda los valores en `secrets.json`. Se genera con `npm run config:exportar` y es el mismo para todos los equipos. Alternativas descartadas: incluir los secretos en el instalador (los tendría cualquiera que reciba el `.exe`) y generar uno por equipo (las claves de respaldo no servirían en los demás).
 
