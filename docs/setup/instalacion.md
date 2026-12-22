@@ -23,9 +23,11 @@ Estando en el directorio root (`CAP/`), en Windows:
 Si `electron-builder` falla, ejecutar `npm run rebuild:node` para que `npm run dev:backend` siga funcionando.
 
 ## CONFIGURAR UN EQUIPO NUEVO
-`npm run config:exportar`: genera `cap-config.json` en el directorio root con los valores de `backend/.env` que necesita cada equipo (`CLAVES_RESPALDO_SECRET` y, si están cargados, Brevo y PowerSync).
+La primera vez que se abre la app instalada, pide iniciar sesión con una cuenta de Administrador del sistema web (necesita internet). La web devuelve la configuración del equipo y no se vuelve a pedir (`integracion/activacion-equipos-web.md`).
 
-La primera vez que se abre la app instalada, pide ese archivo. Hay que usar **el mismo** en todos los equipos y borrarlo del pendrive al terminar. Contiene secretos: no se sube al repositorio.
+Sin internet, se puede usar un archivo: `npm run config:exportar` genera `cap-config.json` en el directorio root con los valores de `backend/.env`, y en la ventana se elige "Usar un archivo de configuración". Contiene secretos: no se sube al repositorio y se borra del pendrive al terminar.
+
+`npm run activacion:prueba`: simula la web en este equipo, para probar la activación antes de que exista el endpoint real.
 
 ## ACTUALIZAR Y DESINSTALAR
 - **Aviso de Windows:** el instalador no está firmado. Si se descargó de internet, Windows muestra *Windows protegió su PC*: *Más información* → *Ejecutar de todas formas*.
@@ -53,6 +55,6 @@ Recién cuando la versión se va a instalar en las notebooks del CAP:
 2. `git push --follow-tags` para subir el commit y la etiqueta.
 3. `npm run dist` y probar el instalador en Windows 10 y 11 (ver arriba).
 4. Subir el `.exe` a una *Release* de GitHub con esa etiqueta. **Nunca** subir `cap-config.json`.
-5. Llevar el `.exe` y `cap-config.json` a cada notebook en un pendrive, y borrar `cap-config.json` del pendrive al terminar.
+5. Llevar el `.exe` a cada notebook en un pendrive. Al abrirlo por primera vez, un Administrador inicia sesión para configurarla.
 
 Copiado desde un pendrive, Windows no muestra el aviso *Windows protegió su PC*. Si el `.exe` se descargó de internet, se puede quitar el aviso antes de instalar: clic derecho → *Propiedades* → tildar *Desbloquear*.

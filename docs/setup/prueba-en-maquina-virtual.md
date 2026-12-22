@@ -64,7 +64,7 @@ rm prueba-vm.db
 1. Restaurar la instantánea `Windows limpio` y encender.
 2. Copiar la carpeta `C:\CAP-VM` de la PC y pegarla en el escritorio de la máquina virtual.
 3. Ejecutar `CAP Setup 1.0.0.exe`. Si aparece *Windows protegió su PC*: *Más información* → *Ejecutar de todas formas* (el instalador no está firmado). El aviso solo aparece cuando el `.exe` se descargó de internet: copiado desde la PC a la máquina virtual no aparece.
-4. CAP se abre y pide la configuración: *Elegir archivo* → `cap-config.json`. Tiene que aparecer el login.
+4. CAP se abre y pide configurar el equipo. La máquina virtual no llega al servidor de prueba de la PC, así que se usa el archivo: *Usar un archivo de configuración* → `cap-config.json`. Tiene que aparecer el login.
 5. Cargar la base de prueba:
    1. Cerrar CAP.
    2. Escribir `%APPDATA%\sistema-clasificacion-cap` en la barra de direcciones del Explorador.

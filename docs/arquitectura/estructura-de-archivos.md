@@ -2,6 +2,7 @@
 La estructura de archivos sigue la arquitectura clásica cliente-servidor para el backend/frontend, mientras que la carpeta Electron contiene al empaquetador (wrapper) que levanta front y back en una sola aplicación. 
 
 Debe notarse que Electron tan sólo cumple la función de ser un empaquetador, quedando sin uso sus funcionalidades típicas de piping mediante las cuales se realizan llamadas constantes a funciones nativas de la aplicación de escritorio.
+La única excepción es la ventana de activación de un equipo nuevo (`ventanaActivacion.html`), que se comunica con Electron antes de que arranque el backend.
 
 ### Electron
 Define al wrapper que levanta el front y back en una aplicación de escritorio.
@@ -13,6 +14,8 @@ Define al wrapper que levanta el front y back en una aplicación de escritorio.
 - `migraciones.ts`: aplica las migraciones de Prisma sobre la base de la instalación.
 - `logger.ts`: logs en `cap.log`.
 - `ventanaCarga.html`: pantalla de carga para inicialización de la app.
+- `web.ts`: dirección del sistema web que configura los equipos nuevos.
+- `ventanaActivacion.html` y `preloadActivacion.cjs`: ventana para configurar un equipo nuevo iniciando sesión contra la web.
 
 ### Backend
 Define la API del sistema, con los endpoints que se utilizan.
