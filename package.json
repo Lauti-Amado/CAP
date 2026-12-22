@@ -1,6 +1,8 @@
 {
   "name": "sistema-clasificacion-cap",
   "version": "1.0.0",
+  "description": "Sistema de clasificaciones del CAP",
+  "author": "CAP",
   "type": "module",
   "main": "dist-electron/main.js",
   "scripts": {
