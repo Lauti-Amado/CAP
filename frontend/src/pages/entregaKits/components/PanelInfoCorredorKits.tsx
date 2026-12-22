@@ -11,6 +11,7 @@ import {
   calcularCategoriaEdad,
   crearEstiloBadge,
   formatearFechaCorta,
+  requiereAptoMedico,
 } from '../../../utils/inscripcion'
 
 type PanelInfoCorredorKitsProps = {
@@ -47,7 +48,7 @@ function PanelInfoCorredorKits({ datos }: PanelInfoCorredorKitsProps) {
   const estiloModalidad = ESTILO_MODALIDAD_DISTANCIA[distancia.tipoDistancia]
   const pagoInfo = inscripcion.pagada ? PAGO_DETALLE.pagado : PAGO_DETALLE.pendiente
 
-  const aptoRequeridoPorDistancia = distancia.kilometraje >= 10
+  const aptoRequeridoPorDistancia = requiereAptoMedico(distancia.kilometraje)
   const aptoBadge = !aptoRequeridoPorDistancia
     ? { texto: 'No requerido', variante: 'secondary' as const }
     : aptoMedico?.aprobado
