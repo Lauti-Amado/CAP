@@ -84,6 +84,7 @@ Todas las rutas están implementadas y montadas en `backend/src/app.ts`. Esta li
 | `GET` | `/api/clasificaciones/{id}` | Ambos | Consultar la clasificación de una inscripción |
 | `PATCH` | `/api/clasificaciones/{id}` | Ambos | Cambiar el estado a mano. Body: `{ "estado": "Descalificado" \| "No_finalizo" \| "No_largo" }` |
 | `PUT` | `/api/clasificaciones/{id}/resultado` | Ambos | Registrar o corregir el resultado. Body: `{ "puestoGeneral", "tiempoLlegada"?, "estado"? }` (tiempo en milisegundos; si se omite al crear, se calcula desde la largada) |
+| `POST` | `/api/carreras/{id}/clasificacion/importar` | Ambos | Importar puestos y tiempos desde Excel. Body: `{ "distancia"?, "filas": [{ "filaNumero", "dni"?, "dorsal"?, "puesto"?, "tiempoLlegada"? }] }` (hasta 5000 filas, tiempo en milisegundos). Identifica a cada corredor por DNI o dorsal o, si no hay ninguno, por el puesto ya cargado. Si una fila no es válida no se importa ninguna. Registra la trazabilidad de cada cambio |
 | `POST` | `/api/carreras/{id}/resultados-categoria` | Ambos | Generar los puestos de todas las categorías de la carrera (se hace una vez terminada la clasificación general) |
 | `POST` | `/api/carreras/{id}/categorias/{categoriaId}/resultados` | Ambos | Generar los puestos de una sola categoría |
 
