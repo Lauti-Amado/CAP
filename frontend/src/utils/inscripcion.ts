@@ -224,3 +224,9 @@ export function calcularCategoriaEdad(fechaIso: string | null): string {
 
   return rango ? rango.etiqueta : '—'
 }
+
+// Desde 10 km el apto médico es obligatorio (competitiva o participativa); en distancias menores es opcional.
+// Misma regla que backend/src/rules/aptoMedico.rules.ts
+export const KM_APTO_OBLIGATORIO = 10
+
+export const requiereAptoMedico = (kilometraje: number) => kilometraje >= KM_APTO_OBLIGATORIO

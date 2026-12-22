@@ -11,6 +11,6 @@ export function calcularRequisitosPendientes(
 ): RequisitosPendientes {
     return {
         pago: !pagada,
-        aptoMedico: requiereAptoMedico(distancia.kilometraje, distancia.tipoDistancia) && vencimientoAptoVigente === null,
+        aptoMedico: requiereAptoMedico(distancia.kilometraje) && vencimientoAptoVigente === null,
     };
 }

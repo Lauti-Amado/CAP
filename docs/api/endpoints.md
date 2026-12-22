@@ -39,7 +39,7 @@ Todas las rutas están implementadas y montadas en `backend/src/app.ts`. Esta li
 | `GET` | `/api/carreras/{id}/actividad?limite={n}` | Ambos | Últimos movimientos de una carrera (kits entregados, inscripciones presenciales y lecturas RFID), los más recientes primero. `limite` de 1 a 50 (10 por defecto) |
 | `GET` | `/api/carreras/{id}/modificaciones?entidad={e}&entidadId={id}&usuarioId={id}&pagina={n}&limite={n}` | Admin | Historial de modificaciones manuales (trazabilidad), paginado y con las más recientes primero. `limite` hasta 100 (50 por defecto) |
 | `POST` | `/api/carreras/{id}/iniciar` | Admin | Iniciar la carrera: pasa a `En_curso` y crea la clasificación `Pendiente` de cada corredor con kit |
-| `POST` | `/api/carreras/{id}/finalizar` | Ambos | Finalizar la carrera: pasa a `Finalizada` y guarda la hora de fin |
+| `POST` | `/api/carreras/{id}/finalizar` | Admin | Finalizar la carrera: pasa a `Finalizada` y guarda la hora de fin |
 
 #### Inscripciones
 
@@ -52,7 +52,7 @@ Todas las rutas están implementadas y montadas en `backend/src/app.ts`. Esta li
 | `POST` | `/api/carreras/{id}/inscripciones` | Ambos | Crear una inscripción presencial (corredor, distancia, equipo, productos, pago y apto médico) |
 | `PUT` | `/api/inscripciones/{id}` | Ambos | Modificar una inscripción (el DNI y la fecha de inscripción no cambian) |
 | `DELETE` | `/api/inscripciones/{id}` | Ambos | Anular una inscripción |
-| `POST` | `/api/inscripciones/{id}/apto-medico` | Ambos | Cargar un apto médico aprobado. Body: `{ "fechaVencimiento": "AAAA-MM-DD" }`; debe cubrir la fecha de la carrera |
+| `POST` | `/api/inscripciones/{id}/apto-medico` | Ambos | Cargar un apto médico aprobado. Body: `{ "fechaVencimiento": "AAAA-MM-DD" }`; debe cubrir la fecha de la carrera. Obligatorio desde 10 km (competitiva o participativa); en distancias menores es opcional |
 | `POST` | `/api/inscripciones/{id}/pago` | Ambos | Registrar el pago en el lugar de una inscripción pendiente, solo en `Entrega_kits`: la compra pasa a `Pagada` como `Pago_presencial` y se emite su comprobante (`204`) |
 
 #### Entrega de kits y dorsales

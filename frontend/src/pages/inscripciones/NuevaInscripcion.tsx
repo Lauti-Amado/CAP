@@ -18,6 +18,7 @@ import {
   obtenerOpcionesInscripcion,
 } from '../../services/inscripcionService'
 import { useCarreraActual } from '../../hooks/useCarreraActual'
+import { requiereAptoMedico } from '../../utils/inscripcion'
 
 /* =====================================================
    COMPONENTES AUXILIARES
@@ -334,10 +335,8 @@ function NuevaInscripcion() {
     (distancia) => claveDistancia(distancia.kilometraje, distancia.tipoDistancia) === distanciaSeleccionada
   )
 
-  const requiereAptoMedico = Boolean(
-    distanciaSeleccionadaData &&
-    distanciaSeleccionadaData.kilometraje >= 10 &&
-    distanciaSeleccionadaData.tipoDistancia === 'Competitiva'
+  const aptoObligatorio = Boolean(
+    distanciaSeleccionadaData && requiereAptoMedico(distanciaSeleccionadaData.kilometraje)
   )
 
   const productoSeleccionado = opciones?.productos.find(
@@ -360,7 +359,7 @@ function NuevaInscripcion() {
     setErrorAptoMedico(null)
   }
 
-  const faltaAptoRequerido = requiereAptoMedico && !aptoMedicoValido
+  const faltaAptoRequerido = aptoObligatorio && !aptoMedicoValido
 
   // Reglas que dependen del stock y del cupo de la carrera (vienen del backend, no del schema)
   const stockInsuficiente = productoDinamico === 'si' &&
@@ -810,7 +809,7 @@ function NuevaInscripcion() {
 
                       {faltaAptoRequerido && (
                         <div className="alert alert-warning" role="alert">
-                          Esta distancia competitiva requiere un apto médico aprobado y vigente.
+                          Desde 10 km se requiere un apto médico aprobado y vigente.
                           <Button
                             type="button"
                             variant="link"

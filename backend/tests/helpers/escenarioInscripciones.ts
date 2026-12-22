@@ -87,7 +87,7 @@ export async function recorrerInscripciones(): Promise<void> {
     assert.equal(reactivada.id, alta.id, "reutiliza la inscripción anulada");
     assert.equal(reactivada.estado, "Pagada");
 
-    // ---- Apto médico: en 21K competitiva es obligatorio ----
+    // ---- Apto médico: desde 10 km es obligatorio, sea competitiva o participativa ----
     const veintiuno = { kilometraje: 21, tipoDistancia: "Competitiva" as const };
     await assert.rejects(() => inscripciones.crear(tres.id, { corredor: corredor("35000020", "Veinte"), contactoEmergencia: persona("35000021", "C20"), distancia: veintiuno, productos: [] } as never, admin.id), /apto médico/);
 
@@ -97,4 +97,11 @@ export async function recorrerInscripciones(): Promise<void> {
     await inscripciones.cargarAptoMedico(conApto.id, { fechaVencimiento: new Date("2028-12-31") }, admin.id);
     assert.equal(await prisma.aptoMedico.count({ where: { corredor: { persona: { dni: "35000020" } } } }), 2);
     assert.ok((await prisma.registroModificacion.count({ where: { entidad: "AptoMedico" } })) >= 1);
+
+    const diezParticipativa = { kilometraje: 10, tipoDistancia: "Participativa" as const };
+    await assert.rejects(() => inscripciones.crear(tres.id, { corredor: corredor("35000022", "Veintidós"), contactoEmergencia: persona("35000023", "C22"), distancia: diezParticipativa, productos: [] } as never, admin.id), /apto médico/);
+
+    // Con menos de 10 km es opcional: se inscribe sin apto y se le puede cargar uno igual
+    await inscripciones.cargarAptoMedico(reactivada.id, { fechaVencimiento: new Date("2028-12-31") }, admin.id);
+    assert.equal(await prisma.aptoMedico.count({ where: { corredor: { persona: { dni: "35000001" } } } }), 1);
 }
