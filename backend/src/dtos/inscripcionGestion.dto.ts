@@ -211,7 +211,7 @@ export function toInscripcionDetalleDto(i: InscripcionDetallePrisma): Inscripcio
             ),
         },
         aptoMedico: {
-            requerido: requiereAptoMedico(distancia.kilometraje, distancia.tipoDistancia),
+            requerido: requiereAptoMedico(distancia.kilometraje),
             vigente: vencimiento !== null,
             fechaVencimiento: vencimiento,
         },

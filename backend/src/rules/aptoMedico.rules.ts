@@ -1,7 +1,11 @@
 //backend/src/rules/aptoMedico.rules.ts
 
-export function requiereAptoMedico(kilometraje: number, tipoDistancia: string): boolean {
-    return kilometraje >= 10 && tipoDistancia === "Competitiva";
+// Desde 10 km el apto médico es obligatorio, sea la distancia competitiva o participativa.
+// En distancias menores es opcional: se puede cargar, pero no se exige para inscribir ni para entregar el kit
+export const KM_APTO_OBLIGATORIO = 10;
+
+export function requiereAptoMedico(kilometraje: number): boolean {
+    return kilometraje >= KM_APTO_OBLIGATORIO;
 }
 
 // Vencimiento del apto aprobado que cubre la fecha de la carrera (null si no hay ninguno)

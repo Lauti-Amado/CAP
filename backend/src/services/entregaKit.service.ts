@@ -78,7 +78,7 @@ export function motivosNoHabilitado(i: InscripcionParaEntrega): string[] {
     }
     if (i.estado === "Anulada") motivos.push("La inscripción está anulada.");
     if (!estaPagada(i.detalleCompra.compra)) motivos.push("La inscripción no está paga.");
-    if (requiereAptoMedico(distancia.kilometraje, distancia.tipoDistancia) && !vencimientoApto(i)) {
+    if (requiereAptoMedico(distancia.kilometraje) && !vencimientoApto(i)) {
         motivos.push("Falta un apto médico vigente para esta carrera.");
     }
     return motivos;
