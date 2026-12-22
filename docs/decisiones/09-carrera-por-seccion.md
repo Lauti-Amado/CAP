@@ -26,4 +26,4 @@ La carrera de cada sección se resuelve por su estado (`frontend/src/utils/carre
 ## Consecuencias
 - Si dos carreras estuvieran a la vez en `Entrega_kits`, Entrega de kits y Clasificaciones usan la que largue antes; el resto no se puede abrir desde esas secciones.
 - Una carrera `Cancelada` puede aparecer en el dashboard si es la más próxima en fecha.
-- El indicador de sincronización de la barra superior (`AccionesNavbar`) sigue con un valor fijo; el del dashboard ya es real.
+- El indicador de sincronización de la barra superior (`AccionesNavbar`) y el del dashboard comparten `useEstadoSincronizacion`: consultan `GET /api/sincronizacion/estado` cada 15 segundos y muestran la última sincronización al pasar el mouse.

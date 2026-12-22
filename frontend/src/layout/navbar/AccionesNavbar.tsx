@@ -3,6 +3,7 @@ import { Bell, CircleHelp, UserRound, Cloud } from 'lucide-react';
 import { Button } from 'react-bootstrap';
 import type { EstadoSincronizacion } from '../../types/sincronizacion';
 import { useAuth } from '../../context/AuthContext';
+import { useEstadoSincronizacion } from '../../hooks/useEstadoSincronizacion';
 
 const estadosSincronizacion: Record<
     EstadoSincronizacion,
@@ -21,11 +22,9 @@ const estadosSincronizacion: Record<
 };
 
 export default function AccionesNavbar() {
-    // Por ahora está fijo, hasta conectar PowerSync.
-    // Pendiente de integrar con PowerSync.
-    const estadoSync: EstadoSincronizacion = 'no-disponible';
-
-    const { color, texto } = estadosSincronizacion[estadoSync];
+    const { estado, ultimaVez } = useEstadoSincronizacion();
+    const { color, texto } = estadosSincronizacion[estado];
+    const descripcion = ultimaVez ? `${texto} (última sincronización: ${ultimaVez})` : texto;
     const { usuario } = useAuth();
 
     return (
@@ -33,8 +32,8 @@ export default function AccionesNavbar() {
             <Button
                 variant="link"
                 className="link-secondary position-relative p-1 d-inline-flex"
-                aria-label={texto}
-                title={texto}
+                aria-label={descripcion}
+                title={descripcion}
                 type="button"
             >
                 <Cloud size={20} className={`text-${color}`} />

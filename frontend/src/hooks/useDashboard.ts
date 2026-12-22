@@ -3,13 +3,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useCarrera } from '../context/CarreraContext'
 import { useDetalleCarrera } from './useDetalleCarrera'
 import { obtenerActividadCarrera } from '../services/dashboardService'
-import { obtenerEstadoSincronizacion } from '../services/sincronizacionService'
+import { useEstadoSincronizacion } from './useEstadoSincronizacion'
 import type { Carrera } from '../types/carrera'
 import type { DashboardActivity, DashboardData } from '../types/dashboard'
-import type { EstadoSincronizacion, EstadoSincronizacionApi } from '../types/sincronizacion'
 
 const INTERVALO_ACTIVIDAD_MS = 30_000
-const INTERVALO_SINCRONIZACION_MS = 15_000
 // Máximo que acepta el backend; el dashboard muestra pocas y "Ver todo" despliega el resto
 const LIMITE_ACTIVIDAD = 50
 
@@ -51,25 +49,6 @@ function carreraMasProxima(carreras: Carrera[]): Carrera | null {
   return [...carreras].sort((a, b) => momento(b) - momento(a))[0]
 }
 
-// Semáforo del backend (gris, verde, amarillo, rojo) -> estados que muestra el dashboard
-const ESTADO_POR_COLOR: Record<EstadoSincronizacionApi['color'], EstadoSincronizacion> = {
-  verde: 'conectado',
-  amarillo: 'sincronizando',
-  rojo: 'sin-conexion',
-  gris: 'no-disponible',
-}
-
-function formatearUltimaSincronizacion(iso: string | null): string | null {
-  if (!iso) return null
-  const fecha = new Date(iso)
-  if (Number.isNaN(fecha.getTime())) return null
-  return new Intl.DateTimeFormat('es-AR', {
-    dateStyle: 'short',
-    timeStyle: 'short',
-    timeZone: 'America/Argentina/Buenos_Aires',
-  }).format(fecha)
-}
-
 export function useDashboard() {
   const { carreras, cargando } = useCarrera()
   const carrera = useMemo(() => carreraMasProxima(carreras), [carreras])
@@ -80,25 +59,7 @@ export function useDashboard() {
   const [limpiadaHasta, setLimpiadaHasta] = useState<number | null>(null)
   const [refrescando, setRefrescando] = useState(false)
   const cargarRef = useRef<() => Promise<void>>(async () => {})
-  const [estadoSincronizacion, setEstadoSincronizacion] = useState<EstadoSincronizacionApi | null>(null)
-
-  // Estado real de la sincronización, que se actualiza solo mientras el dashboard está abierto
-  useEffect(() => {
-    let activo = true
-
-    const cargar = () =>
-      obtenerEstadoSincronizacion()
-        .then((estado) => { if (activo) setEstadoSincronizacion(estado) })
-        .catch(() => { if (activo) setEstadoSincronizacion(null) })
-
-    void cargar()
-    const intervalo = setInterval(() => void cargar(), INTERVALO_SINCRONIZACION_MS)
-
-    return () => {
-      activo = false
-      clearInterval(intervalo)
-    }
-  }, [])
+  const sincronizacion = useEstadoSincronizacion()
 
   useEffect(() => {
     setLimpiadaHasta(carreraId ? leerLimpieza(carreraId) : null)
@@ -170,10 +131,7 @@ export function useDashboard() {
     activities: actividadVisible,
     rfid: null,
     unreadNotifications: null,
-    sincronizacion: {
-      estado: estadoSincronizacion ? ESTADO_POR_COLOR[estadoSincronizacion.color] : 'no-disponible',
-      ultimaVez: formatearUltimaSincronizacion(estadoSincronizacion?.ultimaSincronizacion ?? null),
-    },
+    sincronizacion,
   }
 
   // El panel RFID usa la última lectura real, aunque la lista de actividad esté limpiada
