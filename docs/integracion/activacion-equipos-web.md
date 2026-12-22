@@ -53,6 +53,8 @@ La app espera la respuesta hasta 15 segundos.
 - Sin internet se puede usar un archivo exportado con `npm run config:exportar` (botón "Usar un archivo de configuración").
 - La dirección del endpoint está en `electron/web.ts`.
 - Para probar sin la web: `npm run activacion:prueba` levanta un endpoint falso en `http://127.0.0.1:4010` que acepta el Administrador del seed. La app instalada lo usa si se abre con la variable `CAP_URL_ACTIVACION` apuntando a él.
+- Para abrir la app instalada apuntando al servidor de prueba, en PowerShell:
+  `$env:CAP_URL_ACTIVACION = "http://127.0.0.1:4010/api/dispositivos/activar"; & "$env:LOCALAPPDATA\Programs\sistema-clasificacion-cap\CAP.exe"`
 
 ## Pendiente
 - La dirección definitiva de la web, para `electron/web.ts`.
