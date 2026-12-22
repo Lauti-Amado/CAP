@@ -1,9 +1,9 @@
 //frontend/src/pages/inscripciones/components/TablaInscripciones.tsx
-import type { CSSProperties } from 'react'
+import { useRef, type CSSProperties } from 'react'
 import { Badge, Button, Card, Spinner, Table } from 'react-bootstrap'
 import { ChevronLeft, ChevronRight, CircleAlert, Eye, PackageCheck } from 'lucide-react'
-
 import type { InscripcionListadoDTO } from '../../../types/inscripcion'
+import { useFilasVisibles } from '../../../hooks/useFilasVisibles'
 import {
   ESTILO_MODALIDAD_DISTANCIA,
   PAGO_DETALLE,
@@ -23,6 +23,7 @@ type TablaInscripcionesProps = {
   onCambiarPagina: (pagina: number) => void
   onVerDetalle: (inscripcionId: string) => void
   onDarKit: (dni: string) => void
+  onCambiarFilasVisibles: (filas: number) => void
 }
 
 const estiloBadgeUsuario = {
@@ -69,17 +70,19 @@ function TablaInscripciones({
   onCambiarPagina,
   onVerDetalle,
   onDarKit,
+  onCambiarFilasVisibles,
 }: TablaInscripcionesProps) {
   const paginasEfectivas = Math.max(1, totalPaginas)
+  const contenedor = useRef<HTMLDivElement>(null)
+  useFilasVisibles(contenedor, onCambiarFilasVisibles, inscripciones.length)
 
   return (
-    <Card
-      className="shadow-sm flex-grow-1 d-flex flex-column overflow-hidden"
-      style={{ minHeight: 0 }}
-    >
-      <div className="flex-grow-1 overflow-auto" style={{ minHeight: 0 }}>
-        <Table hover className="mb-0 align-middle">
-          <thead className="table-light position-sticky top-0 z-1">
+    // Sin scroll: este contenedor ocupa el alto disponible y la página trae solo las filas que entran.
+    // La tarjeta mide lo que ocupan sus filas, así el pie queda pegado a la última y no sobra espacio abajo
+    <div ref={contenedor} className="flex-grow-1 overflow-hidden" style={{ minHeight: 0 }}>
+      <Card className="shadow-sm overflow-hidden">
+        <Table hover responsive className="mb-0 align-middle">
+          <thead className="table-light">
             <tr>
               <th className="py-2 px-3 small fw-semibold text-uppercase text-secondary">DNI</th>
               <th className="py-2 px-3 small fw-semibold text-uppercase text-secondary">
@@ -136,7 +139,7 @@ function TablaInscripciones({
                 )
 
                 return (
-                  <tr key={inscripcion.id}>
+                  <tr key={inscripcion.id} data-fila>
                     <td className="py-2 px-3 fw-medium text-nowrap">{inscripcion.corredor.dni}</td>
 
                     <td className="py-2 px-3 text-nowrap">
@@ -227,7 +230,6 @@ function TablaInscripciones({
             )}
           </tbody>
         </Table>
-      </div>
 
       <Card.Footer className="bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-2 px-3 flex-shrink-0">
         <div className="d-flex align-items-center gap-2 text-secondary">
@@ -276,8 +278,9 @@ function TablaInscripciones({
             <ChevronRight size="1.2em" aria-hidden="true" />
           </Button>
         </div>
-      </Card.Footer>
-    </Card>
+        </Card.Footer>
+      </Card>
+    </div>
   )
 }
 
