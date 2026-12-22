@@ -11,7 +11,6 @@ Fuente: búsqueda de `.create(`, `.createMany(`, `.update(`, `.updateMany(`, `.u
 - **`prisma/seed.ts`: 33 escrituras**, a rediseñar junto con la creación de la base local (decisión [03]).
 - Fuera de `services/` no hay escrituras a la base: los `delete` que aparecen en middlewares y listeners son de `Map` en memoria.
 - **Dependen del conteo de filas afectadas:** `claveRespaldo.consumir` (`count !== 1`) y `clasificacion.sincronizarPendientes` (`count` y error `P2002`). Son los dos casos críticos de la regla "usar `RETURNING`".
-- `personaFusion.service.ts` solo lee: su ejecutor de escrituras todavía no existe y entra en esta misma capa.
 
 ## Qué cambia en cada escritura
 Toda escritura pasa de `tx.modelo.operacion({...})` a SQL parametrizado sobre el SDK. Hay que resolver siempre lo mismo:
@@ -128,7 +127,7 @@ Se migra por riesgo creciente, un service por commit:
 
 `claveRespaldo.consumir` es el primer caso que dependía del conteo: se resolvió con `actualizarDonde`, que devuelve las filas realmente cambiadas. `categoria.eliminar` ahora borra primero los criterios, porque la base los protegía con `ON DELETE RESTRICT` y la cascada no existe sobre las vistas.
 
-**La etapa 1 está completa:** ninguna escritura de `backend/src` usa `prisma.*` o `tx.*` directamente; todas pasan por `db/escritura.ts`. Falta la etapa 2 (cambiar el ejecutor) y `prisma/seed.ts`, que todavía escribe con Prisma.
+**Las dos etapas están completas:** ninguna escritura de `backend/src` usa `prisma.*` o `tx.*` directamente, el ejecutor de PowerSync existe (`db/ejecutorPowerSync.ts`) y el seed tiene su versión para PowerSync (`prisma/seed-powersync.ts`). Las oleadas de este documento no son las mismas que las de `plan-migracion-services.md`: acá se ordenaron por escrituras y allá por lecturas dentro de la transacción.
 
 Notas de la oleada 4:
 - Las escrituras anidadas se separaron en inserts con el id del padre (`Compra` y su `Comprobante`).
@@ -155,6 +154,4 @@ Notas de la oleada 3:
 ### 6. Qué no se resuelve acá
 - Verificaciones 8, 9 y 10 de la decisión [03] (requieren el servicio de sync).
 - Política de conflicto de las restricciones marcadas S: ver `restricciones-locales.md` y `fusion-persona-dni-web.md`.
-- Ejecutor de la fusión de personas.
 - Escritura automática de resultados desde RFID (sin usuario): decisión [07].
-- La conexión a PowerSync (`connect()` y el token): la instancia de `PowerSyncDatabase` y su conector se definen aparte.
