@@ -18,7 +18,7 @@ Estando adentro del directorio root (`CAP/`), ejecutar:
 ## GENERAR EL INSTALADOR (.exe)
 Estando en el directorio root (`CAP/`), en Windows:
 
-`npm run dist`: compila backend, frontend y Electron, reconstruye `better-sqlite3` para Electron y genera el instalador en `release/` (por ejemplo `CAP Setup 1.0.0.exe`). Al terminar vuelve a dejar `better-sqlite3` listo para el modo desarrollo.
+`npm run dist`: compila backend, frontend y Electron, reconstruye `better-sqlite3` para Electron, copia a `backend/node_modules-produccion` solo las dependencias que usa el backend y genera el instalador en `release/` (por ejemplo `CAP Setup 1.0.0.exe`). Al terminar vuelve a dejar `better-sqlite3` listo para el modo desarrollo.
 
 Si `electron-builder` falla, ejecutar `npm run rebuild:node` para que `npm run dev:backend` siga funcionando.
 

@@ -19,7 +19,8 @@
     "build:electron": "tsc",
     "build": "npm run build:backend && npm run build:frontend && npm run build:electron",
     "config:exportar": "node --env-file=backend/.env scripts/exportarConfiguracion.mjs",
-    "dist": "npm run build && npm run rebuild:electron && electron-builder --win nsis && npm run rebuild:node"
+    "build:dependencias": "node scripts/dependenciasProduccion.mjs",
+    "dist": "npm run build && npm run rebuild:electron && npm run build:dependencias && electron-builder --win nsis && npm run rebuild:node"
   },
   "devDependencies": {
     "@electron/rebuild": "^4.2.1",
@@ -42,7 +43,7 @@
       "backend/prisma/**/*"
     ],
     "extraResources": [
-      { "from": "backend/node_modules", "to": "node_modules" }
+      { "from": "backend/node_modules-produccion", "to": "node_modules" }
     ],
     "win": { "target": "nsis" }
   },

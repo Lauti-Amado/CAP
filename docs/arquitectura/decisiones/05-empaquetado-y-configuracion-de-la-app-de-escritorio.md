@@ -49,7 +49,9 @@ Todo vive en la carpeta de datos del usuario, `%APPDATA%\sistema-clasificacion-c
 
 ### Módulos nativos
 - `better-sqlite3` y `bcrypt` se reconstruyen para la ABI de Electron (`@electron/rebuild -f -m backend`) antes de empaquetar.
-- `backend/node_modules` se copia como recurso externo (`extraResources` → `resources/node_modules`), porque `electron-builder` omite el `node_modules` anidado del subproyecto `backend` dentro del `asar`. Se usa esto en lugar de `asarUnpack`.
+- Las dependencias del backend se copian como recurso externo (`extraResources` → `resources/node_modules`), porque `electron-builder` omite el `node_modules` anidado del subproyecto `backend` dentro del `asar`. Se usa esto en lugar de `asarUnpack`.
+- No se copia `backend/node_modules` entero: `scripts/dependenciasProduccion.mjs` (`npm run build:dependencias`) busca los paquetes que carga `backend/dist` y copia solo esos, con sus dependencias, a `backend/node_modules-produccion`. Así quedan afuera el CLI de `prisma`, `typescript`, `tsx` y `esbuild`, que `@prisma/client` arrastra pero la app instalada no usa (el cliente generado solo necesita `@prisma/client-runtime-utils`). Si falta un paquete que el backend carga, el script corta el empaquetado.
+- Todo paquete que el backend importe tiene que estar en las `dependencies` de `backend/package.json`: el script lo encuentra igual, pero si llega por otro paquete puede desaparecer al actualizar (pasaba con `dotenv`, que llegaba a través de `prisma`).
 - Después de empaquetar se restaura la ABI de Node (`npm run rebuild:node`) para que el modo desarrollo siga funcionando.
 
 ### Ciclo de vida
@@ -59,7 +61,6 @@ Todo vive en la carpeta de datos del usuario, `%APPDATA%\sistema-clasificacion-c
 
 ## Consecuencias
 - Cada instalación es independiente: secretos y base propios.
-- El instalador incluye también dependencias de desarrollo del backend (peso innecesario); se puede optimizar filtrando `typescript`, `tsx` y `prisma` de `extraResources`.
 - El instalador no está firmado ni tiene icono propio (`description`, `author` e icono pendientes en `package.json`).
 - Generar el instalador exige Windows con Developer Mode o terminal de administrador (`winCodeSign`), Visual Studio Build Tools (C++) y Python. Los pasos están en `setup/instalacion.md`.
 
