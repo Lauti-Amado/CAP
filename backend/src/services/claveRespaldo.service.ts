@@ -1,7 +1,7 @@
 //backend/src/services/claveRespaldo.service.ts
 import { prisma } from "../config/prisma";
-import type { Prisma } from "../generated/prisma/client";
-import { actualizarDonde, insertar, insertarVarias } from "../db/escritura";
+import type { Prisma, Rol } from "../generated/prisma/client";
+import { actualizarDonde, insertar, insertarVarias, type Ejecutor } from "../db/escritura";
 import { enCola, escribir } from "../db/transaccion";
 import { ErrorNoEncontrado } from "../errors/errorNoEncontrado.error";
 import type { ClaveRespaldoDTO, CuentaClavesDTO } from "../dtos/claveRespaldo.dto";
@@ -23,6 +23,11 @@ const cuentaElegible = {
         none: { rolAdministrativo: { rol: "Administrador" } },
     },
 } satisfies Prisma.UsuarioWhereInput;
+
+//La misma regla que cuentaElegible, pero solo por roles (sirve cuando la cuenta todavía no está activa)
+export function rolesUsanClaves(roles: Rol[]): boolean {
+    return roles.includes("Clasificador") && !roles.includes("Administrador");
+}
 
 //Si no se puede descifrar (por ejemplo, la generó otro sistema con otro secreto) se informa como null
 function leerClave(valor: string): string | null {
@@ -146,6 +151,16 @@ async function consumirSinCola(clave: string, usuarioId: string): Promise<boolea
     });
 }
 
+//Dentro de una escritura ya abierta: anula las claves disponibles de una cuenta (las usadas quedan como historial)
+export async function anularClavesDisponibles(ejecutor: Ejecutor, usuarioId: string): Promise<void> {
+    await actualizarDonde(ejecutor, "ClaveRespaldo", { usuarioId, estado: "Disponible" }, { estado: "Invalidada" });
+}
+
+//Dentro de una escritura ya abierta: crea un juego completo de claves para una cuenta
+export async function crearJuegoDeClaves(ejecutor: Ejecutor, usuarioId: string): Promise<void> {
+    await insertarVarias(ejecutor, "ClaveRespaldo", Array.from({ length: CLAVES_POR_CUENTA }, () => nuevaClave(usuarioId)));
+}
+
 //Anula las claves disponibles de una cuenta (por ejemplo, si se perdieron) y genera un juego nuevo
 export async function reemplazar(usuarioId: string): Promise<ClaveRespaldoDTO[]> {
     await enCola(async () => {
@@ -155,8 +170,8 @@ export async function reemplazar(usuarioId: string): Promise<ClaveRespaldoDTO[]>
         }
 
         await escribir(async (ejecutor) => {
-            await actualizarDonde(ejecutor, "ClaveRespaldo", { usuarioId, estado: "Disponible" }, { estado: "Invalidada" });
-            await insertarVarias(ejecutor, "ClaveRespaldo", Array.from({ length: CLAVES_POR_CUENTA }, () => nuevaClave(usuarioId)));
+            await anularClavesDisponibles(ejecutor, usuarioId);
+            await crearJuegoDeClaves(ejecutor, usuarioId);
         });
     });
 
