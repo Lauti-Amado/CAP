@@ -24,6 +24,7 @@ Cada cuenta activa con rol **Clasificador y sin rol Administrador** tiene **8 cl
 - El Clasificador descarga el hash y el estado de las claves de todas las cuentas de Clasificador, para que cualquiera pueda ingresar en cualquier equipo.
 - El sistema local escribe: el cambio de `estado` a Utilizada o Invalidada, `fechaHoraUso`, las filas de `UsoClaveRespaldo` y las claves repuestas (con `claveCifrada`).
 - La web no debe borrar claves usadas ni anuladas. Si una clave tiene más de un `UsoClaveRespaldo`, se usó en dos equipos sin conexión.
+- El sistema local escribe: el cambio de `estado` a Utilizada o Invalidada, `fechaHoraUso`, las filas de `UsoClaveRespaldo` y las claves nuevas (con `claveCifrada`), tanto las que repone solo antes de una carrera como las que genera el Administrador al regenerar las de una cuenta (anula las disponibles y crea 8).
 
 ## Respaldo local
 Si en las 48 horas previas a una carrera una cuenta tiene menos de 2 claves disponibles, el sistema local genera hasta completar 8. Para evitar claves repetidas, la web debería generarlas antes de esa ventana.

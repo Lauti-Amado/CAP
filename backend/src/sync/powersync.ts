@@ -9,11 +9,13 @@ import { POWERSYNC } from "../config/powersync";
 import { ConectorCap, type SesionSincronizacion } from "./conectorCap";
 import { colorDeSincronizacion, type EstadoSincronizacion } from "./estadoSincronizacion";
 import { crearEsquemaPowerSync } from "./esquemaPowerSync";
+import { escucharCambiosEnVivo } from "./avisosEnVivo";
 import { configDesdeEntorno, emitirTokenSincronizacion, rolDeSincronizacion } from "./tokenSincronizacion";
 
 let base: PowerSyncDatabase | null = null;
 let sesion: SesionSincronizacion | null = null;
 let conectadoComo: string | null = null;
+let dejarDeEscuchar: (() => void) | null = null;
 
 // Solo con BASE_LOCAL=powersync (con Prisma las escrituras no pasan por el SDK y no habría nada que subir).
 // Además hay que configurar el servicio, la clave con que se firma el token y dónde se suben los cambios
@@ -59,10 +61,14 @@ export async function iniciarSincronizacion(usuario: SesionSincronizacion): Prom
     if (conectadoComo) await instancia.disconnect();
     await instancia.connect(conector);
     conectadoComo = usuario.id;
+    // Desde que sincroniza pueden llegar cambios de otras notebooks: se avisan a las pantallas abiertas
+    dejarDeEscuchar ??= escucharCambiosEnVivo(instancia);
 }
 
 export async function detenerSincronizacion(): Promise<void> {
     if (!base) return;
+    dejarDeEscuchar?.();
+    dejarDeEscuchar = null;
     await base.disconnect();
     await base.close();
     base = null;
