@@ -1,16 +1,17 @@
 # Probar el instalador en una máquina virtual
 
-Guía para hacer la "prueba en máquina limpia" de `instalacion.md` sin otra PC: se crea un Windows 10 virtual, se instala el `.exe` y se comprueba que la app funciona sin Node, Git ni el proyecto.
+Guía para hacer la "prueba en máquina limpia" de `instalacion.md` sin otra PC: se crea un Windows 10 u 11 virtual, se instala el `.exe` y se comprueba que la app funciona sin Node, Git ni el proyecto.
 
-Probada el 20/12/2026 con VMware Workstation Pro 26H2 sobre Windows 11 Home.
+Probada con VMware Workstation Pro 26H2 sobre Windows 11 Home: en Windows 10 el 20/12/2026 y en Windows 11 el 22/12/2026.
 
 ## Por qué VMware y no VirtualBox
 En muchas PC con Windows 11 el hipervisor de Windows queda siempre activo. VirtualBox funciona encima de él muy lento y la instalación de Windows se cuelga (ícono de tortuga verde abajo a la derecha). VMware está preparado para convivir con ese hipervisor. No hace falta desactivar ninguna protección de Windows.
 
 ## Qué hace falta
-- 16 GB de RAM y unos 60 GB libres.
+- 16 GB de RAM y unos 70 GB libres por máquina virtual.
 - **VMware Workstation Pro**, gratis para uso personal: https://support.broadcom.com (pide crear una cuenta) → *My Downloads* → *Free Downloads* → *VMware Workstation Pro* → *Windows*.
 - **ISO de Windows 10**: https://www.microsoft.com/software-download/windows10ISO → *Media Creation Tool* → *Crear medios de instalación* → *Archivo ISO*. No necesita clave de producto.
+- **ISO de Windows 11** (para probar también en Windows 11): https://www.microsoft.com/software-download/windows11 → *Descargar imagen de disco (ISO) de Windows 11 para dispositivos x64*.
 
 Si el instalador de VMware ofrece agregar *Windows Hypervisor Platform (WHP)*, aceptarlo y reiniciar.
 
@@ -30,6 +31,14 @@ Si el instalador de VMware ofrece agregar *Windows Hypervisor Platform (WHP)*, a
 4. Revisar que la zona horaria sea **Buenos Aires**. Si no, en PowerShell: `Set-TimeZone -Id "Argentina Standard Time"`.
 5. *Máquina virtual* → *Instalar VMware Tools* → abrir la unidad de DVD → `setup64` → *Típica* → reiniciar. Permite copiar y pegar archivos.
 6. Apagar Windows y sacar una instantánea llamada `Windows limpio`: *Máquina virtual* → *Instantánea* → *Tomar instantánea*.
+
+## Diferencias para Windows 11
+Las partes A y B son iguales, con estos cambios:
+- En A.2 elegir **Windows 11 x64**, y en A.3 el nombre `CAP-Windows11`.
+- Windows 11 exige TPM: VMware lo agrega cifrando la máquina virtual. Elegir la opción que cifra **solo los archivos necesarios para el TPM** y que recuerde la contraseña en este equipo.
+- Disco de **64 GB** (el mínimo de Windows 11).
+- En B.2 elegir **Windows 11 Pro**. Si ofrece *Actualizar ahora*, elegir *Actualizar más tarde*.
+- Windows 11 pide una cuenta de Microsoft y ya no permite saltearla. Se puede usar cualquiera, incluso una creada para la prueba: no afecta lo que se prueba. Elegir **Configurar como un equipo nuevo**, nunca *Restaurar desde un equipo*.
 
 ## Parte C. Preparar los archivos (en la PC de desarrollo)
 En Git Bash, desde la raíz del proyecto:
@@ -54,8 +63,8 @@ rm prueba-vm.db
 ## Parte D. Instalar CAP (en la máquina virtual)
 1. Restaurar la instantánea `Windows limpio` y encender.
 2. Copiar la carpeta `C:\CAP-VM` de la PC y pegarla en el escritorio de la máquina virtual.
-3. Ejecutar `CAP Setup 1.0.0.exe`. Ante *Windows protegió su PC*: *Más información* → *Ejecutar de todas formas* (el instalador no está firmado).
-4. CAP se abre y pide la configuración: *Elegir archivo* → `cap-config.json`. Tiene que aparecer el login.
+3. Ejecutar `CAP Setup 1.0.0.exe`. Si aparece *Windows protegió su PC*: *Más información* → *Ejecutar de todas formas* (el instalador no está firmado). El aviso solo aparece cuando el `.exe` se descargó de internet: copiado desde la PC a la máquina virtual no aparece.
+4. CAP se abre y pide configurar el equipo. La máquina virtual no llega al servidor de prueba de la PC, así que se usa el archivo: *Usar un archivo de configuración* → `cap-config.json`. Tiene que aparecer el login.
 5. Cargar la base de prueba:
    1. Cerrar CAP.
    2. Escribir `%APPDATA%\sistema-clasificacion-cap` en la barra de direcciones del Explorador.
@@ -65,20 +74,22 @@ rm prueba-vm.db
 
 ## Parte E. Qué comprobar
 - [ ] La primera vez pide la configuración y después no vuelve a pedirla.
-- [ ] Con *Salir*, o con un archivo equivocado, no queda abierta ni a medio configurar.
+- [ ] Con un archivo equivocado muestra el error y deja elegir otro; con *Salir* se cierra sin quedar a medio configurar.
 - [ ] Inicia sesión y se ven los datos del seed.
 - [ ] En Administración se ven las claves de respaldo de un clasificador.
 - [ ] Al cerrar y volver a abrir, los datos siguen.
 - [ ] Al abrirla dos veces, la segunda trae la ventana al frente.
 - [ ] Exporta PDF y Excel.
 - [ ] Funciona sin red (*Configuración* → *Adaptador de red* → destildar *Conectado*).
-- [ ] Los respaldos se guardan en `Documentos\CAP\backups`.
+- [ ] Al iniciar una carrera, los respaldos se guardan en `Documentos\CAP\backups`.
 - [ ] Al cerrar, no queda ningún proceso `CAP` en el Administrador de tareas. Con la app abierta es normal ver cuatro.
+- [ ] Al volver a ejecutar el instalador con la app cerrada, no pide la configuración y los datos siguen.
+- [ ] Al desinstalar, la carpeta `%APPDATA%\sistema-clasificacion-cap` queda; al instalar de nuevo, no pide la configuración y los datos siguen.
 
 ## Si algo falla
 | Síntoma | Qué hacer |
 |---|---|
-| "No se pudo usar el archivo" | Volver a generar `cap-config.json` con `npm run config:exportar` |
+| La ventana dice que el archivo no se puede leer o que falta `CLAVES_RESPALDO_SECRET` | Volver a generar `cap-config.json` con `npm run config:exportar` |
 | `config:exportar` rechaza el secreto | `CLAVES_RESPALDO_SECRET` de `backend/.env` tiene que tener 64 caracteres hexadecimales |
 | El login rechaza las credenciales | `production.db` no es la base de prueba: repetir D.5 |
 | Las claves de respaldo no se pueden ver | La base se generó con otro `CLAVES_RESPALDO_SECRET`: repetir la parte C completa |

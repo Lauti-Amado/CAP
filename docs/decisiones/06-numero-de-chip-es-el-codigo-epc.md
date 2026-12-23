@@ -7,7 +7,7 @@
 `Chip.numero` era un entero (`Int`). Los chips UHF RAIN RFID (EPC Gen2) se identifican con un código EPC hexadecimal de longitud variable, de 96 o 128 bits (24 o 32 dígitos hexadecimales). Un entero no puede guardar ese código, y el lector entrega el EPC completo en cada lectura. Además, nada impedía a nivel de base de datos que dos chips compartieran número: solo lo controlaba el servicio.
 
 ## Decisión
-`Chip.numero` pasa a `String` con restricción `@unique`. Se valida como hexadecimal de hasta 32 dígitos y se guarda en mayúsculas, para que `e280…` y `E280…` sean el mismo chip. La unicidad la garantiza la base de datos.
+`Chip.numero` pasa a `String` con restricción `@unique`. Se valida como hexadecimal de hasta 32 dígitos y se guarda en mayúsculas, para que `e280…` y `E280…` sean el mismo chip. En la web la unicidad la garantiza la base de datos; en local, con las vistas de PowerSync, la garantiza el chequeo de `asociarChip` (`sincronizacion/restricciones-locales.md`).
 
 El nombre del campo (`numero`, `chipNumero` en la API) no cambia: cambia su tipo en la API, que ahora es texto.
 
