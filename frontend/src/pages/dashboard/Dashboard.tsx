@@ -6,6 +6,8 @@ import { Archive, BarChart3, Broom, CalendarDays, CircleHelp, CloudCheck, MapPin
 import type { DashboardActivity } from '../../types/dashboard'
 import type { EstadoSincronizacion } from '../../types/sincronizacion'
 import { useDashboard } from '../../hooks/useDashboard'
+import { useEstadoRfid } from '../../hooks/useEstadoRfid'
+import EstadoLectorRfid from '../../components/rfid/EstadoLectorRfid'
 
 // Cantidad de actividades visibles hasta que se toca "Ver todo". La tarjeta tiene alto fijo: si hay más, se scrollea adentro
 const ACTIVIDADES_VISIBLES = 3
@@ -131,6 +133,7 @@ function Dashboard() {
     data, cargando, ultimaLectura, hayActividadOculta, refrescando,
     refrescar, limpiarActividad, mostrarActividadOculta,
   } = useDashboard()
+  const { estado: estadoRfid } = useEstadoRfid()
 
   if (cargando) {
     return (
@@ -139,7 +142,6 @@ function Dashboard() {
       </Container>
     )
   }
-//cuando este el rfid agregarlo
   const { nextRace, registrations, activities, sincronizacion } = data
   const ultimaLecturaRfid = ultimaLectura
   const hayMasActividades = activities.length > ACTIVIDADES_VISIBLES
@@ -406,10 +408,8 @@ function Dashboard() {
                       No hay lecturas RFID registradas para esta carrera.
                     </p>
                   )}
-                  <p className="mb-0 mt-2" style={{ color: '#8a938d', fontSize: '10px' }}>
-                    La conexión y el estado de las antenas no están disponibles porque todavía no
-                    existe una integración con el hardware RFID.
-                  </p>
+                  <hr className="my-2" />
+                  <EstadoLectorRfid estado={estadoRfid} />
                 </Card.Body>
               </Card>
               {/* Ver si sacar botón
