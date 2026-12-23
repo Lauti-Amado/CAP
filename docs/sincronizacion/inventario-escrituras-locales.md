@@ -5,7 +5,7 @@ Complementa la decisión [03] (opción A: Prisma solo lee; las escrituras de la 
 Fuente: búsqueda de `.create(`, `.createMany(`, `.update(`, `.updateMany(`, `.upsert(`, `.delete(` y `.deleteMany(` sobre `prisma` y `tx` en `backend/src`. No hay `$executeRaw` ni `$queryRaw`.
 
 ## Resumen
-- **67 escrituras directas en 14 services** (63 previas a la trazabilidad, más `registroModificacion.createMany`).
+- **68 escrituras directas en 14 services** (63 previas a la trazabilidad, más `registroModificacion.createMany` y el `usuario.update` de `usuarioGestion.cambiarEstado`).
 - **5 escrituras anidadas** que hay que separar en inserts con el `id` del padre: `ejecucion.upsert` (2, en `carreraEstado`), `comprobante.create` dentro de `compra.create` (1, en `inscripcionGestion`), y los `upsert` de contacto de emergencia (2, ya contados como `persona.upsert`).
 - **22 usos de `$transaction` en 10 services.** Pasan a `writeTransaction`.
 - **`prisma/seed.ts`: 33 escrituras**, a rediseñar junto con la creación de la base local (decisión [03]).
@@ -50,6 +50,7 @@ Oleada: orden de migración al módulo de escritura (ver estrategia).
 | 2 | `resultadoCategoria.service.ts:120` | `guardar` | `resultadoCategoria` | `createMany` |  |
 | 2 | `usuarioGestion.service.ts:62` | `actualizarRoles` | `usuarioRol` | `deleteMany` | Borra y recrea roles. Unique `usuarioId + rolAdministrativoId` (T + D). |
 | 2 | `usuarioGestion.service.ts:66` | `actualizarRoles` | `usuarioRol` | `createMany` |  |
+| 2 | `usuarioGestion.service.ts:108` | `cambiarEstado` | `usuario` | `update` | Nace con `escribir()`. En la misma transacción anula las claves disponibles o crea un juego nuevo (`anularClavesDisponibles` y `crearJuegoDeClaves` de `claveRespaldo.service`, las mismas escrituras que `reemplazar`). Sube a la web como `PATCH` de `Usuario.estado`. |
 | 3 | `carreraEstado.service.ts:21` | `iniciar` | `carrera` | `update` | Escritura anidada `ejecucion.upsert` (EjecucionCarrera, unique `carreraId`). Antes lee `carrera.count` (una sola carrera En_curso). |
 | 3 | `carreraEstado.service.ts:65` | `finalizar` | `clasificacion` | `updateMany` | Masiva: pasa a estado final las clasificaciones de la carrera. Usa `RETURNING` si hace falta el conteo. |
 | 3 | `carreraEstado.service.ts:70` | `finalizar` | `carrera` | `update` | Escritura anidada `ejecucion.upsert`. |

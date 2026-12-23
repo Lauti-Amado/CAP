@@ -3,12 +3,13 @@
 Todas las rutas están implementadas y montadas en `backend/src/app.ts`. Esta lista se verifica contra las rutas reales: si se agrega, cambia o elimina una ruta, hay que actualizarla (ver "Cómo mantener esta lista").
 
 **Permisos:** salvo que se indique otra cosa, toda ruta pide sesión (cookie `token`). En la columna *Permiso*, "Admin" es el rol Administrador, "Clasif." el rol Clasificador y "Ambos" cualquiera de los dos. Los errores de validación responden `400`; sin sesión, `401`; sin permiso, `403`.
+ Un usuario `Inactivo` pierde la sesión: cualquier ruta con sesión le responde `401`, aunque su token siga vigente.
 
 #### Autenticación (`/api/auth`)
 
 | Método | Ruta | Permiso | Propósito |
 |---|---|---|---|
-| `POST` | `/api/auth/login` | Público | Iniciar sesión con email y contraseña |
+| `POST` | `/api/auth/login` | Público | Iniciar sesión con email y contraseña. Un usuario `Inactivo` recibe `403` (solo si la contraseña es correcta) |
 | `POST` | `/api/auth/contingencia` | Público | Iniciar sesión con email y clave de respaldo de uso único (solo Clasificadores). Bloquea el email tras 5 fallos durante 15 minutos |
 | `POST` | `/api/auth/logout` | Público | Cerrar sesión |
 | `GET` | `/api/auth/yo` | Con sesión | Obtener el usuario autenticado |
@@ -20,6 +21,7 @@ Todas las rutas están implementadas y montadas en `backend/src/app.ts`. Esta li
 | `GET` | `/api/usuarios?pagina={n}` | Admin | Listar los usuarios del personal, paginados de a 10 |
 | `GET` | `/api/usuarios/{id}` | Admin | Consultar un usuario |
 | `PATCH` | `/api/usuarios/{id}` | Admin | Reemplazar sus roles. Body: `{ "roles": ["Administrador", "Clasificador"] }` (al menos uno) |
+| `PATCH` | `/api/usuarios/{id}/estado` | Admin | Poner un usuario `Activo` o `Inactivo`. Body: `{ "estado": "Inactivo" }`. Al desactivarlo se anulan sus claves de respaldo disponibles; al reactivar a un Clasificador sin rol Administrador se le genera un juego nuevo de 8. Nadie puede desactivarse a sí mismo (`409`) |
 
 #### Claves de respaldo (solo Administrador)
 
