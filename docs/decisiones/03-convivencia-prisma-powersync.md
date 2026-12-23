@@ -68,5 +68,5 @@ La opción C (raw tables) se evaluó después del spike (verificación 12): sus 
 - **El `rowsAffected` de un `UPDATE` o `DELETE` sobre una vista puede ser 0 aunque haya funcionado:** hay que usar `RETURNING`.
 - **El `id` es único localmente**, así que la estrategia de ids determinísticos (D) de `restricciones-locales.md` es viable. El resto de las restricciones se reemplaza como indica ese documento.
 - **Los avisos en vivo (SSE)** salen de dos lados: los services avisan lo que escribe este equipo (`events/clasificacion.events.ts`) y, mientras hay sincronización, `sync/avisosEnVivo.ts` escucha `db.onChange` sobre `Carrera`, `EjecucionCarrera`, `Clasificacion` y `Resultado` para avisar lo que llega de otras notebooks. Ese listener solo avisa: no regenera los resultados por categoría, porque los calcula y los sube el equipo que hizo el cambio.
-- **Hay que rediseñar** la creación de la base local en desarrollo y el seed, porque Prisma Migrate ya no la crea.
+- La creación de la base local y el seed ya se rediseñaron: `db/baseLocal.ts` y `npm run prisma:seed-powersync` (decisión [08], pasos 3 y 5).
 - **La conexión con el servicio de sincronización** (token, conector y estado) se resuelve en la decisión [08]: vive en el backend, sobre el mismo archivo que lee Prisma.
