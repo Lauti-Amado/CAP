@@ -23,8 +23,8 @@
 | `GETSYSTEMSTATUS` | Batería, 4G, GPS, versión y `readerStatus` (estado del lector) | **Sí**, al conectar y cada 30 segundos |
 | `SETBOUNCETIME;segundos` | Lapso en el que las lecturas del mismo chip son una sola pasada (sin valor válido usa 5) | **Sí**, al conectar, con `bounceSegundos` |
 | `REWIND;desde;hasta` | Vuelve a mandar las pasadas de ese rango (`YYYY-MM-DD HH:mm:ss`) | **Sí**, al reconectar |
-| `START` / `STOP` | Inician y cortan la sesión de cronometraje. `START` puede responder `OK`, `START_MODE` (ya estaba iniciada), `READERNOTOK`, `ERRREADER`, entre otras | Pendiente: con iniciar y finalizar carrera |
-| `GETSYSTEMTIME` / `SETSYSTEMTIME;fecha` / `SETDATETIMESYNC;modo` | Hora de la CloudBox; modos `DISABLED`, `GPS` o `NTP` (con NTP no se puede fijar a mano) | Pendiente: sincronizar la hora |
+| `START` / `STOP` | Inician y cortan la sesión de cronometraje. `START` puede responder `OK`, `START_MODE` (ya estaba iniciada), `READERNOTOK`, `ERRREADER`, entre otras | **Sí**, al iniciar y al finalizar la carrera. Si falla, la carrera sigue igual y el error queda en el estado |
+| `GETSYSTEMTIME` / `SETSYSTEMTIME;fecha` / `SETDATETIMESYNC;modo` | Hora de la CloudBox; modos `DISABLED`, `GPS` o `NTP` (con NTP no se puede fijar a mano) | `GETSYSTEMTIME` **sí**, al conectar y cada 30 segundos, para medir la diferencia con la notebook. Los otros dos no: la hora se ajusta en la CloudBox`. |
 | `GETSYSTEMCONFIG` | Red, lector (`readerModel`, `readerHost`, `readerPort`), `tcpPort`, `timezone` | No (sirve en la primera prueba) |
 | `LISTBACKUPFILES` / `DELETEBACKUPFILES` / `SHUTDOWN` / `CHANGESYSTEMIPADDRESS` | Respaldos, apagado y red | **No.** El sistema nunca borra respaldos ni cambia la red de la CloudBox |
 
@@ -76,6 +76,8 @@ Los valores de `lecturasMinimas`, `bounceSegundos` y `minutosSinLecturas` son pr
 - `ultimaPasada` y `antenas` (la última lectura de cada antena: EPC, hora y RSSI).
 - `ultimoError`.
 - `sinLecturasRecientes`: hace más de `minutosSinLecturas` que no llega ninguna pasada.
+- `diferenciaHoraMs`: hora de la CloudBox menos hora de la notebook, en milisegundos (`null` si no se pudo medir).
+- `sesion`: la sesión de cronometraje (`sinIniciar`, `iniciada`, `detenida` o `error`), con la respuesta de la CloudBox en `detalle`.
 
 **La CloudBox no informa el estado de cada antena por TCP.** Su prueba de antenas solo existe en la interfaz web y no funciona con la sesión iniciada. Por eso el estado por antena es "cuándo leyó por última vez", y no hace falta un modelo `Antena`.
 
@@ -108,8 +110,7 @@ Los valores de `lecturasMinimas`, `bounceSegundos` y `minutosSinLecturas` son pr
 **Se pueden hacer ya:**
 - Mostrar `GET /api/rfid/estado` en el dashboard y en la clasificación (hoy el estado RFID es de prueba).
 - Pantalla Configuración RFID en Administración: editar `rfid.json` y reconectar sin reiniciar.
-- `START` y `STOP` de la CloudBox al iniciar y finalizar la carrera. Si falla, no se frena la carrera: se avisa y sigue en manual.
-- Hora: al conectar, comparar `GETSYSTEMTIME` con la hora de la notebook y avisar si difieren más de 1 segundo (el tiempo bruto usa la hora de inicio de la notebook). Usar GPS o NTP en la CloudBox, o `SETSYSTEMTIME`.
+- Mostrar en pantalla si la sesión no se pudo iniciar y si la hora de la CloudBox difiere de la notebook en más de 1 segundo (el tiempo bruto usa la hora de inicio de la notebook). La sesión (`START`/`STOP` con la carrera) y la medición de la hora ya están hechas.
 - Contingencia: con la carrera en curso, si la conexión está caída, el lector no aparece o `sinLecturasRecientes`, avisar en la pantalla de clasificación para pasar a manual.
 - Detectar huecos en `passingNumber` y pedir `REWIND` (si el supuesto 8 lo permite).
 
