@@ -239,17 +239,17 @@ async function sembrarRolesYUsuarios(): Promise<string> {
         const usuarioId = usuariosCreados.get(item.email)!;
         const rolesGestionables = item.rolesAdministrativos.filter((r) => ROLES_GESTIONABLES.includes(r));
 
+        // Para evitar las reglas de "no quitarse el propio administrador" y "no inactivarse a sí mismo", se usa otro solicitante
+        const solicitanteId = usuarioId === adminId ? superadminId : adminId;
+
         if (rolesGestionables.length > 0) {
-            // Para evitar la regla de "no quitarse propio administrador", usamos otro solicitante cuando haga falta
-            const solicitanteId = usuarioId === adminId ? superadminId : adminId;
             await usuarioGestionService.actualizarRoles(usuarioId, rolesGestionables, solicitanteId);
         }
 
         const estadoDeseado = item.estado ?? EstadoUsuario.Activo;
         const actual = await prisma.usuario.findUniqueOrThrow({ where: { id: usuarioId }, select: { estado: true } });
         if (actual.estado !== estadoDeseado) {
-            // TO DO: implementar funcion en usuarioGestion.service para transicionar Usuario al estado Inactivo / Activo
-            await escribir((e) => actualizar(e, "Usuario", usuarioId, { estado: estadoDeseado }));
+            await usuarioGestionService.cambiarEstado(usuarioId, estadoDeseado, solicitanteId);
         }
     }
 

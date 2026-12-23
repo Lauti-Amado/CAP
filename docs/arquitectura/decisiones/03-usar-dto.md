@@ -14,7 +14,7 @@ Finalmente, se da código repetitivo en los services del backend al intentar map
 
 ## Decisión
 Creación de una carpeta `dtos` (`/backend/src/dtos`) en donde:
-- Se importa el tipo de dato que se quiere devolver en la API a como Prisma lo devuelve (`const CarreraPrisma = Prisma.CarreraGetPayload`)
+- Se importa el tipo de dato que se quiere devolver en la API a como Prisma lo devuelve (`type CarreraPrisma = Prisma.CarreraGetPayload<...>`)
 - Se definen los tipos de datos a como se los quiere devolver con sufijo 'DTO' (por ejemplo, `CarreraDTO`)
 - Se crea una función que acepta como parámetro el tipo de dato que Prisma devuelve, y se retorna el tipo de dato definido con sufijo DTO (por ejemplo, `toCarreraDto(carrera: CarreraPrisma): CarreraDTO`)
 

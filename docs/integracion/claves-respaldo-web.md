@@ -1,7 +1,7 @@
 # Claves de respaldo: lo que debe implementar el sistema web
 
 ## Quién las recibe
-Cada cuenta activa con rol **Clasificador y sin rol Administrador** tiene **8 claves** de uso único. Se generan al asignar el rol (y, una única vez, para las cuentas que ya lo tengan). Si una cuenta pasa a ser Administrador o se desactiva, sus claves dejan de servir (el sistema local lo valida).
+Cada cuenta activa con rol **Clasificador y sin rol Administrador** tiene **8 claves** de uso único. Se generan al asignar el rol (y, una única vez, para las cuentas que ya lo tengan). Las genera el sistema donde se asigna el rol: si se asigna desde una notebook, las crea y las sube la notebook, y la web no tiene que generar otras. Si una cuenta pasa a ser Administrador o pierde el rol Clasificador, se anulan sus claves disponibles (si el cambio es en la web, lo hace la web).. Una cuenta `Inactiva` no tiene claves: al desactivarla se anulan las disponibles y al reactivarla se genera un juego nuevo. Si la web también activa o desactiva usuarios, debe hacer lo mismo.
 
 ## Tablas (idénticas a las del sistema de clasificaciones)
 - `ClaveRespaldo`: `id` (UUID), `claveCifrada`, `claveHash` (único), `estado` (Disponible | Utilizada | Invalidada), `fechaHoraUso` (opcional), `usuarioId`, `fechaHoraCreacion`.
@@ -22,8 +22,8 @@ Cada cuenta activa con rol **Clasificador y sin rol Administrador** tiene **8 cl
 
 ## Sincronización
 - El Clasificador descarga el hash y el estado de las claves de todas las cuentas de Clasificador, para que cualquiera pueda ingresar en cualquier equipo.
-- El sistema local escribe: el cambio de `estado` a Utilizada o Invalidada, `fechaHoraUso`, las filas de `UsoClaveRespaldo` y las claves repuestas (con `claveCifrada`).
 - La web no debe borrar claves usadas ni anuladas. Si una clave tiene más de un `UsoClaveRespaldo`, se usó en dos equipos sin conexión.
+- El sistema local escribe: el cambio de `estado` a Utilizada o Invalidada, `fechaHoraUso`, las filas de `UsoClaveRespaldo` y las claves nuevas (con `claveCifrada`), tanto las que repone solo antes de una carrera como las que genera el Administrador al regenerar las de una cuenta (anula las disponibles y crea 8).  Al desactivar una cuenta anula sus disponibles, y al reactivarla crea 8.  Al asignar el rol Clasificador crea 8, y al quitárselo o darle el rol Administrador anula las disponibles.
 
 ## Respaldo local
 Si en las 48 horas previas a una carrera una cuenta tiene menos de 2 claves disponibles, el sistema local genera hasta completar 8. Para evitar claves repetidas, la web debería generarlas antes de esa ventana.

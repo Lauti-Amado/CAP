@@ -15,19 +15,22 @@ Los modelos tenían `//usuarioModificacion` comentado, pero eso solo conservarí
 ## Decisión
 Una tabla nueva, `RegistroModificacion`, **exclusiva de este sistema** (la web la aloja, ver `integracion/tablas-propias-en-web.md`). **Cada fila es un campo modificado**: entidad, id de la fila, acción (creación, modificación o eliminación), campo, valor anterior, valor nuevo, usuario, fecha y hora, y la carrera a la que pertenece.
 
-- Se registran las modificaciones hechas por una persona sobre: clasificación y resultado (tiempo, puesto y estados), entrega de kit (dorsal y chip, al entregar y al deshacer), inscripción (estado, distancia, equipo, monto y pago), datos personales del corredor y su contacto de emergencia, y apto médico.
+- Se registran las modificaciones hechas por una persona sobre: clasificación y resultado (tiempo, puesto y estados, también al importarlos desde Excel), entrega de kit (dorsal y chip, al entregar y al deshacer), inscripción (estado, distancia, equipo, monto y pago), datos personales del corredor y su contacto de emergencia (`contactoEmergenciaDni`), y apto médico. En la fusión de personas, la inscripción descartada queda registrada como eliminación (`utils/ejecutarFusion.util.ts`).
 - Solo se guardan los campos que **realmente cambiaron**. Si no cambió ninguno, no se escribe nada (`registroModificacion.rules.ts`).
 - El registro se escribe **dentro de la misma transacción** que la modificación: si una falla, la otra tampoco queda.
 - `entidadId` y `carreraId` no son claves foráneas a propósito: el registro debe sobrevivir al borrado de lo que describe. `usuarioId` sí lo es (los usuarios se dan de baja de forma lógica).
 - El historial se consulta con `GET /api/carreras/{id}/modificaciones` (paginado, con filtros por entidad, id de la fila y usuario). **Solo lo puede consultar el Administrador.**
+- La importación de resultados desde Excel registra cada cambio igual que la carga manual, con el usuario que importó.
 
 ## Consecuencias
 - La creación de una inscripción presencial no genera filas: ya queda atribuida al usuario por `Compra.usuarioId`.
 - La ejecución automática por RFID no es una modificación manual y hoy no genera registro. Cuando la captura cree resultados por su cuenta habrá que decidir cómo se registra (los servicios de clasificación hoy exigen un `usuarioId`).
 - Toda funcionalidad nueva que modifique datos a mano (por ejemplo, eliminar una clasificación, CU08.3) debe llamar a `registrarModificacion` dentro de su transacción.
-- Con la decisión [03] las escrituras pasarán al SDK de PowerSync: `registrarModificacion` queda como único punto a reemplazar.
+- `registrarModificacion` escribe con el mismo `Ejecutor` que la modificación, así que funciona igual con la base de Prisma y con la de PowerSync.
 - La tabla pertenece al schema compartido: la web debe crearla con las mismas columnas (ver `integracion/tablas-propias-en-web.md`).
 
-## Pendiente de definir
-- Si el historial se descarga a los equipos locales o solo se sube a la web (`sincronizacion/sync-rules.md`).
-- Cuánto tiempo se conserva el historial.
+## Sincronización y conservación
+- Todos los equipos escriben el historial y lo suben a la web. Solo lo descarga el equipo del Administrador (`datos_administrador` en `sincronizacion/sync-rules.md`), que es el único que puede consultarlo: así ve los cambios hechos en cualquier equipo apenas se sincronizan.
+- Los equipos de Clasificador no lo descargan (igual que `UsoClaveRespaldo` y `LecturaHuerfana`).
+- Se conserva sin límite de tiempo: es el respaldo ante reclamos y ocupa poco (una fila por campo modificado a mano). Si en algún momento pesa, se decide archivarlo por carrera.
+- Como cada modificación escribe su registro en la misma transacción, la web tiene que tener la tabla antes de recibir subidas: si no, rechaza la transacción y frena la cola.
