@@ -3,13 +3,14 @@
 Todas las rutas están implementadas y montadas en `backend/src/app.ts`. Esta lista se verifica contra las rutas reales: si se agrega, cambia o elimina una ruta, hay que actualizarla (ver "Cómo mantener esta lista").
 
 **Permisos:** salvo que se indique otra cosa, toda ruta pide sesión (cookie `token`). En la columna *Permiso*, "Admin" es el rol Administrador, "Clasif." el rol Clasificador y "Ambos" cualquiera de los dos. Los errores de validación responden `400`; sin sesión, `401`; sin permiso, `403`.
+ Un usuario `Inactivo` pierde la sesión: cualquier ruta con sesión le responde `401`, aunque su token siga vigente.
 
 #### Autenticación (`/api/auth`)
 
 | Método | Ruta | Permiso | Propósito |
 |---|---|---|---|
-| `POST` | `/api/auth/login` | Público | Iniciar sesión con email y contraseña |
-| `POST` | `/api/auth/contingencia` | Público | Iniciar sesión con email y clave de respaldo de uso único (solo Clasificadores). Bloquea el email tras 5 fallos durante 15 minutos |
+| `POST` | `/api/auth/login` | Público | Iniciar sesión con email y contraseña. Un usuario `Inactivo` recibe `403` (solo si la contraseña es correcta) |
+| `POST` | `/api/auth/contingencia` | Público | Iniciar sesión con email y clave de respaldo de uso único (solo Clasificadores activos). Bloquea el email tras 5 fallos durante 15 minutos |
 | `POST` | `/api/auth/logout` | Público | Cerrar sesión |
 | `GET` | `/api/auth/yo` | Con sesión | Obtener el usuario autenticado |
 
@@ -19,7 +20,8 @@ Todas las rutas están implementadas y montadas en `backend/src/app.ts`. Esta li
 |---|---|---|---|
 | `GET` | `/api/usuarios?pagina={n}` | Admin | Listar los usuarios del personal, paginados de a 10 |
 | `GET` | `/api/usuarios/{id}` | Admin | Consultar un usuario |
-| `PATCH` | `/api/usuarios/{id}` | Admin | Reemplazar sus roles. Body: `{ "roles": ["Administrador", "Clasificador"] }` (al menos uno) |
+| `PATCH` | `/api/usuarios/{id}` | Admin | Reemplazar sus roles. Body: `{ "roles": ["Administrador", "Clasificador"] }` (al menos uno). Si la cuenta pasa a ser Clasificador sin rol Administrador y está activa, recibe 8 claves de respaldo; si deja de serlo, se anulan las disponibles |
+| `PATCH` | `/api/usuarios/{id}/estado` | Admin | Poner un usuario `Activo` o `Inactivo`. Body: `{ "estado": "Inactivo" }`. Al desactivarlo se anulan sus claves de respaldo disponibles; al reactivar a un Clasificador sin rol Administrador se le genera un juego nuevo de 8. Nadie puede desactivarse a sí mismo (`409`) |
 
 #### Claves de respaldo (solo Administrador)
 
@@ -125,6 +127,14 @@ Todas las rutas están implementadas y montadas en `backend/src/app.ts`. Esta li
 | Método | Ruta | Permiso | Propósito |
 |---|---|---|---|
 | `GET` | `/api/sincronizacion/estado` | Con sesión | Estado para el semáforo de la barra: gris, verde, amarillo o rojo, con la cola de subida y el último error. Incluye `dniDuplicados` (cantidad de DNI con más de una Persona, para avisar al Administrador) y `ultimaRevisionDuplicados` |
+
+#### Lector RFID
+
+| Método | Ruta | Permiso | Propósito |
+|---|---|---|---|
+| `GET` | `/api/rfid/configuracion` | Admin | Consultar la configuración RFID de esta notebook (`rfid.json`) |
+| `PUT` | `/api/rfid/configuracion` | Admin | Guardar la configuración RFID y volver a conectar con la CloudBox. Body: `{ "cloudbox": { "host": "192.168.1.10", "puerto": 8080 }, "codigoLector": 1, "lecturasMinimas": 1, "bounceSegundos": 5, "minutosSinLecturas": 5 }` (`host` vacío o `null` apaga el lector). Devuelve el estado |
+| `GET` | `/api/rfid/estado` | Ambos | Estado de la conexión con la CloudBox y del lector: `configurado`, `conexion`, `lector`, `ultimaPasada`, la última lectura de cada antena, `sinLecturasRecientes`, `diferenciaHoraMs` y `sesion` (`docs/rfid/cloudbox.md`) |
 
 ## Cómo mantener esta lista
 Al agregar, cambiar o eliminar una ruta, actualizar este archivo en el mismo commit. Para comprobar que coincide con el código, mirar las rutas declaradas en `backend/src/routes/*.routes.ts` y su montaje en `backend/src/app.ts`.

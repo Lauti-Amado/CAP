@@ -50,3 +50,10 @@ backend/backups/
 *.db-wal
 
 *.db.prisma-*.bak
+
+backend/spike/.tmp-sync/
+
+# Configuración RFID local de desarrollo (en el instalado está en la carpeta de datos)
+backend/rfid.json
+
+cloudbox-captura.txt

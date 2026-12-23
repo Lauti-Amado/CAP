@@ -16,3 +16,8 @@ export async function actualizarRoles(req: Request<{ id: string }>, res: Respons
     const usuario = await usuarioGestionService.actualizarRoles(req.params.id, req.body.roles, req.usuario!.id);
     return res.json(usuario);
 }
+
+export async function cambiarEstado(req: Request<{ id: string }>, res: Response) {
+    const usuario = await usuarioGestionService.cambiarEstado(req.params.id, req.body.estado, req.usuario!.id);
+    return res.json(usuario);
+}

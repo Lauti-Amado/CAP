@@ -1,12 +1,14 @@
 //frontend/src/pages/administracion/Administracion.tsx
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Badge, Button, Card, Col, Container, Row, Table } from 'react-bootstrap'
-import { Award, Cpu, GitMerge, KeyRound, Pencil, Shapes, Trophy, UserCog, type LucideIcon } from 'lucide-react'
+import { Alert, Badge, Button, Card, Col, Container, Row, Spinner, Table } from 'react-bootstrap'
+import { Award, Cpu, GitMerge, KeyRound, Pencil, Shapes, Trophy, UserCheck, UserCog, UserX, type LucideIcon } from 'lucide-react'
 import type { EstadoUsuario, RolUsuario, UsuarioAdministracion } from '../../types/administracion'
-import { listarUsuarios } from '../../services/usuarioGestionService'
+import { cambiarEstadoUsuario, listarUsuarios } from '../../services/usuarioGestionService'
 import ClavesRespaldoModal from '../../components/modales/ClavesRespaldoModal'
+import ConfirmacionModal from '../../components/modales/ConfirmacionModal'
 import { useDniDuplicados } from '../../hooks/useDniDuplicados'
+import { useAuth } from '../../context/AuthContext'
 
 type Atajo = {
   titulo: string
@@ -30,11 +32,11 @@ const atajos: Atajo[] = [
     icon: Shapes,
     path: '/administrador/configuraciones/categorias',
   },
-  // TODO: navegar a la configuración RFID cuando la organización compre los chips
   {
     titulo: 'Configuración RFID',
     descripcion: 'Parámetros de cronometraje.',
     icon: Cpu,
+    path: '/administrador/configuraciones/rfid',
   },
   {
     titulo: 'Certificados',
@@ -42,7 +44,7 @@ const atajos: Atajo[] = [
     icon: Award,
     path: '/administrador/configuraciones/certificados',
   },
-    {
+  {
     titulo: 'Personas duplicadas',
     descripcion: 'Fusión de personas con el mismo DNI.',
     icon: GitMerge,
@@ -64,6 +66,7 @@ const celda = 'px-3 py-3'
 
 function Administracion() {
   const navigate = useNavigate()
+  const { usuario: sesion } = useAuth()
   const dniDuplicados = useDniDuplicados()
   const [mostrarClaves, setMostrarClaves] = useState(false)
   const [paginaActual, setPaginaActual] = useState(1)
@@ -72,6 +75,9 @@ function Administracion() {
   const [totalPaginas, setTotalPaginas] = useState(1)
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [aDesactivar, setADesactivar] = useState<UsuarioAdministracion | null>(null)
+  const [cambiandoEstado, setCambiandoEstado] = useState<string | null>(null) // id del usuario
+  const [errorEstado, setErrorEstado] = useState<string | null>(null)
 
   useEffect(() => {
     let activo = true
@@ -95,6 +101,26 @@ function Administracion() {
     return () => { activo = false }
   }, [paginaActual])
 
+  const cambiarEstado = async (usuario: UsuarioAdministracion, estado: EstadoUsuario) => {
+    setCambiandoEstado(usuario.id)
+    setErrorEstado(null)
+    try {
+      const actualizado = await cambiarEstadoUsuario(usuario.id, estado)
+      setUsuarios((actuales) => actuales.map((u) => (u.id === actualizado.id ? actualizado : u)))
+      setADesactivar(null)
+    } catch (e) {
+      setErrorEstado(e instanceof Error ? e.message : 'No se pudo cambiar el estado del usuario')
+    } finally {
+      setCambiandoEstado(null)
+    }
+  }
+
+  // Activar no necesita confirmación; desactivar sí, porque corta la sesión y anula las claves
+  const alternarEstado = (usuario: UsuarioAdministracion) => {
+    if (usuario.estado === 'Activo') setADesactivar(usuario)
+    else void cambiarEstado(usuario, 'Activo')
+  }
+
   return (
     <Container fluid as="main" className="p-4 min-vh-100">
       {/* =========================
@@ -110,7 +136,7 @@ function Administracion() {
       {/* =========================
           ACCESOS
       ========================= */}
-      <Row as="section" xs={1} sm={2} md={3} xl={5} className="g-3 mb-3" justify-content-center aria-label="Accesos de administración">
+      <Row as="section" xs={1} sm={2} md={3} xl={5} className="g-3 mb-3 justify-content-center" aria-label="Accesos de administración">
         {atajos.map(({ titulo, descripcion, icon: Icon, path }) => {
           // El detector avisa cuántos DNI están repetidos; la fusión se hace en la pantalla de destino
           const aviso = path === RUTA_PERSONAS_DUPLICADAS ? dniDuplicados : 0
@@ -169,6 +195,12 @@ function Administracion() {
           </Card.Text>
         </Card.Body>
 
+        {errorEstado && (
+          <Alert variant="danger" dismissible onClose={() => setErrorEstado(null)} className="mx-3 py-2 small">
+            {errorEstado}
+          </Alert>
+        )}
+
         <div className="table-responsive">
           <Table hover className="align-middle mb-0 small">
             <thead className="table-light">
@@ -202,7 +234,13 @@ function Administracion() {
                 </tr>
               )}
 
-              {!cargando && !error && usuarios.map((usuario) => (
+              {!cargando && !error && usuarios.map((usuario) => {
+                const activo = usuario.estado === 'Activo'
+                const esSesionPropia = usuario.id === sesion?.id
+                const IconoEstado = activo ? UserX : UserCheck
+                const accionEstado = activo ? 'Desactivar' : 'Activar'
+
+                return (
                 <tr key={usuario.id}>
                   <td className={`${celda} fw-semibold`}>{usuario.nombre}</td>
                   <td className={celda}>{usuario.dni}</td>
@@ -221,7 +259,7 @@ function Administracion() {
                       {usuario.estado}
                     </Badge>
                   </td>
-                  <td className={`${celda} text-end`}>
+                  <td className={`${celda} text-end text-nowrap`}>
                     <Button
                       type="button"
                       variant="link"
@@ -232,9 +270,25 @@ function Administracion() {
                     >
                       <Pencil size={14} aria-hidden="true" />
                     </Button>
+                    {/* Nadie puede desactivarse a sí mismo: así siempre queda un administrador activo */}
+                    <Button
+                      type="button"
+                      variant="link"
+                      size="sm"
+                      className={`p-1 ${activo ? 'text-danger' : 'text-success'}`}
+                      aria-label={`${accionEstado} a ${usuario.nombre}`}
+                      title={esSesionPropia ? 'No podés desactivar tu propio usuario' : `${accionEstado} usuario`}
+                      disabled={esSesionPropia || cambiandoEstado === usuario.id}
+                      onClick={() => alternarEstado(usuario)}
+                    >
+                      {cambiandoEstado === usuario.id
+                        ? <Spinner animation="border" size="sm" aria-hidden="true" />
+                        : <IconoEstado size={14} aria-hidden="true" />}
+                    </Button>
                   </td>
                 </tr>
-              ))}
+                )
+              })}
             </tbody>
           </Table>
         </div>
@@ -265,6 +319,17 @@ function Administracion() {
       </Card>
 
       <ClavesRespaldoModal show={mostrarClaves} onCerrar={() => setMostrarClaves(false)} />
+
+      <ConfirmacionModal
+        show={aDesactivar !== null}
+        titulo="Desactivar usuario"
+        descripcion={`${aDesactivar?.nombre ?? ''} no va a poder iniciar sesión, ni con el acceso de contingencia, y se anulan sus claves de respaldo. Si tiene la sesión abierta, la pierde. Lo podés volver a activar cuando quieras.`}
+        textoConfirmar="Desactivar"
+        iconoConfirmar={<UserX size={16} aria-hidden="true" />}
+        cargando={aDesactivar !== null && cambiandoEstado === aDesactivar.id}
+        onConfirmar={() => aDesactivar && void cambiarEstado(aDesactivar, 'Inactivo')}
+        onCancelar={() => setADesactivar(null)}
+      />
     </Container>
   )
 }
