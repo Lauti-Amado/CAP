@@ -1,4 +1,4 @@
-# [01] - Utilizar cookies para autenticación en vez de localstorage
+# [04] - Utilizar cookies para autenticación en vez de localstorage
 
 - **Afecta:** backend
 - **Estado:** aplicado
@@ -9,7 +9,7 @@ La autenticación del sistema web utiliza cookies ***httpOnly***. Con cookies, e
 Debido a cómo trabaja el sistema web, el sistema de clasificaciones debe ser capaz de adaptarse a esta metodología de autenticación.
 
 ## Decisión
-El sistema local de clasificaciones importará una parte de la base de datos del sistema web necesariamente. En este proceso, se importarán también los usuarios, pero únicamente aquellos que tengan asociado algún rol de administrador. Luego, el sistema utilizará la misma lógica de autenticación con cookies, comparando con la base de datos local. Electron soporta este proceso, ya que nativamente es un navegador chromium por detrás. El `JWT_SECRET` firma solo la sesión local: lo emite y lo valida el backend de cada notebook, así que no tiene que coincidir con el de la web y cada instalación genera el suyo. La sincronización con la web usa otro secreto, `POWERSYNC_JWT_SECRET` (decisión [08]).
+El sistema local de clasificaciones importará una parte de la base de datos del sistema web necesariamente. En este proceso, se importarán también los usuarios, pero únicamente los del personal, con rol `Administrador` o `Clasificador` (`docs/sincronizacion/sync-rules.md`). Luego, el sistema utilizará la misma lógica de autenticación con cookies, comparando con la base de datos local. Electron soporta este proceso, ya que nativamente es un navegador chromium por detrás. El `JWT_SECRET` firma solo la sesión local: lo emite y lo valida el backend de cada notebook, así que no tiene que coincidir con el de la web y cada instalación genera el suyo. La sincronización con la web usa otro secreto, `POWERSYNC_JWT_SECRET` (decisión [08]).
 
 De esta manera, cuando un personal del sistema intente loggearse, se compararán sus credenciales con los hashes locales de la base de datos, que sólo contiene los usuarios del personal del sistema. Los password hashes de los otros usuarios NO serán importadas.
 

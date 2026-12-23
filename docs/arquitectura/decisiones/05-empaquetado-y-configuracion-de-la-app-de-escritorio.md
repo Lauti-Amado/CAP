@@ -46,7 +46,7 @@ Todo vive en la carpeta de datos del usuario, `%APPDATA%\sistema-clasificacion-c
 - Con `BASE_LOCAL=powersync` no se aplican: el esquema lo crea PowerSync al arrancar el backend (decisión [08]).
 
 ### Usuarios
-- No hay pantalla de alta del primer administrador. Los usuarios llegan por la sincronización inicial desde el sistema web, según `04-usar-auth-cookies` y `0X-usuarios-y-contrasenas-en-sistema-web`.
+- No hay pantalla de alta del primer administrador. Los usuarios llegan por la sincronización desde el sistema web (`arquitectura/decisiones/04-usar-auth-cookies.md` y `decisiones/01-usuarios-y-contrasenas-en-sistema-web.md`). En un equipo nuevo bajan antes del primer login, con el token de dispositivo (decisión [08], paso 6).
 - Para pruebas se carga una base generada con el seed (ver `setup/prueba-en-maquina-virtual.md`, parte C).
 
 ### Módulos nativos
