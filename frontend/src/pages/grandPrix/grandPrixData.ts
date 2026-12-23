@@ -21,17 +21,30 @@ export type PuntajePuesto = {
   puntos: number
 }
 
+export type ConfiguracionDistanciaPuntaje = {
+  kilometraje: number
+  cantidadPuestos: number
+}
+
+export type DatosGuardarGrandPrix = {
+  year: number
+  puntajes: PuntajePuesto[]
+  configuracionDistancias: ConfiguracionDistanciaPuntaje[]
+  distanciasPuntaje: number[]
+  puestosPuntaje: number[]
+  incluyePorFinalizar: boolean
+}
+
 export type GrandPrixCircuit = {
   id: string
   name: string
   year: number
-  status: 'Activo' | 'Borrador' | 'Finalizado'
-  races: number
-  participants: number
-  pointsRule: string
+  status?: 'Activo' | 'Finalizado'
   puntajes?: PuntajePuesto[]
   puestosPuntaje?: number[]
   distanciasPuntaje?: number[]
+  configuracionDistancias?: ConfiguracionDistanciaPuntaje[]
+  incluyePorFinalizar?: boolean
 }
 
 export const grandPrixStandings: PosicionGrandPrix[] = [
@@ -86,8 +99,8 @@ export const grandPrixStandings: PosicionGrandPrix[] = [
 ]
 
 export const initialGrandPrixCircuits: GrandPrixCircuit[] = [
-  { id: 'gp-2026', name: 'Grand Prix 2026', year: 2026, status: 'Activo', races: 10, participants: 2450, pointsRule: 'Por posición general' },
-  { id: 'gp-2025', name: 'Grand Prix 2025', year: 2025, status: 'Finalizado', races: 8, participants: 2138, pointsRule: 'Por posición general' },
+  { id: 'gp-2026', name: 'Grand Prix 2026', year: 2026, status: 'Activo' },
+  { id: 'gp-2025', name: 'Grand Prix 2025', year: 2025, status: 'Finalizado' },
 ]
 
 const claveGrandPrix = 'cap.grandPrix'
