@@ -10,6 +10,7 @@ export async function recorrerUsuariosYCategorias(): Promise<void> {
     const { ErrorReglaDeNegocio } = await import("../../src/errors/errorReglaDeNegocio.error.js");
     const { ErrorQuitarPropioAdministrador } = await import("../../src/errors/quitarPropioAdministrador.error.js");
     const { ErrorNoEncontrado } = await import("../../src/errors/errorNoEncontrado.error.js");
+    const claves = await import("../../src/services/claveRespaldo.service.js")
 
     // ---- Roles de usuario ----
     const { yo, otro } = await escribir(async (e) => {
@@ -22,9 +23,13 @@ export async function recorrerUsuariosYCategorias(): Promise<void> {
         return { yo: await crear("31000001", "yo@cap.test"), otro: await crear("31000002", "otro@cap.test") };
     });
 
+    // Al pasar a Clasificador recibe sus 8 claves; al pasar a Administrador se anulan
     assert.deepEqual((await usuarios.actualizarRoles(otro, ["Clasificador"], yo)).roles, ["Clasificador"]);
+    assert.equal(await claves.contarClavesDisponibles(otro), 8);
     assert.deepEqual((await usuarios.actualizarRoles(otro, ["Administrador", "Clasificador"], yo)).roles.sort(), ["Administrador", "Clasificador"]);
+    assert.equal(await claves.contarClavesDisponibles(otro), 0);
     assert.deepEqual((await usuarios.actualizarRoles(otro, ["Administrador"], yo)).roles, ["Administrador"]);
+    assert.equal(await claves.contarClavesDisponibles(otro), 0);
     // Repetir el mismo pedido no duplica la fila (id determinístico)
     assert.deepEqual((await usuarios.actualizarRoles(otro, ["Administrador"], yo)).roles, ["Administrador"]);
     await assert.rejects(() => usuarios.actualizarRoles(yo, ["Clasificador"], yo), ErrorQuitarPropioAdministrador);

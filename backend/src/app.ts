@@ -24,6 +24,7 @@ import actividadRoutes from "./routes/actividad.routes"
 import registroModificacionRoutes from './routes/registroModificacion.routes'
 import personaFusionRoutes from './routes/personaFusion.routes'
 import sincronizacionRoutes from './routes/sincronizacion.routes'
+import rfidRoutes from './routes/rfid.routes'
 import { registrarListenerResultadosCategoria } from "./listeners/resultadoCategoria.listener";
 import { registrarListenerClasificacionEnVivo } from "./listeners/clasificacionEnVivo.listener";
 
@@ -63,6 +64,7 @@ app.use("/api/categorias", categoriaRoutes);
 app.use("/api/claves-respaldo", claveRespaldoRoutes);
 app.use("/api/personas-duplicadas", personaFusionRoutes);
 app.use("/api/sincronizacion", sincronizacionRoutes);
+app.use("/api/rfid", rfidRoutes);
 app.use("/api/usuarios", usuarioGestionRoutes);
 app.use("/api/plantillas-certificado", plantillaCertificadoRoutes);
 app.use('/api', actividadRoutes)
