@@ -36,6 +36,11 @@ Una **transacción** de la cola local (todas las operaciones que el equipo escri
 - **Rechazos:** responder error solo ante algo que el equipo no puede arreglar reintentando. Como la cola es FIFO, **un rechazo permanente frena todo lo que está detrás**. Ejemplo conocido: una `Persona` con `dni` repetido (ver `fusion-persona-dni-web.md`).
 - **Ids y fechas:** los envía el equipo local. No depender de defaults de la base.
 
+## Propuesta (falta que la web la acepte)
+- **Rechazos permanentes:** la web responde `2xx` y guarda la operación rechazada, con el motivo, en una tabla propia (por ejemplo `SubidaRechazada`), para no frenar la cola en plena carrera. Responde con error solo ante lo que se arregla reintentando: caída de la web (`5xx`) o token vencido (`401`). Una Persona con DNI repetido no es un rechazo: se resuelve según `fusion-persona-dni-web.md`.
+- **Cuerpo:** el de la sección "Cuerpo", que es el que envía `ConectorCap`. Los errores responden `{ "error": "mensaje" }`; el equipo local muestra los primeros 200 caracteres en el semáforo.
+- **Token:** la web lo valida con `POWERSYNC_JWT_SECRET` (HS256), el mismo que configura en el servicio de PowerSync: verifica la firma, `aud` y `exp`, y acepta solo `rol` `Administrador` o `Clasificador`.
+
 ## Pendiente de acordar
 - Política ante un rechazo permanente: hoy la cola queda frenada y visible en rojo hasta que alguien lo resuelva. Alternativa: la web responde `2xx` e informa el rechazo en una tabla aparte, para no frenar la cola.
 - Formato exacto del cuerpo y de los códigos de error.

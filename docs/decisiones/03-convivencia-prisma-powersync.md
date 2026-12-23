@@ -1,7 +1,7 @@
 # [03] - Convivencia entre Prisma y las vistas de PowerSync
 
 - **Afecta:** backend
-- **Estado:** propuesto (opción A); falta verificar 8 y 9 con el servicio de sync
+- **Estado:** aceptado y aplicado (opción A); faltan las verificaciones 8, 9 y 10, que requieren el servicio de sync
 
 ## Contexto y problemática
 El backend accede a la base local con Prisma (`@prisma/adapter-better-sqlite3`) y sus migraciones crean tablas reales con `@unique` y claves foráneas.
@@ -42,7 +42,7 @@ Todavía no se sabe si Prisma puede leer y escribir sobre esas vistas sin romper
 | 7 | Insertar en la vista un `id` ya existente | **INFO:** se rechaza (`UNIQUE constraint failed: ps_data__PlantillaCertificado.id`): la estrategia de ids determinísticos es viable |
 | 8 | Columna excluida del stream (`claveCifrada` en el equipo del Clasificador): al volver a descargar la fila que ese equipo subió, ¿queda vacía en local? | _pendiente (requiere el servicio de sync)_ |
 | 9 | Fila escrita en local en una tabla sin stream de descarga para ese rol (`UsoClaveRespaldo` en el Clasificador): ¿persiste o se elimina al subirse? | _pendiente (requiere el servicio de sync)_ |
-| 10 | Avisos en vivo (SSE): ¿`db.watch()` detecta escrituras del SDK, de Prisma y cambios por sync? | **OK para el SDK.** Prisma no puede escribir (ver 2). Lo que llega por sync: _pendiente (requiere el servicio de sync)_ |
+| 10 | Avisos en vivo (SSE): ¿`db.watch()` detecta escrituras del SDK, de Prisma y cambios por sync? | **OK para el SDK** y para lo que escribe la descarga en las tablas internas (`ps_data__…`), con `db.onChange` (`tests/avisosEnVivo.test.ts`). Prisma no puede escribir (ver 2). Falta confirmarlo con un servicio real |
 | 11 | Prisma Migrate primero y PowerSync después, sobre el mismo archivo | **FALLA:** `use DROP TABLE to delete table PlantillaCertificado`: PowerSync no puede crear una vista donde ya hay una tabla real |
 | 12 | Tablas "raw" de PowerSync (en lugar de vistas): ¿se pueden escribir desde una conexión común y evitar el cambio de ejecutor? | **FALLA:** también fallan al escribir desde una conexión común (`no such function: powersync_in_sync_operation`) y un `UNIQUE` real puede bloquear la sincronización. No evitan pasar las escrituras por el SDK |
 
@@ -63,10 +63,10 @@ La opción C (raw tables) se evaluó después del spike (verificación 12): sus 
 
 ## Consecuencias
 - **El esquema de la base local lo define el schema de PowerSync, no Prisma Migrate.** Prisma Migrate se usa solo para la base web. El schema de PowerSync debe derivarse de `schema.prisma` (`String`, enums y `DateTime` como `text`; `Boolean` e `Int` como `integer`; `Float` como `real`).
-- **El refactor alcanza a 63 puntos de escritura en 13 services, 22 usos de `$transaction` en 10 services, 8 escrituras anidadas y `seed.ts`.** Todo pasa a `execute` y `writeTransaction` del SDK. Se puede migrar service por service.
+- **El refactor ya está hecho:** todas las escrituras de los services pasan por `escribir()` (ver `sincronizacion/plan-migracion-services.md`).
 - **Toda escritura por el SDK debe proveer `id` (UUID), `fechaHoraCreacion` y `fechaHoraModificacion`**, porque las vistas no tienen defaults ni `@updatedAt`.
 - **El `rowsAffected` de un `UPDATE` o `DELETE` sobre una vista puede ser 0 aunque haya funcionado:** hay que usar `RETURNING`.
 - **El `id` es único localmente**, así que la estrategia de ids determinísticos (D) de `restricciones-locales.md` es viable. El resto de las restricciones se reemplaza como indica ese documento.
-- **Los avisos en vivo (SSE)** pueden apoyarse en `db.watch()`, que detecta las escrituras del SDK. Falta comprobar los cambios que llegan por sync (verificación 10).
+- **Los avisos en vivo (SSE)** salen de dos lados: los services avisan lo que escribe este equipo (`events/clasificacion.events.ts`) y, mientras hay sincronización, `sync/avisosEnVivo.ts` escucha `db.onChange` sobre `Carrera`, `EjecucionCarrera`, `Clasificacion` y `Resultado` para avisar lo que llega de otras notebooks. Ese listener solo avisa: no regenera los resultados por categoría, porque los calcula y los sube el equipo que hizo el cambio.
 - **Hay que rediseñar** la creación de la base local en desarrollo y el seed, porque Prisma Migrate ya no la crea.
 - **La conexión con el servicio de sincronización** (token, conector y estado) se resuelve en la decisión [08]: vive en el backend, sobre el mismo archivo que lee Prisma.
