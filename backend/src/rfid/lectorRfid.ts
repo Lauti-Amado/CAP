@@ -5,6 +5,14 @@ import { crearClienteCloudbox, type ClienteCloudbox, type EstadoCloudbox } from 
 import { leerConfigRfid, type ConfigRfid } from "./configRfid";
 import { procesarPasada } from "./procesarPasada";
 
+// Sesión de cronometraje de la CloudBox, que acompaña a la carrera (START al iniciarla, STOP al finalizarla)
+export type SesionCloudbox = {
+    estado: "sinIniciar" | "iniciada" | "detenida" | "error";
+    // Respuesta de la CloudBox o motivo del error (por ejemplo READERNOTOK)
+    detalle: string | null;
+    fecha: string | null;
+};
+
 export type EstadoRfid = Omit<EstadoCloudbox, "ultimaPasada"> & {
     configurado: boolean;
     host: string | null;
@@ -12,10 +20,36 @@ export type EstadoRfid = Omit<EstadoCloudbox, "ultimaPasada"> & {
     ultimaPasada: string | null;
     // Hace más de minutosSinLecturas que no llega ninguna pasada (o nunca llegó). Solo importa con la carrera en curso
     sinLecturasRecientes: boolean;
+    sesion: SesionCloudbox;
 };
 
 let cliente: ClienteCloudbox | null = null;
 let config: ConfigRfid = leerConfigRfid();
+let sesion: SesionCloudbox = { estado: "sinIniciar", detalle: null, fecha: null };
+
+const RESPUESTAS_INICIADA = ["OK", "START_MODE"];
+
+async function enviarSesion(comando: "START" | "STOP", estadoSiSale: SesionCloudbox["estado"]): Promise<void> {
+    if (!cliente) return;
+    const fecha = new Date().toISOString();
+    try {
+        const respuesta = String(await cliente.enviar(comando));
+        const salio = comando === "START" ? RESPUESTAS_INICIADA.includes(respuesta) : respuesta === "OK";
+        sesion = { estado: salio ? estadoSiSale : "error", detalle: respuesta, fecha };
+    } catch (error) {
+        sesion = { estado: "error", detalle: error instanceof Error ? error.message : String(error), fecha };
+    }
+    if (sesion.estado === "error") console.warn(`CloudBox: ${comando} no salió (${sesion.detalle})`);
+}
+
+// Nunca frenan la carrera: si no hay CloudBox configurada no hacen nada, y si falla queda en el estado
+export function iniciarSesionCloudbox(): Promise<void> {
+    return enviarSesion("START", "iniciada");
+}
+
+export function detenerSesionCloudbox(): Promise<void> {
+    return enviarSesion("STOP", "detenida");
+}
 
 export async function iniciarLectorRfid(): Promise<void> {
     config = leerConfigRfid();
@@ -45,7 +79,7 @@ export async function detenerLectorRfid(): Promise<void> {
 
 export function estadoRfid(): EstadoRfid {
     const estado: EstadoCloudbox = cliente?.estado()
-        ?? { conexion: "desconectada", lector: "desconocido", ultimaPasada: null, antenas: {}, ultimoError: null };
+        ?? { conexion: "desconectada", lector: "desconocido", ultimaPasada: null, antenas: {}, diferenciaHoraMs: null, ultimoError: null };
     const limite = Date.now() - config.minutosSinLecturas * 60_000;
     return {
         ...estado,
@@ -54,10 +88,6 @@ export function estadoRfid(): EstadoRfid {
         puerto: config.cloudbox.puerto,
         ultimaPasada: estado.ultimaPasada?.toISOString() ?? null,
         sinLecturasRecientes: !estado.ultimaPasada || estado.ultimaPasada.getTime() < limite,
+        sesion,
     };
-}
-
-// Para iniciar y detener la sesión de cronometraje junto con la carrera (pendiente de conectar, docs/rfid/cloudbox.md)
-export function clienteCloudbox(): ClienteCloudbox | null {
-    return cliente;
 }

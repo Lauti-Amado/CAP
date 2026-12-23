@@ -4,7 +4,7 @@
 // cortó la conexión, al volver pide con REWIND las pasadas que se perdieron.
 import net from "node:net";
 import {
-    SeparadorDeMensajes, armarComando, fechaParaCloudbox, interpretarEstadoLector, interpretarMensaje,
+    SeparadorDeMensajes, armarComando, fechaParaCloudbox, interpretarEstadoLector, interpretarMensaje, leerFechaCloudbox,
     type EstadoLector, type PasadaCloudbox,
 } from "./protocoloCloudbox";
 
@@ -15,6 +15,8 @@ export type EstadoCloudbox = {
     lector: EstadoLector;
     ultimaPasada: Date | null;
     antenas: Record<string, UltimaLecturaAntena>;
+    // Hora de la CloudBox menos hora de esta notebook, en milisegundos (null si no se pudo medir)
+    diferenciaHoraMs: number | null;
     ultimoError: string | null;
 };
 
@@ -48,7 +50,7 @@ export function crearClienteCloudbox(opciones: OpcionesCliente): ClienteCloudbox
     const consultaEstadoMs = opciones.consultaEstadoMs ?? 30_000;
     const esperaRespuestaMs = opciones.esperaRespuestaMs ?? 5_000;
 
-    const estado: EstadoCloudbox = { conexion: "desconectada", lector: "desconocido", ultimaPasada: null, antenas: {}, ultimoError: null };
+    const estado: EstadoCloudbox = { conexion: "desconectada", lector: "desconocido", ultimaPasada: null, antenas: {}, diferenciaHoraMs: null, ultimoError: null };
     const pendientes = new Map<string, Pendiente[]>();
     const vistas = new Set<string>();
 
@@ -107,19 +109,35 @@ export function crearClienteCloudbox(opciones: OpcionesCliente): ClienteCloudbox
         } catch (error) {
             estado.ultimoError = error instanceof Error ? error.message : String(error);
         }
+        await medirHora();
+    }
+
+    // El tiempo bruto se calcula con la hora de inicio de esta notebook y las pasadas traen la hora de la CloudBox:
+    // se mide la diferencia para poder avisar. Se toma la hora local en la mitad del viaje del pedido
+    async function medirHora() {
+        try {
+            const antes = Date.now();
+            const resultado = await enviar("GETSYSTEMTIME");
+            const despues = Date.now();
+            const hora = leerFechaCloudbox((resultado as { timestamp?: unknown } | null)?.timestamp);
+            estado.diferenciaHoraMs = hora ? Math.round(hora.getTime() - (antes + despues) / 2) : null;
+        } catch {
+            estado.diferenciaHoraMs = null;
+        }
     }
 
     async function alConectar(esReconexion: boolean) {
         estado.conexion = "conectada";
         estado.ultimoError = null;
         if (opciones.bounceSegundos) void enviar("SETBOUNCETIME", opciones.bounceSegundos).catch(() => undefined);
-        await consultarEstado();
-        // Lo que pasó mientras estaba desconectado vuelve a llegar como pasadas comunes (las repetidas se descartan)
+        // Lo que pasó mientras estaba desconectado vuelve a llegar como pasadas comunes (las repetidas se descartan).
+        // Va antes de consultar el estado, para no esperar esas respuestas
         if (esReconexion && estado.ultimaPasada) {
             const desde = new Date(estado.ultimaPasada.getTime() - MARGEN_REWIND_MS);
             const hasta = new Date(Date.now() + 60_000);
             void enviar("REWIND", fechaParaCloudbox(desde), fechaParaCloudbox(hasta)).catch(() => undefined);
         }
+        await consultarEstado();
     }
 
     function programarReintento() {
@@ -153,6 +171,7 @@ export function crearClienteCloudbox(opciones: OpcionesCliente): ClienteCloudbox
             if (socket === nuevo) socket = null;
             estado.conexion = "desconectada";
             estado.lector = "desconocido";
+            estado.diferenciaHoraMs = null;
             rechazarPendientes("Se cortó la conexión con la CloudBox");
             programarReintento();
         });
