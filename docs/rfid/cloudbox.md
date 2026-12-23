@@ -55,7 +55,8 @@ Cada CloudBox es un `LectorRFID`. Se identifica con `codigoLector` de `rfid.json
 ## Configuración (`rfid.json`)
 - **Instalado:** en la carpeta de datos (`%APPDATA%\sistema-clasificacion-cap\rfid.json`). Electron pasa la ruta en `RFID_CONFIG`.
 - **Desarrollo:** `backend/rfid.json`, que no se sube al repo. Hay un ejemplo en `backend/rfid.example.json`.
-- **Sin archivo, o sin `cloudbox.host`, el lector queda apagado** y la clasificación es manual. Se lee al arrancar la app: para que tome un cambio, hay que reiniciarla (pendiente: la pantalla Configuración RFID).
+- **Sin archivo, o sin `cloudbox.host`, el lector queda apagado** y la clasificación es manual.
+- Se edita desde **Administración > Configuración RFID** (`PUT /api/rfid/configuracion`, solo Administrador): guardar escribe `rfid.json` y vuelve a conectar con la CloudBox, sin reiniciar la app. "Apagar lector" guarda la dirección vacía.
 
 ```json
 {
@@ -78,6 +79,12 @@ Los valores de `lecturasMinimas`, `bounceSegundos` y `minutosSinLecturas` son pr
 - `sinLecturasRecientes`: hace más de `minutosSinLecturas` que no llega ninguna pasada.
 - `diferenciaHoraMs`: hora de la CloudBox menos hora de la notebook, en milisegundos (`null` si no se pudo medir).
 - `sesion`: la sesión de cronometraje (`sinIniciar`, `iniciada`, `detenida` o `error`), con la respuesta de la CloudBox en `detalle`.
+- `minutosSinLecturas` y `antenasRecientes`: las antenas que leyeron en ese lapso.
+
+**En pantalla:**
+- El dashboard y la Configuración RFID muestran la conexión, el lector, la sesión, la última pasada y las 8 antenas (en verde las que leyeron hace poco). Si la hora de la CloudBox difiere en más de 1 segundo de la de la notebook, avisan.
+- Con la carrera en curso, el Dashboard de Clasificación avisa si no hay conexión con la CloudBox, si no encuentra el lector o si la sesión no se pudo iniciar, para seguir en manual. **No avisa por falta de lecturas:** entre la largada y las primeras llegadas puede no haber ninguna durante mucho tiempo.
+- Sin CloudBox configurada no aparece ningún aviso: la clasificación sigue siendo manual, como antes.
 
 **La CloudBox no informa el estado de cada antena por TCP.** Su prueba de antenas solo existe en la interfaz web y no funciona con la sesión iniciada. Por eso el estado por antena es "cuándo leyó por última vez", y no hace falta un modelo `Antena`.
 
@@ -108,15 +115,12 @@ Los valores de `lecturasMinimas`, `bounceSegundos` y `minutosSinLecturas` son pr
 
 ## Pendientes
 **Se pueden hacer ya:**
-- Mostrar `GET /api/rfid/estado` en el dashboard y en la clasificación (hoy el estado RFID es de prueba).
-- Pantalla Configuración RFID en Administración: editar `rfid.json` y reconectar sin reiniciar.
-- Mostrar en pantalla si la sesión no se pudo iniciar y si la hora de la CloudBox difiere de la notebook en más de 1 segundo (el tiempo bruto usa la hora de inicio de la notebook). La sesión (`START`/`STOP` con la carrera) y la medición de la hora ya están hechas.
-- Contingencia: con la carrera en curso, si la conexión está caída, el lector no aparece o `sinLecturasRecientes`, avisar en la pantalla de clasificación para pasar a manual.
+**Se pueden hacer ya:**
 - Detectar huecos en `passingNumber` y pedir `REWIND` (si el supuesto 8 lo permite).
 
 **Con el equipo:** confirmar los supuestos; elegir `bounceSegundos` y `lecturasMinimas`; el criterio de pasada.
 
-**Con Gino (schema compartido):** columnas opcionales `antena` y `vecesLeido` en `LecturaRFID`; las vueltas por distancia en `DistanciaCarrera`.
+**(schema compartido):** columnas opcionales `antena` y `vecesLeido` en `LecturaRFID`; las vueltas por distancia en `DistanciaCarrera`.
 
 **Reglas:** crear el `Resultado` automáticamente desde las `LecturaRFID` (`parametros-de-lectura.md`).
 

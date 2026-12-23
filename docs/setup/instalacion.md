@@ -30,7 +30,7 @@ Sin internet, se puede usar un archivo: `npm run config:exportar` genera `cap-co
 `npm run activacion:prueba`: simula la web en este equipo, para probar la activación antes de que exista el endpoint real.
 
 ## LECTOR RFID (CLOUDBOX)
-El lector se activa con un archivo `rfid.json` que tiene la dirección de la CloudBox. En el instalado va en la carpeta de datos; en desarrollo, en `backend/rfid.json` (hay un ejemplo en `backend/rfid.example.json`). Sin ese archivo, la clasificación es manual. Detalle en `docs/rfid/cloudbox.md`.
+El lector se activa con un archivo `rfid.json` que tiene la dirección de la CloudBox. Se carga desde Administración > Configuración RFID, o a mano: en el instalado va en la carpeta de datos; en desarrollo, en `backend/rfid.json` (hay un ejemplo en `backend/rfid.example.json`). Sin ese archivo, la clasificación es manual. Detalle en `docs/rfid/cloudbox.md`.
 
 `npm run cloudbox:prueba`: simula una CloudBox en este equipo (`127.0.0.1:4011`, el del ejemplo), que manda pasadas inventadas. Con `-- --epcs <EPC>` usa chips cargados en la base local.
 

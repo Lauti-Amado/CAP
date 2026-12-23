@@ -1,6 +1,6 @@
 # Parámetros de lectura RFID
 
-Estos parámetros son propios de cada notebook y no se sincronizan con la web. Se guardan en `rfid.json`, en la carpeta de datos, para no agregar tablas al esquema de PowerSync. El backend lo lee al arrancar (`backend/src/rfid/configRfid.ts`; formato y ubicación en `cloudbox.md`). Editarlos desde "Configuración RFID" en Administración queda pendiente: hoy se edita el archivo.
+Estos parámetros son propios de cada notebook y no se sincronizan con la web. Se guardan en `rfid.json`, en la carpeta de datos, para no agregar tablas al esquema de PowerSync. El backend lo lee al arrancar (`backend/src/rfid/configRfid.ts`; formato y ubicación en `cloudbox.md`) y se edita desde **Administración > Configuración RFID**, que lo guarda y vuelve a conectar.
 
 | Parámetro | Qué es | ¿Se conoce el valor? |
 |---|---|---|
@@ -9,7 +9,7 @@ Estos parámetros son propios de cada notebook y no se sincronizan con la web. S
 | Bounce time (`bounceSegundos`) | Lecturas del mismo chip dentro de este lapso son la misma pasada (el lector repite decenas de lecturas por pasada). **Lo aplica la CloudBox**; el sistema se lo manda al conectar | **No.** El manual sugiere de 5 a 10 segundos; provisorio 5. Sale de probar lecturas reales |
 | Criterio de pasada (RSSI o first/last seen) | Qué lectura representa el instante de la pasada | **No. Lo decide la CloudBox** (el `timestamp` de cada pasada); falta confirmar cuál usa (supuesto 5 de `cloudbox.md`) |
 | Lecturas mínimas por pasada (`lecturasMinimas`, RF8) | Una pasada con menos lecturas (`seenCount`) se descarta como lectura falsa | **No.** Provisorio 1 (no descarta nada). Sale de ver cuántas lecturas da el lector por pasada |
-| Minutos sin lecturas (`minutosSinLecturas`) | Con la carrera en curso, si no llega ninguna pasada en este lapso se avisa que pudo caer la lectura | **No.** Provisorio 5. Depende del ritmo de llegada |
+| Minutos sin lecturas (`minutosSinLecturas`) | Una antena que no leyó en este lapso se muestra en gris. No se usa como alarma: entre la largada y las primeras llegadas puede no haber lecturas durante mucho tiempo | **No.** Provisorio 5 |
 | Vueltas por distancia | Cantidad de pasadas bajo el arco hasta la llegada, **sin contar la salida**. En las distancias largas, el corredor da vueltas y pasa varias veces por el mismo arco | **Sí, es regla de negocio**, pero depende del circuito de cada carrera: no va en este archivo sino en la distancia de la carrera (`DistanciaCarrera`), y agregarla es un cambio del schema compartido a coordinar con la web |
 | Tiempo mínimo entre pasadas | Dos pasadas más cercanas se fusionan (repetidos y lecturas falsas) | No. Depende del largo de la vuelta. Puede alcanzar con el bounce time |
 | Ventana de largada | Hasta cuándo después del inicio real una pasada se considera la salida del corredor y se ignora | No. Depende de la cantidad de corredores |
