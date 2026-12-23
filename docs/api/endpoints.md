@@ -20,7 +20,7 @@ Todas las rutas están implementadas y montadas en `backend/src/app.ts`. Esta li
 |---|---|---|---|
 | `GET` | `/api/usuarios?pagina={n}` | Admin | Listar los usuarios del personal, paginados de a 10 |
 | `GET` | `/api/usuarios/{id}` | Admin | Consultar un usuario |
-| `PATCH` | `/api/usuarios/{id}` | Admin | Reemplazar sus roles. Body: `{ "roles": ["Administrador", "Clasificador"] }` (al menos uno) |
+| `PATCH` | `/api/usuarios/{id}` | Admin | Reemplazar sus roles. Body: `{ "roles": ["Administrador", "Clasificador"] }` (al menos uno). Si la cuenta pasa a ser Clasificador sin rol Administrador y está activa, recibe 8 claves de respaldo; si deja de serlo, se anulan las disponibles |
 | `PATCH` | `/api/usuarios/{id}/estado` | Admin | Poner un usuario `Activo` o `Inactivo`. Body: `{ "estado": "Inactivo" }`. Al desactivarlo se anulan sus claves de respaldo disponibles; al reactivar a un Clasificador sin rol Administrador se le genera un juego nuevo de 8. Nadie puede desactivarse a sí mismo (`409`) |
 
 #### Claves de respaldo (solo Administrador)
