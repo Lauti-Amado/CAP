@@ -30,7 +30,7 @@ Define la API del sistema, con los endpoints que se utilizan.
     - `app.ts`: build de la API con Express; con registro de rutas.
     - `index.ts`: pone la API a escuchar en un puerto.
     - `config/`: configuraciones globales del backend.
-    - `routes/`: definición válida de las requests para cada endpoint (verbo + path) de cada entidad. Por ejemplo, `GET api/auth/yo` se define en `auth.routes`. A cada endpoint se le puede sumar uno o más *middlewares*.
+    - `routes/`: definición válida de las requests para cada endpoint (verbo + path) de cada entidad. Por ejemplo, `GET api/auth/yo` se define en `usuario.routes`. A cada endpoint se le puede sumar uno o más *middlewares*.
     - `middlewares/`: capa de software intermedia que intercepta la request de un endpoint, con funcionalidades varias. Por ejemplo, `authenticate()` de `auth.middleware` valida que el usuario haya enviado un token auténtico.
     - `controllers/`: definición de los controllers de cada entidad llamados luego de realizar una request a un endpoint, que coordina los *services* a ejecutar y entreg finalmente una response HTTP en el formato correcto.
     - `services/`: definición de funciones con lógica de negocio y acceso a datos, ejecutados por los controllers.
@@ -43,7 +43,7 @@ Define la API del sistema, con los endpoints que se utilizan.
     - `rules/`: reglas de negocio puras, sin acceso a la base, que usan los services.
     - `jobs/`, `listeners/` y `events/`: tareas periódicas y avisos entre módulos (por ejemplo, la reposición de claves de respaldo y los resultados por categoría al cambiar la clasificación).
     - `utils/`: funciones auxiliares (claves de respaldo, ejecución de la fusión de personas).
-    - `tests/`: tests del backend (`npm test`); corren los mismos escenarios con `BASE_LOCAL=prisma` y `BASE_LOCAL=powersync`.
+- `tests/`: tests del backend (`npm test`); corren los mismos escenarios con `BASE_LOCAL=prisma` y `BASE_LOCAL=powersync`.
 - `spike/`: scripts de prueba descartables (por ejemplo `spike-sync.ts`, ver `docs/sincronizacion/cerrar-spike-sync.md`).
 - `prisma.config.ts`: configuración de Prisma (schema, migraciones y seed).
 - `api.http`: pedidos de ejemplo para probar la API desde el editor.
