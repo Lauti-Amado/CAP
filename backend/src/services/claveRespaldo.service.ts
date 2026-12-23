@@ -151,6 +151,10 @@ async function consumirSinCola(clave: string, usuarioId: string): Promise<boolea
     });
 }
 
+export function contarClavesDisponibles(usuarioId: string): Promise<number> {
+    return prisma.claveRespaldo.count({ where: { usuarioId, estado: "Disponible" } });
+}
+
 //Dentro de una escritura ya abierta: anula las claves disponibles de una cuenta (las usadas quedan como historial)
 export async function anularClavesDisponibles(ejecutor: Ejecutor, usuarioId: string): Promise<void> {
     await actualizarDonde(ejecutor, "ClaveRespaldo", { usuarioId, estado: "Disponible" }, { estado: "Invalidada" });

@@ -9,7 +9,7 @@ import { enCola, escribir } from "../db/transaccion";
 import { idDeterministico } from "../db/ids";
 import { ErrorNoEncontrado } from "../errors/errorNoEncontrado.error";
 import { toPaginaDto } from "../dtos/pagina.dto";
-import { anularClavesDisponibles, crearJuegoDeClaves, rolesUsanClaves } from "./claveRespaldo.service";
+import { anularClavesDisponibles, contarClavesDisponibles, crearJuegoDeClaves, rolesUsanClaves } from "./claveRespaldo.service";
 
 const LIMITE_POR_PAGINA = 10;
 
@@ -45,7 +45,9 @@ export async function obtener(id: string): Promise<UsuarioGestionDTO> {
     return toUsuarioGestionDto(usuario);
 }
 
-//Reemplaza los roles gestionables de un usuario, tocando solo los que cambian
+//Reemplaza los roles gestionables de un usuario, tocando solo los que cambian.
+//Si la cuenta pasa a poder usar claves de respaldo (clasificador activo sin rol Administrador) recibe un juego,
+//y si deja de poder usarlas se anulan las disponibles
 export async function actualizarRoles(id: string, rolesNuevos: Rol[], solicitanteId: string): Promise<UsuarioGestionDTO> {
     await enCola(() => actualizarRolesSinCola(id, rolesNuevos, solicitanteId));
     return obtener(id);
@@ -72,6 +74,17 @@ async function actualizarRolesSinCola(id: string, rolesNuevos: Rol[], solicitant
         ? await prisma.rolAdministrativo.findMany({ where: { rol: { in: aAgregar } } })
         : [];
 
+    //Todos los roles (también los no gestionables), antes y después del cambio
+    const todosAntes = usuario.roles.map(ur => ur.rolAdministrativo.rol);
+    const quitados = new Set(aQuitar.map(ur => ur.rolAdministrativo.rol));
+    const todosDespues = [...todosAntes.filter(rol => !quitados.has(rol)), ...aAgregar];
+
+    const usabaClaves = rolesUsanClaves(todosAntes);
+    const usaClaves = rolesUsanClaves(todosDespues);
+    //Un inactivo no recibe claves: las recibe al reactivarlo (cambiarEstado)
+    const darClaves = usaClaves && !usabaClaves && usuario.estado === "Activo" && (await contarClavesDisponibles(id)) === 0;
+    const anularClaves = usabaClaves && !usaClaves;
+
     await escribir(async (ejecutor) => {
         if (aQuitar.length > 0) {
             await eliminarVarias(ejecutor, "UsuarioRol", aQuitar.map(ur => ur.id));
@@ -84,6 +97,8 @@ async function actualizarRolesSinCola(id: string, rolesNuevos: Rol[], solicitant
                 rolAdministrativoId: ra.id,
             })));
         }
+        if (darClaves) await crearJuegoDeClaves(ejecutor, id);
+        if (anularClaves) await anularClavesDisponibles(ejecutor, id);
     });
 }
 
