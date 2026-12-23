@@ -10,7 +10,7 @@ Todas las rutas están implementadas y montadas en `backend/src/app.ts`. Esta li
 | Método | Ruta | Permiso | Propósito |
 |---|---|---|---|
 | `POST` | `/api/auth/login` | Público | Iniciar sesión con email y contraseña. Un usuario `Inactivo` recibe `403` (solo si la contraseña es correcta) |
-| `POST` | `/api/auth/contingencia` | Público | Iniciar sesión con email y clave de respaldo de uso único (solo Clasificadores). Bloquea el email tras 5 fallos durante 15 minutos |
+| `POST` | `/api/auth/contingencia` | Público | Iniciar sesión con email y clave de respaldo de uso único (solo Clasificadores activos). Bloquea el email tras 5 fallos durante 15 minutos |
 | `POST` | `/api/auth/logout` | Público | Cerrar sesión |
 | `GET` | `/api/auth/yo` | Con sesión | Obtener el usuario autenticado |
 
