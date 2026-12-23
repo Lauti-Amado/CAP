@@ -5,7 +5,7 @@ Complementa la decisión [03] (opción A: Prisma solo lee; las escrituras de la 
 Fuente: búsqueda de `.create(`, `.createMany(`, `.update(`, `.updateMany(`, `.upsert(`, `.delete(` y `.deleteMany(` sobre `prisma` y `tx` en `backend/src`. No hay `$executeRaw` ni `$queryRaw`.
 
 ## Resumen
-- **68 escrituras directas en 14 services** (63 previas a la trazabilidad, más `registroModificacion.createMany` y el `usuario.update` de `usuarioGestion.cambiarEstado`).
+- **70 escrituras directas en 15 services** (63 previas a la trazabilidad, más `registroModificacion.createMany`, el `usuario.update` de `usuarioGestion.cambiarEstado` y las dos de `lecturaRFID`).
 - **5 escrituras anidadas** que hay que separar en inserts con el `id` del padre: `ejecucion.upsert` (2, en `carreraEstado`), `comprobante.create` dentro de `compra.create` (1, en `inscripcionGestion`), y los `upsert` de contacto de emergencia (2, ya contados como `persona.upsert`).
 - **22 usos de `$transaction` en 10 services.** Pasan a `writeTransaction`.
 - **`prisma/seed.ts`: 33 escrituras**, a rediseñar junto con la creación de la base local (decisión [03]).
@@ -31,6 +31,8 @@ Oleada: orden de migración al módulo de escritura (ver estrategia).
 | 1 | `certificados.service.ts:30` | `obtenerInscripcion` | `certificadoCarrera` | `upsert` | Unique `inscripcionId`. Hoy es un upsert de Prisma: pasa a `INSERT ... ON CONFLICT` o lectura previa (T). |
 | 1 | `certificados.service.ts:37` | `obtenerInscripcion` | `certificadoCarrera` | `upsert` | Unique `inscripcionId`. Hoy es un upsert de Prisma: pasa a `INSERT ... ON CONFLICT` o lectura previa (T). |
 | 1 | `lecturaHuerfana.service.ts:14` | `registrarLecturaHuerfana` | `lecturaHuerfana` | `create` | Se llama por cada lectura RFID sin chip: es la ruta más frecuente. Evaluar impacto en la cola de subida. |
+| 1 | `lecturaRFID.service.ts:30` | `registrarLecturaRFID` | `lecturaRFID` | `createMany` | Nace con `escribir()`. Pasadas de la CloudBox de chips asociados a un dorsal, de a lotes como las huérfanas. Id determinístico (EPC + hora); antes de insertar se descartan las que ya existen. |
+| 1 | `lecturaRFID.service.ts:54` | `asegurarLectorRFID` | `lectorRFID` | `create` | Nace con `escribir()` y `enCola()`. Crea la fila de la CloudBox la primera vez, con id determinístico. |
 | 1 | `plantillaCertificado.service.ts:18` | `crear` | `plantillaCertificado` | `create` |  |
 | 1 | `plantillaCertificado.service.ts:23` | `actualizar` | `plantillaCertificado` | `update` |  |
 | 1 | `plantillaCertificado.service.ts:30` | `activar` | `plantillaCertificado` | `updateMany` | Desactiva las demás. Debe ser una sola transacción con el `update` siguiente. |
@@ -143,8 +145,8 @@ Notas de la oleada 3:
 - Escrituras agregadas después de la migración: `clasificacion.importarResultados` (importación desde Excel) escribe `Resultado` y `Clasificacion` con `escribir()` y `enCola()`, con ids determinísticos y trazabilidad, igual que `registrarResultado`.
 
 ### 4. Decisiones tomadas
-- **Ids determinísticos (D):** UUIDv5 sobre la clave natural (`db/ids.ts`, `idDeterministico`), para `Clasificacion` (`inscripcionId`), `UsuarioRol` (`usuarioId + rolAdministrativoId`) y `Dorsal` (`numero`). `UsuarioRol` ya lo usa; `Clasificacion`, `Dorsal`, `Resultado` y `EjecucionCarrera` también (oleada 3).
-- **`LecturaHuerfana`:** una fila por lectura, guardadas de a lotes en una sola operación (`bufferEscritura.ts`: hasta 50 lecturas o ~1 s). Al apagar la aplicación se vacía el buffer. Si el guardado falla se reintenta, con un tope de 5000 pendientes.
+- **Ids determinísticos (D):** UUIDv5 sobre la clave natural (`db/ids.ts`, `idDeterministico`), para `Clasificacion` (`inscripcionId`), `UsuarioRol` (`usuarioId + rolAdministrativoId`), `Dorsal` (`numero`), `LecturaRFID` (EPC + hora) y `LectorRFID` (`codigoLector` de `rfid.json`). `UsuarioRol` ya lo usa; `Clasificacion`, `Dorsal`, `Resultado` y `EjecucionCarrera` también (oleada 3).
+- **`LecturaHuerfana`:** una fila por lectura, guardadas de a lotes en una sola operación (`bufferEscritura.ts`: hasta 50 lecturas o ~1 s). Al apagar la aplicación se vacía el buffer. Si el guardado falla se reintenta, con un tope de 5000 pendientes. `LecturaRFID` se guarda igual (`lecturaRFID.service.ts`), y antes de insertar descarta las que ya están, porque la misma pasada puede llegar dos veces (`REWIND` u otra notebook).
 
 ### 5. Pruebas
 - `tests/escritura.test.ts`: el módulo contra una base SQLite con las migraciones reales (tipos, defaults, `RETURNING`, lotes, inyección de nombres) y la coincidencia de `tablas.ts` con `schema.prisma`.

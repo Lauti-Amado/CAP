@@ -5,7 +5,7 @@ Debe notarse que Electron tan sólo cumple la función de ser un empaquetador, q
 La única excepción es la ventana de activación de un equipo nuevo (`ventanaActivacion.html`), que se comunica con Electron antes de que arranque el backend.
 
 ### Raíz
-- `scripts/`: scripts de armado y configuración (dependencias de producción, exportar `cap-config.json`, simular la activación con la web).
+- `scripts/`: scripts de armado y configuración (dependencias de producción, exportar `cap-config.json`, simular la activación con la web) y de prueba de la CloudBox (simulador y consola, ver `docs/rfid/cloudbox.md`).
 - `build/icon.ico`: ícono del instalador y de la app.
 
 ### Electron
@@ -39,7 +39,8 @@ Define la API del sistema, con los endpoints que se utilizan.
     - `types/`: tipos de datos + tipos de datos globales (`express.d`). No confundir con DTOs.
     - `errors/`: errores custom que heredan de `base.error`, arrojados en un service e interceptados por `errorHandler.middleware` cuando se incumple una regla de negocio. Por ejemplo, `throw new ErrorDniDuplicado()` en un service.
     - `db/`: capa de escritura de la base local (`escribir()`, `enCola()`, ejecutores de Prisma y de PowerSync, ids determinísticos).
-    - `sync/`: conexión con PowerSync (token, conector, esquema, estado de sincronización y avisos en vivo de lo que llega por sync)..
+    - `sync/`: conexión con PowerSync (token, conector, esquema, estado de sincronización y avisos en vivo de lo que llega por sync).
+    - `rfid/`: conexión con la CloudBox del lector RFID (protocolo, cliente TCP, configuración de `rfid.json` y qué se guarda de cada pasada, ver `docs/rfid/cloudbox.md`).
     - `rules/`: reglas de negocio puras, sin acceso a la base, que usan los services.
     - `jobs/`, `listeners/` y `events/`: tareas periódicas y avisos entre módulos (por ejemplo, la reposición de claves de respaldo y los resultados por categoría al cambiar la clasificación).
     - `utils/`: funciones auxiliares (claves de respaldo, ejecución de la fusión de personas).

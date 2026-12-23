@@ -16,6 +16,6 @@ El backend de la aplicación es local (atiende al usuario de la máquina que lo 
 - **Subida:** los cambios locales se envían al endpoint de subida de la web (`docs/integracion/subida-powersync-web.md`).
 - **Activación:** un equipo nuevo pide su configuración a la web una sola vez (`docs/integracion/activacion-equipos-web.md`).
 
-La comunicación con el sistema de chips RFID se documenta en `docs/rfid/`.
+Con el sistema de chips RFID, el backend es cliente: se conecta por TCP a la CloudBox del lector (decisión [12] y `docs/rfid/cloudbox.md`).
 
 En general, esta decisión permite una mayor facilidad del manejo de requests con URLs y conexiones.
