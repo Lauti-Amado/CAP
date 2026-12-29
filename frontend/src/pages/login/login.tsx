@@ -45,7 +45,7 @@ export default function Login() {
     const ToggleIcon = showPassword ? Eye : EyeOff;
 
     return (
-        <Container className="min-vh-100 d-flex align-items-center justify-content-center py-4">
+        <Container className="d-flex align-items-center justify-content-center py-4" style={{ minHeight: '100%' }}>
             <Row className="w-100 justify-content-center">
                 <Col xs={12} sm={9} md={7} lg={5} xl={4}>
                     <Card className="shadow border-0 overflow-hidden">

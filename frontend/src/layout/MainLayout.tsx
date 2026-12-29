@@ -8,7 +8,7 @@ import { BreadcrumbProvider } from '../context/BreadcrumbContext';
 export default function MainLayout() {
   return (
     <BreadcrumbProvider>
-      <Container fluid className='vh-100 overflow-hidden p-0'>
+      <Container fluid className='h-100 overflow-hidden p-0'>
         <Row className="h-100 g-0 flex-nowrap">
           
           {/*Asidebar izquierda*/}

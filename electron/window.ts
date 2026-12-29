@@ -14,6 +14,10 @@ let ventanaCarga: BrowserWindow | null = null;
 //Tamaño, posición y si estaba maximizada al cerrar, para abrir la ventana como la dejó el usuario
 type EstadoVentana = { bounds: Rectangle; maximizada: boolean };
 const TAMANIO_INICIAL = { width: 1200, height: 800 };
+
+//La barra de título la dibuja la página (BarraVentana.tsx); Electron solo pone encima los botones de la ventana.
+//Color y alto tienen que coincidir con COLOR_BARRA_VENTANA y ALTO_BARRA_VENTANA del frontend
+const BARRA_TITULO = { color: '#157347', symbolColor: '#ffffff', height: 32 };
 const rutaEstadoVentana = () => path.join(app.getPath('userData'), 'ventana.json');
 
 function leerEstadoVentana(): EstadoVentana | null {
@@ -65,6 +69,8 @@ export function crearVentanaPrincipal(): void {
         minWidth: 1024,
         minHeight: 768,
         show: false,
+        titleBarStyle: 'hidden',
+        titleBarOverlay: BARRA_TITULO,
         autoHideMenuBar: true, //Se puede ver con alt
         webPreferences: {
             nodeIntegration: false,
