@@ -7,8 +7,8 @@ import { idParamSchema } from "../validations/id.validations";
 
 const router = Router();
 
-// Pantalla de Resultados: la usan ambos roles
-const protegido = [authenticate, authorize("Administrador", "Clasificador")];
+// Envío de certificados desde Resultados: solo el Administrador (el Clasificador no descarga plantillas ni certificados)
+const protegido = [authenticate, authorize("Administrador")];
 
 router.get("/carreras/:id/certificados/candidatos",
     ...protegido, validateParams(idParamSchema), certificadosController.getCandidatos);

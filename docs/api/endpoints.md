@@ -102,10 +102,10 @@ Todas las rutas están implementadas y montadas en `backend/src/app.ts`. Esta li
 
 | Método | Ruta | Permiso | Propósito |
 |---|---|---|---|
-| `GET` | `/api/carreras/{id}/certificados/candidatos?busqueda={texto}` | Ambos | Socios que finalizaron la carrera y pueden recibir certificado (hasta 20) |
-| `GET` | `/api/carreras/{id}/certificados/pendientes` | Ambos | Certificados en cola por falta de conexión |
-| `POST` | `/api/carreras/{id}/certificados/pendientes/reintentar` | Ambos | Reintentar el envío de la cola; corta en el primer "sin conexión" |
-| `POST` | `/api/inscripciones/{id}/certificado` | Ambos | Enviar el certificado de un corredor. `200` si se envió, `202` si quedó en cola sin conexión |
+| `GET` | `/api/carreras/{id}/certificados/candidatos?busqueda={texto}` | Admin | Socios que finalizaron la carrera y pueden recibir certificado (hasta 20) |
+| `GET` | `/api/carreras/{id}/certificados/pendientes` | Admin | Certificados en cola por falta de conexión |
+| `POST` | `/api/carreras/{id}/certificados/pendientes/reintentar` | Admin | Reintentar el envío de la cola; corta en el primer "sin conexión" |
+| `POST` | `/api/inscripciones/{id}/certificado` | Admin | Enviar el certificado de un corredor. `200` si se envió, `202` si quedó en cola sin conexión |
 | `GET` | `/api/plantillas-certificado` | Admin | Listar las plantillas |
 | `POST` | `/api/plantillas-certificado` | Admin | Crear una plantilla |
 | `PUT` | `/api/plantillas-certificado/{id}` | Admin | Modificar una plantilla |
