@@ -2,16 +2,7 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Button, Card, Col, Row } from 'react-bootstrap';
-import {
-  AlertTriangle,
-  CalendarDays,
-  Clock,
-  MapPin,
-  Play,
-  Ruler,
-  Square,
-} from 'lucide-react';
-
+import { AlertTriangle, CalendarDays, Clock, MapPin, Play, Ruler, Square,} from 'lucide-react';
 import EstadoCarreraBadge from '../../components/carrera/EstadoCarreraBadge';
 import ParticipantesCard from '../../components/clasificacion/ParticipantesCard';
 import EstadisticasClasificacion from '../../components/clasificacion/EstadisticasClasificacion';
@@ -89,10 +80,11 @@ const DashboardClasificacion = () => {
     );
   }
 
-  const puedeIniciar =
-    tieneRol('Administrador') && carrera.estado === 'Entrega_kits';
+  const esAdministrador = tieneRol('Administrador');
 
-  const motivoNoIniciar = !tieneRol('Administrador')
+  const puedeIniciar = esAdministrador && carrera.estado === 'Entrega_kits';
+
+  const motivoNoIniciar = !esAdministrador
     ? 'Solo un administrador puede iniciar la carrera.'
     : 'La carrera debe estar en etapa de entrega de kits.';
 
@@ -221,23 +213,32 @@ const DashboardClasificacion = () => {
                   onMouseLeave={(e) =>
                     (e.currentTarget.style.backgroundColor = '#b91c1c')
                   }
-                  disabled={procesando}
+                  disabled={!esAdministrador || procesando}
                 >
                   <Square size={13} fill="currentColor" aria-hidden="true" />
                   DETENER CARRERA
                 </Button>
 
-                <p
-                  className="d-flex align-items-center gap-1 mt-1 mb-0 text-danger text-start"
-                  style={{ fontSize: '0.72rem', maxWidth: '260px' }}
-                >
-                  <AlertTriangle
-                    size={12}
-                    className="flex-shrink-0"
-                    aria-hidden="true"
-                  />
-                  Detener la carrera finalizará el cronómetro oficial.
-                </p>
+                {esAdministrador ? (
+                  <p
+                    className="d-flex align-items-center gap-1 mt-1 mb-0 text-danger text-start"
+                    style={{ fontSize: '0.72rem', maxWidth: '260px' }}
+                  >
+                    <AlertTriangle
+                      size={12}
+                      className="flex-shrink-0"
+                      aria-hidden="true"
+                    />
+                    Detener la carrera finalizará el cronómetro oficial.
+                  </p>
+                ) : (
+                  <p
+                    className="mt-1 mb-0 text-muted text-start"
+                    style={{ fontSize: '0.72rem', maxWidth: '260px' }}
+                  >
+                    Solo un administrador puede detener la carrera.
+                  </p>
+                )}
               </div>
             )}
           </div>
