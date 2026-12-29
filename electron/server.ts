@@ -59,6 +59,8 @@ export async function inicializarBackend(): Promise<boolean> {
     process.env.FRONTEND_URL = `http://127.0.0.1:${PUERTO}`;
     process.env.DATABASE_URL = `file:${dbPath}`;
     process.env.BACKUP_DIR = path.join(app.getPath('documents'), 'CAP', 'backups');
+    // Configuración RFID de esta notebook (dirección de la CloudBox y parámetros de lectura), en la carpeta de datos
+    process.env.RFID_CONFIG = path.join(app.getPath('userData'), 'rfid.json');
         cargarVariables();
 
     // Con BASE_LOCAL=powersync el esquema lo crea PowerSync al arrancar el backend (inicializarBaseLocal):

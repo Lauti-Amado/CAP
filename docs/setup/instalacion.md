@@ -29,6 +29,13 @@ Sin internet, se puede usar un archivo: `npm run config:exportar` genera `cap-co
 
 `npm run activacion:prueba`: simula la web en este equipo, para probar la activación antes de que exista el endpoint real.
 
+## LECTOR RFID (CLOUDBOX)
+El lector se activa con un archivo `rfid.json` que tiene la dirección de la CloudBox. En el instalado va en la carpeta de datos; en desarrollo, en `backend/rfid.json` (hay un ejemplo en `backend/rfid.example.json`). Sin ese archivo, la clasificación es manual. Detalle en `docs/rfid/cloudbox.md`.
+
+`npm run cloudbox:prueba`: simula una CloudBox en este equipo (`127.0.0.1:4011`, el del ejemplo), que manda pasadas inventadas. Con `-- --epcs <EPC>` usa chips cargados en la base local.
+
+`npm run cloudbox:consola -- <ip> <puerto>`: se conecta a una CloudBox (real o el simulador), deja escribir comandos y muestra lo que llega tal cual. Es para la primera prueba con el equipo y guarda todo en `cloudbox-captura.txt`.
+
 ## ACTUALIZAR Y DESINSTALAR
 - **Aviso de Windows:** el instalador no está firmado. Si se descargó de internet, Windows muestra *Windows protegió su PC*: *Más información* → *Ejecutar de todas formas*.
 - **Actualizar:** ejecutar el instalador de la versión nueva con la app cerrada. Conserva la base, los secretos y los respaldos, y aplica las migraciones pendientes al abrir. Cada versión que se reparte sube el número de `version` en `package.json`.
