@@ -32,6 +32,7 @@ Este archivo define **qué se descarga** a cada equipo. Lo que se **sube** lo de
 | `EjecucionCarrera` | Administrador y Clasificador | Todas | Todas |
 | `ClaveRespaldo` | Administrador y Clasificador | Todas | Administrador: todas. Clasificador: todas menos `claveCifrada` |
 | `UsoClaveRespaldo` | Solo Administrador | Todas | Todas |
+| `RegistroModificacion` | Solo Administrador | Todas | Todas |
 
 ## Tablas y columnas que no se descargan
 
@@ -43,6 +44,7 @@ Este archivo define **qué se descarga** a cada equipo. Lo que se **sube** lo de
 | `ClaveRespaldo.claveCifrada` para el Clasificador | Ningún Clasificador debe poder ver las claves (decisión [05]). |
 | `AptoMedico.archivoUrl` | Evita replicar archivos pesados en las notebooks. |
 | `LecturaHuerfana` | Lecturas de EPC sin chip asociado, para monitoreo y auditoría. Los equipos la escriben y la suben; ninguno necesita leerla de otro. |
+| `RegistroModificacion` para el Clasificador | El equipo la escribe y la sube; solo el Administrador consulta el historial (decisión [07]). |
 
 Nota: `Comprobante` tiene una FK opcional a `EntidadEmisora`. Como esa tabla no se descarga, `Comprobante.entidadEmisoraId` queda sin fila local referenciada y la pantalla no debe asumir que existe.
 
@@ -157,6 +159,7 @@ streams:
       - SELECT * FROM Comprobante          WHERE auth.parameter('rol') = 'Administrador'
       - SELECT * FROM CertificadoCarrera   WHERE auth.parameter('rol') = 'Administrador'
       - SELECT * FROM PlantillaCertificado WHERE auth.parameter('rol') = 'Administrador'
+      - SELECT * FROM RegistroModificacion WHERE auth.parameter('rol') = 'Administrador'
 ```
 
 ### Qué se consigue

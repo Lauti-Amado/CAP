@@ -28,5 +28,5 @@ El editor de plantillas (CU de gestión de certificados) tenía problemas de com
 - Se redujo el alcance de lo visible en el editor a la orientación horizontal; no hay plantillas verticales.
 - La posición de los bloques es solo el orden en el pie (izquierda a derecha); no se pueden ubicar libremente en la hoja.
 
-## Pendiente de definir
-- **El mail que reciben los corredores sale de una plantilla de Brevo** (`obtenerParametrosEstiloActivo` solo le pasa colores, fuente y las banderas de esquinas, sombras y marca de agua). Las firmas, los textos y el texto de la marca de agua **todavía no viajan a ese mail**: hay que decidir si se pasan como parámetros (y se actualiza la plantilla de Brevo) o si el certificado pasa a generarse como PDF/imagen desde este mismo diseño.
+## Envío del certificado
+- El certificado viaja como **PDF adjunto** (`certificadoPdf.service.ts`): el backend lo genera con la plantilla activa (o una por defecto si no hay ninguna), con las firmas, los textos del pie y la marca de agua, y lo adjunta al mail. La plantilla de Brevo queda solo como cuerpo del mail.

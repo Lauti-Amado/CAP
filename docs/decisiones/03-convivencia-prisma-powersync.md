@@ -1,7 +1,7 @@
 # [03] - Convivencia entre Prisma y las vistas de PowerSync
 
 - **Afecta:** backend
-- **Estado:** propuesto (opción A); falta verificar 8 y 9 con el servicio de sync
+- **Estado:** aceptado y aplicado (opción A); faltan las verificaciones 8, 9 y 10, que requieren el servicio de sync
 
 ## Contexto y problemática
 El backend accede a la base local con Prisma (`@prisma/adapter-better-sqlite3`) y sus migraciones crean tablas reales con `@unique` y claves foráneas.
@@ -63,7 +63,7 @@ La opción C (raw tables) se evaluó después del spike (verificación 12): sus 
 
 ## Consecuencias
 - **El esquema de la base local lo define el schema de PowerSync, no Prisma Migrate.** Prisma Migrate se usa solo para la base web. El schema de PowerSync debe derivarse de `schema.prisma` (`String`, enums y `DateTime` como `text`; `Boolean` e `Int` como `integer`; `Float` como `real`).
-- **El refactor alcanza a 63 puntos de escritura en 13 services, 22 usos de `$transaction` en 10 services, 8 escrituras anidadas y `seed.ts`.** Todo pasa a `execute` y `writeTransaction` del SDK. Se puede migrar service por service.
+- **El refactor ya está hecho:** todas las escrituras de los services pasan por `escribir()` (ver `sincronizacion/plan-migracion-services.md`).
 - **Toda escritura por el SDK debe proveer `id` (UUID), `fechaHoraCreacion` y `fechaHoraModificacion`**, porque las vistas no tienen defaults ni `@updatedAt`.
 - **El `rowsAffected` de un `UPDATE` o `DELETE` sobre una vista puede ser 0 aunque haya funcionado:** hay que usar `RETURNING`.
 - **El `id` es único localmente**, así que la estrategia de ids determinísticos (D) de `restricciones-locales.md` es viable. El resto de las restricciones se reemplaza como indica ese documento.

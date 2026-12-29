@@ -53,4 +53,4 @@ Además: `lecturaHuerfana.service.ts` y `registroModificacion.service.ts` ya usa
 - `certificados.service` y los cambios manuales de estado (`No_finalizo`, `No_largo`, Descalificado) se prueban en `tests/certificados.service.*.test.ts` con el correo simulado (se reemplaza `fetch`; no se llama a Brevo): cola sin conexión, reintento con el servicio caído, envío único y solo a socios.
 - `registrarModificacion` recibe solo un `Ejecutor`; se eliminó la sobrecarga transitoria con `Tx`.
 - Conexión: `index.ts` llama a `inicializarBaseLocal()` antes de escuchar y a `detenerSincronizacion()` al apagar; el login llama a `iniciarSincronizacion` (solo con `BASE_LOCAL=powersync`). Electron omite `aplicarMigraciones` en ese modo.
-- La rama **no se mergea hasta después de la exposición**. `BASE_LOCAL=prisma` sigue siendo el valor por defecto.
+- Mergeado a `develop`. `BASE_LOCAL=prisma` sigue siendo el valor por defecto hasta probar contra un servicio de PowerSync real.

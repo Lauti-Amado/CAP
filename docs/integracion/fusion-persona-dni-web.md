@@ -79,10 +79,9 @@ Los resuelven los Administradores. Mientras exista el conflicto, el detector y e
 - Si la inscripción conservada era la del corredor duplicado, se repunta después de eliminar la otra.
 
 ## Pendiente
-- **Capa de escritura local:** el pegamento con `powersync.writeTransaction` depende del refactor de la opción A (decisión [03]).
 - **Disparador (hecho, solo avisa):** `backend/src/sync/detectorDuplicados.ts` corre `buscarDnisDuplicados()` al arrancar el backend (solo con `BASE_LOCAL=powersync`) y cada vez que termina una sincronización (`statusChanged` del SDK con un `lastSyncedAt` nuevo y sin descarga en curso). Nunca fusiona ni modifica datos: deja `dniDuplicados` y `ultimaRevisionDuplicados` en `GET /api/sincronizacion/estado` para que el Administrador vea que hay duplicados y los resuelva desde su pantalla. Probado con una sincronización simulada; **falta comprobar el disparo con un servicio real** (junto con la verificación 10 de [03]). Se puede reemplazar por `db.watch()` si esa verificación resulta bien.
 - **Fusión automática (decisión pendiente):** fusionar sin intervención los casos sin conflicto, como dice el contrato ("el sistema local la detecta y ejecuta la fusión local"), borra datos sin supervisión. Se decide cuando la web ya cumpla su parte del contrato y se vea cómo llegan los duplicados reales.
-- **Pantalla del Administrador:** listar los conflictos y elegir la inscripción a conservar (hoy solo existe la lógica, sin endpoint).
+- **Pantalla del Administrador (hecha):** Administración > Personas duplicadas lista los DNI repetidos, muestra la previsualización con sus conflictos y permite elegir la inscripción a conservar (`/api/personas-duplicadas`).
 
 ## A coordinar con la web
 - Implementar el contrato de ambos casos: el vínculo al registrarse una cuenta (caso principal) y la traducción de ids ante un DNI duplicado (caso excepcional).
