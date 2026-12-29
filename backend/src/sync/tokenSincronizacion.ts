@@ -4,7 +4,11 @@
 import jwt from "jsonwebtoken";
 import { POWERSYNC } from "../config/powersync";
 
-export type RolSincronizacion = "Administrador" | "Clasificador";
+export type RolSincronizacion = "Administrador" | "Clasificador" | "Dispositivo";
+
+// Rol del token de arranque de un equipo nuevo (sesionSincronizacion.ts): las sync rules solo le bajan los usuarios
+// del personal. No es un rol del schema (enum Rol), así que ningún usuario real puede tenerlo
+export const ROL_DISPOSITIVO = "Dispositivo";
 
 export type ConfigTokenSincronizacion = {
     secreto: string;
@@ -14,10 +18,11 @@ export type ConfigTokenSincronizacion = {
     duracion: number;
 };
 
-// El rol de mayor jerarquía (sync-rules.md): quien no es Administrador ni Clasificador no sincroniza
+// El rol de mayor jerarquía (sync-rules.md): quien no es Administrador, Clasificador ni el equipo en su arranque no sincroniza
 export function rolDeSincronizacion(roles: readonly string[]): RolSincronizacion | null {
     if (roles.includes("Administrador")) return "Administrador";
     if (roles.includes("Clasificador")) return "Clasificador";
+    if (roles.includes(ROL_DISPOSITIVO)) return "Dispositivo";
     return null;
 }
 

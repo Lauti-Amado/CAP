@@ -6,6 +6,7 @@ import type { AbstractPowerSyncDatabase } from "@powersync/node";
 import { ConectorCap } from "../src/sync/conectorCap";
 import { colorDeSincronizacion, type DatosSincronizacion } from "../src/sync/estadoSincronizacion";
 import { emitirTokenSincronizacion, rolDeSincronizacion, type ConfigTokenSincronizacion } from "../src/sync/tokenSincronizacion";
+import { iniciarSincronizacionDeArranque, SESION_DE_DISPOSITIVO } from "../src/sync/sesionSincronizacion";
 
 const CONFIG: ConfigTokenSincronizacion = { secreto: "secreto-de-sync", audiencia: "https://sync.cap.test", kid: "k1", duracion: 600 };
 
@@ -15,6 +16,23 @@ test("el rol de sincronización es el de mayor jerarquía y los demás no sincro
     assert.equal(rolDeSincronizacion(["Clasificador"]), "Clasificador");
     assert.equal(rolDeSincronizacion(["Tesorero"]), null);
     assert.equal(rolDeSincronizacion([]), null);
+});
+
+test("el token de arranque de un equipo nuevo tiene rol Dispositivo, no Administrador", () => {
+    assert.equal(rolDeSincronizacion(SESION_DE_DISPOSITIVO.roles), "Dispositivo");
+    const { token } = emitirTokenSincronizacion(SESION_DE_DISPOSITIVO.id, SESION_DE_DISPOSITIVO.roles, CONFIG);
+    const payload = jwt.verify(token, CONFIG.secreto, { audience: CONFIG.audiencia }) as jwt.JwtPayload;
+    assert.equal(payload.sub, "dispositivo");
+    assert.equal(payload.rol, "Dispositivo");
+});
+
+test("la sincronización de arranque solo corre sin usuarios locales y con la sesión de dispositivo", async () => {
+    const llamadas: unknown[] = [];
+    const iniciar = async (s: unknown) => { llamadas.push(s); };
+    assert.equal(await iniciarSincronizacionDeArranque(async () => false, iniciar), false);
+    assert.equal(llamadas.length, 0);
+    assert.equal(await iniciarSincronizacionDeArranque(async () => true, iniciar), true);
+    assert.deepEqual(llamadas, [SESION_DE_DISPOSITIVO]);
 });
 
 test("el token lleva sub, rol, audiencia, kid y vencimiento, y se firma con el secreto de sync", () => {

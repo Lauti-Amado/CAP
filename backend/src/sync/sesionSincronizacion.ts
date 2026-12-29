@@ -2,6 +2,7 @@
 // Engancha el login con la sincronización (decisión [08]). Nunca hace fallar ni demorar el login:
 // se lanza en segundo plano y cualquier error solo se registra.
 import { iniciarSincronizacion } from "./powersync";
+import { ROL_DISPOSITIVO } from "./tokenSincronizacion";
 import type { SesionSincronizacion } from "./conectorCap";
 
 export function iniciarSincronizacionSegura(
@@ -19,9 +20,10 @@ export function iniciarSincronizacionSegura(
 
 // Primer arranque del instalado (decisión [08]): la base local nace vacía y la sincronización solo empezaba al iniciar
 // sesión, pero sin usuarios locales nadie puede iniciar sesión. Si no hay ningún usuario, se sincroniza con un token de
-// dispositivo (rol Administrador, firmado con POWERSYNC_JWT_SECRET, que el backend ya tiene) hasta que bajen los usuarios.
+// dispositivo (rol Dispositivo, firmado con POWERSYNC_JWT_SECRET, que el backend ya tiene) hasta que bajen los usuarios.
+// Ese rol solo descarga los usuarios del personal y sus roles (sync-rules.md): nada de claves, comprobantes ni certificados.
 // Cuando alguien inicia sesión se reconecta con su propio token. No escribe nada, así que no sube nada a la web.
-export const SESION_DE_DISPOSITIVO: SesionSincronizacion = { id: "dispositivo", roles: ["Administrador"] };
+export const SESION_DE_DISPOSITIVO: SesionSincronizacion = { id: "dispositivo", roles: [ROL_DISPOSITIVO] };
 
 async function haySinUsuarios(): Promise<boolean> {
     const { prisma } = await import("../config/prisma.js");
