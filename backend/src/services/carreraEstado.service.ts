@@ -8,6 +8,7 @@ import { ErrorNoEncontrado } from "../errors/errorNoEncontrado.error";
 import { ErrorReglaDeNegocio } from "../errors/errorReglaDeNegocio.error";
 import { carreraInclude, toCarreraDto, type CarreraDTO } from "../dtos/carrera.dto";
 import { notificarClasificacionActualizada } from "../events/clasificacion.events";
+import { notificarCarreraFinalizada, notificarCarreraIniciada } from "../events/carrera.events";
 import * as reglas from "../rules/carrera.rules";
 import { sincronizarPendientes } from "./clasificacion.service";
 import { iniciarMonitoreoBackup, generarBackupExcel, detenerMonitoreoBackup } from "./backupService"; // 🟢 Importamos el servicio de backup
@@ -50,6 +51,9 @@ export async function iniciar(carreraId: string, ahora: Date = new Date()): Prom
     // 🟢 1. INTEGRACIÓN BACKUP: Arrancar el ciclo automático cada 5 minutos al iniciar la carrera
     iniciarMonitoreoBackup(carreraId);
 
+    // Por ejemplo, inicia la sesión de cronometraje de la CloudBox (listeners/rfid.listener.ts)
+    notificarCarreraIniciada({ carreraId });
+
     return obtenerCarrera(carreraId);
 }
 
@@ -87,6 +91,7 @@ export async function finalizar(carreraId: string, ahora: Date = new Date()): Pr
 
     // Con la carrera Finalizada el listener regenera los resultados por categoría
     notificarClasificacionActualizada({ carreraId });
+    notificarCarreraFinalizada({ carreraId });
 
     return obtenerCarrera(carreraId);
 }

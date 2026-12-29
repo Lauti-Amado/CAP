@@ -27,6 +27,7 @@ import sincronizacionRoutes from './routes/sincronizacion.routes'
 import rfidRoutes from './routes/rfid.routes'
 import { registrarListenerResultadosCategoria } from "./listeners/resultadoCategoria.listener";
 import { registrarListenerClasificacionEnVivo } from "./listeners/clasificacionEnVivo.listener";
+import { registrarListenerRfid } from "./listeners/rfid.listener";
 
 const isProduction = process.env.NODE_ENV === "production" || process.env.IS_PACKAGED === "true";
 
@@ -90,5 +91,6 @@ app.use(errorHandler);
 
 registrarListenerResultadosCategoria();
 registrarListenerClasificacionEnVivo();
+registrarListenerRfid();
 
 export default app
