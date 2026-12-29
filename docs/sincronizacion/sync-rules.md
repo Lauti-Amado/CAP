@@ -4,10 +4,10 @@ Este archivo define **qué se descarga** a cada equipo. Lo que se **sube** lo de
 
 ## Criterios de sincronización
 
-- **Validación de rol:** El token que firma el sistema incluye un claim de texto `rol` con el rol de mayor jerarquía del usuario: `Administrador` (aunque también sea Clasificador) o `Clasificador`. Las reglas lo leen con `auth.parameter('rol')`. Como es un único valor, las condiciones son excluyentes y no hace falta negarlas. Quien no tiene ninguno de los dos roles no recibe token de sincronización.
+- **Validación de rol:** El token que firma el sistema incluye un claim de texto `rol` con el rol de mayor jerarquía del usuario: `Administrador` (aunque también sea Clasificador) o `Clasificador`, y `Dispositivo` solo en el arranque de un equipo nuevo (siguiente punto). Las reglas lo leen con `auth.parameter('rol')`. Como es un único valor, las condiciones son excluyentes y no hace falta negarlas. Quien no tiene ninguno de los dos roles no recibe token de sincronización.
 - **Arranque de un equipo nuevo:** sin usuarios locales nadie puede iniciar sesión, así que el backend sincroniza con un token de rol `Dispositivo` (decisión [08]). Ese rol solo descarga los usuarios del personal, sus roles y `RolAdministrativo`, para poder iniciar sesión; ninguna otra stream lo incluye. `Dispositivo` no es un rol del schema: ningún usuario puede tenerlo.
 - **Alcance general:** Solo sincronizan datos los usuarios con rol `Administrador` o `Clasificador`. Cualquier otro rol (por ejemplo, `Tesorero`) no recibe ninguna fila.
-- **Usuarios del CAP:** El `Administrador` sincroniza los usuarios con rol `Administrador` o `Clasificador`. El `Clasificador` sincroniza los usuarios con rol `Clasificador`, necesarios para el ingreso de contingencia de cualquier Clasificador en cualquier equipo (decisión [05]). No se descarga ningún otro usuario de la base de datos web.
+- **Usuarios del CAP:** el `Administrador`, el `Clasificador` y el arranque (`Dispositivo`) sincronizan los mismos usuarios: el personal con rol `Administrador` o `Clasificador`. Así cualquiera del personal puede iniciar sesión en cualquier notebook, y el Clasificador tiene las cuentas para el ingreso de contingencia (decisión [05]). Si el Clasificador bajara solo a los Clasificadores, al iniciar sesión uno de ellos PowerSync borraría de esa notebook a los que son solo Administrador, y ninguno podría volver a entrar en ella. No se descarga ningún otro usuario de la base de datos web.
 - **Credenciales:** `Usuario.passwordHash` se descarga junto con cada usuario del personal, porque el login local compara contra el hash local (`bcrypt.compare`; ver `docs/arquitectura/decisiones/04-usar-auth-cookies.md` y `docs/decisiones/01-usuarios-y-contrasenas-en-sistema-web.md`). Nunca se descargan hashes de usuarios que no son del personal.
 - **Permisos de Administrador:** Descarga la totalidad de las tablas operativas, administrativas, comerciales, de entrega de kits y de certificados.
 - **Permisos de Clasificador:** Descarga únicamente las tablas necesarias para seleccionar la carrera activa, gestionar inscripciones (incluyendo condición de socio en `Afiliacion`, pertenencia a `Equipo` y el registro o consulta de artículos asociados mediante `Compra`, `DetalleCompra`, `Producto` y `ProductoVariante`), controlar y registrar aptos médicos (aprobación y fecha de vencimiento), realizar la entrega de kits, identificar participantes con su dorsal o chip y gestionar la clasificación y los resultados. No accede a certificados, plantillas ni gestión de otros usuarios. Solo descarga los comprobantes de pagos presenciales, que se generan en el propio sistema al inscribir; los de pagos virtuales los gestiona la web y no se descargan.
@@ -18,7 +18,7 @@ Este archivo define **qué se descarga** a cada equipo. Lo que se **sube** lo de
 
 | Tabla | Rol con acceso | Filas | Columnas |
 |---|---|---|---|
-| `Usuario` | Administrador, Clasificador y Dispositivo | Personal para Admin y Dispositivo; solo usuarios con rol Clasificador para Clasificador | `id`, `email`, `passwordHash`, `estado`, `personaId` |
+| `Usuario` | Administrador, Clasificador y Dispositivo | El personal (rol Administrador o Clasificador) para los tres | `id`, `email`, `passwordHash`, `estado`, `personaId` |
 | `UsuarioRol`, `RolAdministrativo` | Administrador, Clasificador y Dispositivo | Mismo alcance que `Usuario` | Todas |
 | `Carrera` | Administrador y Clasificador | Todas para Admin; solo estados habilitados para Clasificador | Todas |
 | `DistanciaCarrera`, `Distancia`, `Lugar`, `Localidad` | Administrador y Clasificador | Todas | Todas |
@@ -56,7 +56,8 @@ config:
   edition: 3
 
 streams:
-  # 1. Usuarios del personal: Admin y el equipo en su arranque (Dispositivo) descargan todo el personal; Clasificador solo los usuarios con rol Clasificador
+  # 1. Usuarios del personal: Admin, Clasificador y el equipo en su arranque (Dispositivo) descargan todo el personal,
+  #    para que cualquiera pueda iniciar sesión en cualquier notebook
   usuarios_personal:
     auto_subscribe: true
     queries:
@@ -64,28 +65,26 @@ streams:
         SELECT u.id, u.email, u.passwordHash, u.estado, u.personaId
         FROM Usuario u
         WHERE (
-          (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Dispositivo')
-          AND u.id IN (
-            SELECT ur.usuarioId
-            FROM UsuarioRol ur
-            JOIN RolAdministrativo ra ON ra.id = ur.rolAdministrativoId
-            WHERE ra.rol IN ('Administrador', 'Clasificador')
-          )
-        ) OR (
-          auth.parameter('rol') = 'Clasificador'
-          AND u.id IN (
-            SELECT ur.usuarioId
-            FROM UsuarioRol ur
-            JOIN RolAdministrativo ra ON ra.id = ur.rolAdministrativoId
-            WHERE ra.rol = 'Clasificador'
-          )
+          auth.parameter('rol') = 'Administrador'
+          OR auth.parameter('rol') = 'Clasificador'
+          OR auth.parameter('rol') = 'Dispositivo'
+        )
+        AND u.id IN (
+          SELECT ur.usuarioId
+          FROM UsuarioRol ur
+          JOIN RolAdministrativo ra ON ra.id = ur.rolAdministrativoId
+          WHERE ra.rol IN ('Administrador', 'Clasificador')
         )
       - |
         SELECT ur.*
         FROM UsuarioRol ur
         JOIN RolAdministrativo ra ON ra.id = ur.rolAdministrativoId
-        WHERE ((auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Dispositivo') AND ra.rol IN ('Administrador', 'Clasificador'))
-           OR (auth.parameter('rol') = 'Clasificador' AND ra.rol = 'Clasificador')
+        WHERE ra.rol IN ('Administrador', 'Clasificador')
+        AND (
+          auth.parameter('rol') = 'Administrador'
+          OR auth.parameter('rol') = 'Clasificador'
+          OR auth.parameter('rol') = 'Dispositivo'
+        )
       - |
         SELECT *
         FROM RolAdministrativo
@@ -95,7 +94,6 @@ streams:
           OR auth.parameter('rol') = 'Clasificador'
           OR auth.parameter('rol') = 'Dispositivo'
         )
-
   # 2. Datos operativos compartidos (Administrador y Clasificador): inscripciones, compras/productos, socios, equipos, aptos, kits y clasificación
   datos_clasificacion:
     auto_subscribe: true
