@@ -75,4 +75,11 @@ export async function recorrerEstadoUsuario(): Promise<void> {
     await usuarios.cambiarEstado(otroAdmin, "Activo", yo);
     assert.equal((await disponibles(otroAdmin)).length, 0);
     assert.ok(await sesion.login({ email: "admin2@cap.test", password: "Clave1234" }));
+
+    // ---- Un inactivo que pasa a Clasificador no recibe claves hasta que lo reactivan ----
+    await usuarios.cambiarEstado(otroAdmin, "Inactivo", yo);
+    await usuarios.actualizarRoles(otroAdmin, ["Clasificador"], yo);
+    assert.equal((await disponibles(otroAdmin)).length, 0);
+    await usuarios.cambiarEstado(otroAdmin, "Activo", yo);
+    assert.equal((await disponibles(otroAdmin)).length, 8);
 }

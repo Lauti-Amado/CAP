@@ -49,7 +49,7 @@ Oleada: orden de migración al módulo de escritura (ver estrategia).
 | 2 | `resultadoCategoria.service.ts:112` | `guardar` | `resultadoCategoria` | `deleteMany` | Borra y recrea el conjunto: con la cola FIFO conviene `DELETE` + inserts en una sola `writeTransaction`. |
 | 2 | `resultadoCategoria.service.ts:120` | `guardar` | `resultadoCategoria` | `createMany` |  |
 | 2 | `usuarioGestion.service.ts:62` | `actualizarRoles` | `usuarioRol` | `deleteMany` | Borra y recrea roles. Unique `usuarioId + rolAdministrativoId` (T + D). |
-| 2 | `usuarioGestion.service.ts:66` | `actualizarRoles` | `usuarioRol` | `createMany` |  |
+| 2 | `usuarioGestion.service.ts:66` | `actualizarRoles` | `usuarioRol` | `createMany` | En la misma transacción crea un juego de claves si la cuenta pasa a poder usarlas, o anula las disponibles si deja de poder (`crearJuegoDeClaves` y `anularClavesDisponibles`, como en `cambiarEstado`). |
 | 2 | `usuarioGestion.service.ts:108` | `cambiarEstado` | `usuario` | `update` | Nace con `escribir()`. En la misma transacción anula las claves disponibles o crea un juego nuevo (`anularClavesDisponibles` y `crearJuegoDeClaves` de `claveRespaldo.service`, las mismas escrituras que `reemplazar`). Sube a la web como `PATCH` de `Usuario.estado`. |
 | 3 | `carreraEstado.service.ts:21` | `iniciar` | `carrera` | `update` | Escritura anidada `ejecucion.upsert` (EjecucionCarrera, unique `carreraId`). Antes lee `carrera.count` (una sola carrera En_curso). |
 | 3 | `carreraEstado.service.ts:65` | `finalizar` | `clasificacion` | `updateMany` | Masiva: pasa a estado final las clasificaciones de la carrera. Usa `RETURNING` si hace falta el conteo. |
