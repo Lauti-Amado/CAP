@@ -35,6 +35,7 @@ Una **transacción** de la cola local (todas las operaciones que el equipo escri
 - **Restricciones:** `UNIQUE`, claves foráneas y cascadas se verifican acá, porque son la única garantía entre varios equipos (decisión [03]).
 - **Rechazos:** responder error solo ante algo que el equipo no puede arreglar reintentando. Como la cola es FIFO, **un rechazo permanente frena todo lo que está detrás**. Ejemplo conocido: una `Persona` con `dni` repetido (ver `fusion-persona-dni-web.md`).
 - **Ids y fechas:** los envía el equipo local. No depender de defaults de la base.
+- **Columnas que puede cambiar un equipo:** de `Usuario`, solo `estado` (lo cambia el Administrador, decisión [01]); nunca `email` ni `passwordHash`, que se gestionan solo en la web. Los roles llegan como filas de `UsuarioRol`, con ids determinísticos.
 
 ## Propuesta (falta que la web la acepte)
 - **Rechazos permanentes:** la web responde `2xx` y guarda la operación rechazada, con el motivo, en una tabla propia (por ejemplo `SubidaRechazada`), para no frenar la cola en plena carrera. Responde con error solo ante lo que se arregla reintentando: caída de la web (`5xx`) o token vencido (`401`). Una Persona con DNI repetido no es un rechazo: se resuelve según `fusion-persona-dni-web.md`.

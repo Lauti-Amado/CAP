@@ -1,14 +1,13 @@
 //backend/src/servies/usuario.services.ts
 import { prisma } from "../config/prisma";
 import type { Prisma } from "../generated/prisma/client";
-
 import type { Login, LoginContingencia } from "../validations/usuario.validations";
 import { consumir } from "./claveRespaldo.service";
 import { TokenPayload, UsuarioDTO, toUsuarioDto } from "../dtos/usuario.dto";
-
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
 import { JWT_SECRET, JWT_EXPIRES_IN } from "../config/env";
+import { ErrorUsuarioInactivo } from "../errors/usuarioInactivo.error";
 
 type UsuarioSesion = Parameters<typeof toUsuarioDto>[0];
 type Sesion = { token: string; usuario: UsuarioDTO };
@@ -36,6 +35,12 @@ export async function findById(id: string): Promise<UsuarioDTO | null> {
     return toUsuarioDto(usuario);
 }
 
+//Un usuario inactivo pierde la sesión aunque su token siga vigente (lo usa authenticate en cada pedido)
+export async function estaActivo(id: string): Promise<boolean> {
+    const usuario = await prisma.usuario.findUnique({ where: { id }, select: { estado: true } });
+    return usuario?.estado === "Activo";
+}
+
 //Login
 export async function login(datos: Login): Promise<Sesion | null> {
     const usuario = await prisma.usuario.findUnique({
@@ -47,6 +52,9 @@ export async function login(datos: Login): Promise<Sesion | null> {
 
     const coincide = await bcrypt.compare(datos.password, usuario.passwordHash);
     if (!coincide) return null;
+
+    //Se avisa solo después de comprobar la contraseña, para no revelar el estado de una cuenta ajena
+    if (usuario.estado !== "Activo") throw new ErrorUsuarioInactivo();
 
     return emitirSesion(usuario);
 }

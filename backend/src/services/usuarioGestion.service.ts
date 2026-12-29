@@ -1,13 +1,15 @@
 //backend/src/services/usuarioGestion.service.ts
 import { prisma } from "../config/prisma";
-import type { Prisma, Rol } from "../generated/prisma/client";
+import type { EstadoUsuario, Prisma, Rol } from "../generated/prisma/client";
 import { ErrorQuitarPropioAdministrador } from "../errors/quitarPropioAdministrador.error";
+import { ErrorInactivarPropioUsuario } from "../errors/inactivarPropioUsuario.error";
 import { PaginaUsuariosDTO, ROLES_GESTIONABLES, UsuarioGestionDTO, toUsuarioGestionDto,} from "../dtos/usuarioGestion.dto";
-import { eliminarVarias, insertarVarias } from "../db/escritura";
+import { actualizar, eliminarVarias, insertarVarias } from "../db/escritura";
 import { enCola, escribir } from "../db/transaccion";
 import { idDeterministico } from "../db/ids";
 import { ErrorNoEncontrado } from "../errors/errorNoEncontrado.error";
 import { toPaginaDto } from "../dtos/pagina.dto";
+import { anularClavesDisponibles, crearJuegoDeClaves, rolesUsanClaves } from "./claveRespaldo.service";
 
 const LIMITE_POR_PAGINA = 10;
 
@@ -33,7 +35,7 @@ export async function listar(pagina: number): Promise<PaginaUsuariosDTO> {
         }),
     ]);
 
-        return toPaginaDto(usuarios.map(toUsuarioGestionDto), total, pagina, LIMITE_POR_PAGINA);
+    return toPaginaDto(usuarios.map(toUsuarioGestionDto), total, pagina, LIMITE_POR_PAGINA);
 }
 
 export async function obtener(id: string): Promise<UsuarioGestionDTO> {
@@ -81,6 +83,33 @@ async function actualizarRolesSinCola(id: string, rolesNuevos: Rol[], solicitant
                 usuarioId: id,
                 rolAdministrativoId: ra.id,
             })));
+        }
+    });
+}
+
+//Pasa un usuario a Activo o Inactivo. Un inactivo no puede iniciar sesión (ni con clave de respaldo) y no tiene claves:
+//al desactivarlo se anulan las disponibles y al reactivarlo, si es un clasificador sin rol Administrador, recibe un juego nuevo
+export async function cambiarEstado(id: string, estado: EstadoUsuario, solicitanteId: string): Promise<UsuarioGestionDTO> {
+    await enCola(() => cambiarEstadoSinCola(id, estado, solicitanteId));
+    return obtener(id);
+}
+
+async function cambiarEstadoSinCola(id: string, estado: EstadoUsuario, solicitanteId: string): Promise<void> {
+    const usuario = await prisma.usuario.findUnique({ where: { id }, include });
+    if (!usuario) throw new ErrorNoEncontrado("Usuario no encontrado.");
+
+    //Quien pide el cambio es un administrador activo: si no puede inactivarse, siempre queda al menos uno
+    if (id === solicitanteId && estado === "Inactivo") throw new ErrorInactivarPropioUsuario();
+    if (usuario.estado === estado) return;
+
+    const roles = usuario.roles.map(ur => ur.rolAdministrativo.rol);
+
+    await escribir(async (ejecutor) => {
+        await actualizar(ejecutor, "Usuario", id, { estado });
+        if (estado === "Inactivo") {
+            await anularClavesDisponibles(ejecutor, id);
+        } else if (rolesUsanClaves(roles)) {
+            await crearJuegoDeClaves(ejecutor, id);
         }
     });
 }

@@ -11,3 +11,9 @@ export const actualizarRolesSchema = z.object({
 });
 
 export type ActualizarRoles = z.infer<typeof actualizarRolesSchema>;
+
+export const cambiarEstadoSchema = z.object({
+  estado: z.enum(["Activo", "Inactivo"]),
+});
+
+export type CambiarEstado = z.infer<typeof cambiarEstadoSchema>;

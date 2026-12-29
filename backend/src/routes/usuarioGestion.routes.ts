@@ -4,7 +4,7 @@ import * as usuarioGestionController from "../controllers/usuarioGestion.control
 import { authenticate, authorize } from "../middlewares/auth.middleware";
 import { validate, validateParams } from "../middlewares/validate.middleware";
 import { idParamSchema } from "../validations/id.validations";
-import { actualizarRolesSchema } from "../validations/usuarioGestion.validation";
+import { actualizarRolesSchema, cambiarEstadoSchema } from "../validations/usuarioGestion.validation";
 
 const router = Router();
 
@@ -24,6 +24,13 @@ router.patch("/:id",
     validateParams(idParamSchema),
     validate(actualizarRolesSchema),
     usuarioGestionController.actualizarRoles
+);
+
+//Poner un usuario Activo o Inactivo
+router.patch("/:id/estado",
+    validateParams(idParamSchema),
+    validate(cambiarEstadoSchema),
+    usuarioGestionController.cambiarEstado
 );
 
 export default router;
