@@ -12,6 +12,17 @@ Este sistema está sincronizado con el ***sistema web*** de CAP; trayendo la inf
 
 El proyecto cuenta con un **sistema integrado de chips RFID**, mediante el cual se realiza la clasificación por ondas de radio electromagnéticas.
 
-## Estado de la documentación
+## Tecnologías
+- **App de escritorio:** Electron (solo empaqueta frontend y backend).
+- **Frontend:** React, TypeScript, Vite y Bootstrap.
+- **Backend:** Node.js, Express, TypeScript, Prisma y Zod, con base SQLite local.
+- **Sincronización con la web:** PowerSync.
 
-Este README constituye una documentación inicial del proyecto. La información sobre tecnologías, estructura, instalación y ejecución deberá mantenerse alineada con la implementación real.
+## Documentación
+- Instalación, ejecución e instalador: `docs/setup/instalacion.md`
+- Arquitectura y estructura de archivos: `docs/arquitectura/`
+- API: `docs/api/`
+- Decisiones del sistema: `docs/decisiones/`
+- Sincronización con PowerSync: `docs/sincronizacion/`
+- Lo que tiene que implementar la web: `docs/integracion/`
+- Chips RFID: `docs/rfid/`
