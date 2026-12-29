@@ -52,7 +52,7 @@ Todas las rutas están implementadas y montadas en `backend/src/app.ts`. Esta li
 | `POST` | `/api/carreras/{id}/inscripciones` | Ambos | Crear una inscripción presencial (corredor, distancia, equipo, productos, pago y apto médico) |
 | `PUT` | `/api/inscripciones/{id}` | Ambos | Modificar una inscripción (el DNI y la fecha de inscripción no cambian) |
 | `DELETE` | `/api/inscripciones/{id}` | Ambos | Anular una inscripción |
-| `POST` | `/api/inscripciones/{id}/apto-medico` | Ambos | Cargar un apto médico aprobado. Body: `{ "fechaVencimiento": "AAAA-MM-DD" }`; debe cubrir la fecha de la carrera |
+| `POST` | `/api/inscripciones/{id}/apto-medico` | Ambos | Cargar un apto médico aprobado. Body: `{ "fechaVencimiento": "AAAA-MM-DD" }`; debe cubrir la fecha de la carrera. Obligatorio desde 10 km (competitiva o participativa); en distancias menores es opcional |
 | `POST` | `/api/inscripciones/{id}/pago` | Ambos | Registrar el pago en el lugar de una inscripción pendiente, solo en `Entrega_kits`: la compra pasa a `Pagada` como `Pago_presencial` y se emite su comprobante (`204`) |
 
 #### Entrega de kits y dorsales

@@ -11,6 +11,7 @@ La web cierra las inscripciones el día de la entrega de kits, así que una insc
 - Confirmar el pago pasa la `Compra` a `Pagada` con método `Pago_presencial`, crea su `Comprobante` (titular: el corredor; monto: el total de la compra) y pasa la inscripción de `En_proceso` a `Pagada`. Solo se permite en etapa `Entrega_kits` y con la compra `En_proceso`. Queda registrado en la trazabilidad como modificación de la inscripción.
 - Se cambia el método a `Pago_presencial` aunque la compra fuera web, porque el sistema solo descarga los comprobantes presenciales (`sync-rules.md`) y es el único que puede anularlos y reponer stock.
 - **No se agrega ningún estado:** `EstadoInscripcion` queda igual. "Falta requisito" no se guarda: el frontend lo muestra cuando la inscripción está `Pagada` o `En_proceso` y el backend informa `requisitosPendientes` (`rules/requisitosKit.rules.ts`).
+- El apto médico es obligatorio desde 10 km, sea la distancia competitiva o participativa, y opcional en las menores (`rules/aptoMedico.rules.ts`; en el frontend, `requiereAptoMedico` de `utils/inscripcion.ts`).
 
 ## Consecuencias
 - El filtro "Para entrega" del listado sigue filtrando por el estado real (`Pagada`), por lo que una inscripción con requisitos pendientes puede aparecer en él aunque la tabla diga "Falta requisito".

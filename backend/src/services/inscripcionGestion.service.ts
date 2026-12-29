@@ -120,7 +120,6 @@ export async function cargarAptoMedico(
                 corredor: true,
                 distanciaCarrera: {
                     include: {
-                        distancia: true,
                         carrera: true,
                     },
                 },
@@ -137,13 +136,7 @@ export async function cargarAptoMedico(
             );
         }
 
-        const { distancia, carrera } = inscripcion.distanciaCarrera;
-
-        if (!requiereAptoMedico(distancia.kilometraje, distancia.tipoDistancia)) {
-            throw new ErrorReglaDeNegocio(
-                "Esta inscripción no requiere apto médico."
-            );
-        }
+        const { carrera } = inscripcion.distanciaCarrera;
 
         if (datos.fechaVencimiento < carrera.fechaHoraCarrera) {
             throw new ErrorReglaDeNegocio(
@@ -345,7 +338,6 @@ export async function crear(
         if (!distanciaCarrera) throw new ErrorReglaDeNegocio("La carrera no tiene esa distancia.");
         const necesitaApto = requiereAptoMedico(
             distanciaCarrera.distancia.kilometraje,
-            distanciaCarrera.distancia.tipoDistancia
         );
         if (necesitaApto && !datos.aptoMedico) {
             throw new ErrorReglaDeNegocio(
@@ -560,7 +552,6 @@ export async function modificar(id: string, datos: ModificarInscripcion, usuario
             datos.distancia.tipoDistancia !== distancia.tipoDistancia;
         const necesitaApto = requiereAptoMedico(
             datos.distancia.kilometraje,
-            datos.distancia.tipoDistancia
         );
         const aptoExistenteVigente = inscripcion.corredor.aptosMedicos.some(
             (apto: { aprobado: boolean; fechaVencimiento: Date }) =>

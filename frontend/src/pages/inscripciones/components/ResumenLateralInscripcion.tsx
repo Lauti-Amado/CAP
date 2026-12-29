@@ -10,6 +10,7 @@ import {
   PAGO_DETALLE,
   crearEstiloBadge,
   formatearFechaCorta,
+  requiereAptoMedico,
 } from '../../../utils/inscripcion'
 
 type ResumenLateralInscripcionProps = {
@@ -81,8 +82,8 @@ function ResumenLateralInscripcion({
         ? ESTADO_FALTA_REQUISITO
         : ESTADO_INSCRIPCION_KITS.Pagada
 
-  const aptoRequeridoPorDistancia = distanciaKilometraje >= 10
-
+  const aptoRequeridoPorDistancia = requiereAptoMedico(distanciaKilometraje)
+  
   const aptoBadge = !aptoRequeridoPorDistancia
     ? { texto: 'No requerido', variante: 'secondary' as const }
     : aptoMedico.vigente
