@@ -110,7 +110,7 @@ function Administracion() {
       {/* =========================
           ACCESOS
       ========================= */}
-      <Row as="section" xs={1} sm={2} md={3} xl={5} className="g-3 mb-3" justify-content-center aria-label="Accesos de administración">
+      <Row as="section" xs={1} sm={2} md={3} xl={5} className="g-3 mb-3 justify-content-center" aria-label="Accesos de administración">
         {atajos.map(({ titulo, descripcion, icon: Icon, path }) => {
           // El detector avisa cuántos DNI están repetidos; la fusión se hace en la pantalla de destino
           const aviso = path === RUTA_PERSONAS_DUPLICADAS ? dniDuplicados : 0

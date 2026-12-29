@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+  <title>Configurar CAP</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 32px; font-family: "Segoe UI", sans-serif; font-size: 17px; color: #1f2937; background: #f5f7f6; }
+    h1 { margin: 0 0 8px; font-size: 26px; color: #175f35; }
+    p { margin: 0 0 24px; line-height: 1.45; color: #4b5563; }
+    label { display: block; margin-bottom: 6px; font-weight: 600; }
+    input { width: 100%; padding: 11px 12px; margin-bottom: 18px; font-size: 17px; border: 1px solid #cbd5d1; border-radius: 8px; }
+    input:focus { outline: 2px solid #20bf63; border-color: #20bf63; }
+    button { width: 100%; padding: 12px; font-size: 17px; border-radius: 8px; cursor: pointer; }
+    button:disabled { opacity: .6; cursor: default; }
+    .principal { border: none; background: #175f35; color: #fff; font-weight: 600; }
+    .secundario { margin-top: 12px; border: 1px solid #175f35; background: transparent; color: #175f35; }
+    .enlace { margin-top: 12px; border: none; background: transparent; color: #4b5563; text-decoration: underline; }
+    .error { display: none; margin-bottom: 18px; padding: 12px; border-radius: 8px; background: #fde8e8; color: #9b1c1c; }
+  </style>
+</head>
+<body>
+  <h1>Configurar este equipo</h1>
+  <p>Iniciá sesión con una cuenta de Administrador del sistema web. Se pide una sola vez y necesita internet; después CAP funciona sin conexión.</p>
+
+  <form id="formulario" novalidate>
+    <div id="error" class="error" role="alert"></div>
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="username" required autofocus>
+    <label for="password">Contraseña</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <button id="ingresar" class="principal" type="submit">Configurar</button>
+  </form>
+  <button id="archivo" class="secundario" type="button">Usar un archivo de configuración</button>
+  <button id="salir" class="enlace" type="button">Salir</button>
+
+  <script>
+    const formulario = document.getElementById('formulario');
+    const error = document.getElementById('error');
+    const botones = document.querySelectorAll('button');
+
+    const mostrarError = (mensaje) => {
+      error.textContent = mensaje;
+      error.style.display = mensaje ? 'block' : 'none';
+    };
+    const ocupado = (valor) => botones.forEach((b) => { b.disabled = valor; });
+
+    formulario.addEventListener('submit', async (evento) => {
+      evento.preventDefault();
+      const email = document.getElementById('email').value.trim();
+      const password = document.getElementById('password').value;
+      if (!email || !password) return mostrarError('Completá el email y la contraseña.');
+
+      mostrarError('');
+      ocupado(true);
+      document.getElementById('ingresar').textContent = 'Configurando...';
+      const resultado = await window.activacion.activar(email, password);
+      if (!resultado.ok) {
+        mostrarError(resultado.error);
+        ocupado(false);
+        document.getElementById('ingresar').textContent = 'Configurar';
+      }
+    });
+
+    document.getElementById('archivo').addEventListener('click', async () => {
+      mostrarError('');
+      const resultado = await window.activacion.usarArchivo();
+      if (!resultado.ok) mostrarError(resultado.error);
+    });
+
+    document.getElementById('salir').addEventListener('click', () => window.activacion.salir());
+  </script>
+</body>
+</html>
