@@ -39,16 +39,16 @@ Además: `lecturaHuerfana.service.ts` y `registroModificacion.service.ts` ya usa
 - Se migra en una rama propia y se mergea solo con los tests en verde (`npm test` y `npm run typecheck:tests`).
 - `BASE_LOCAL=prisma` sigue siendo el valor por defecto: `escribir` usa `prisma.$transaction`, así que el comportamiento observable no cambia. La prueba de que no cambió es la suite existente, más un test por service que corre en **los dos modos**.
 - Cada service migrado agrega un test sobre una base PowerSync real (`tests/powersyncLocal.test.ts` es el modelo).
-- Al terminar la última oleada: `BASE_LOCAL=powersync` pasa a ser el modo de la aplicación, se integra Electron (reemplaza `aplicarMigraciones`) y recién ahí se llama a `iniciarSincronizacion` desde el login.
+- Al terminar la última oleada se integra Electron (omite `aplicarMigraciones` con PowerSync) y se llama a `iniciarSincronizacion` desde el login. `BASE_LOCAL=powersync` pasa a ser el valor por defecto recién después de probar contra un servicio de PowerSync real.
 
 ## Riesgos conocidos
 - **Concurrencia:** `prisma.$transaction` serializa a nivel de SQLite; la cola en memoria lo reemplaza, pero solo dentro de un proceso. Hay un único backend por equipo, así que alcanza.
 - **Lecturas dentro de la transacción** (resumen arriba) son lo más delicado; `inscripcionGestion` concentra la mayor parte.
 - **`rowsAffected` no confiable** sobre vistas: la capa de escritura ya usa `RETURNING`; no reintroducir conteos de filas.
-- **Ids determinísticos** (`utils/ids`): siguen valiendo para evitar duplicados al sincronizar (ver `restricciones-locales.md`).
+- **Ids determinísticos** (`db/ids.ts`): siguen valiendo para evitar duplicados al sincronizar (ver `restricciones-locales.md`).
 
 ## Estado
-- **Oleadas 1 a 4 ✅** (rama `refactor/services-powersync-oleada-1`): todos los services escriben con `escribir()` y `enCola()`. Quedan `prisma.$transaction([...])` solo de lectura (`usuarioGestion.listar`, `inscripcionGestion.listar`) y la lectura previa de `personaFusion`.
+- **Oleadas 1 a 4 ✅** (rama `refactor/services-powersync-oleada-1`): todos los services escriben con `escribir()` y `enCola()`. Quedan `prisma.$transaction` solo de lectura: `usuarioGestion.listar`, `inscripcionGestion.listar` y las lecturas previas de `personaFusion` (previsualizar y fusionar). La importación de resultados desde Excel (`clasificacion.importarResultados`), agregada después, sigue el mismo patrón y se prueba en el escenario de la carrera.
 - Cada oleada tiene un escenario que corre completo en los dos modos (`tests/*.prisma.test.ts` y `tests/*.powersync.test.ts`, con `tests/helpers/`): claves de respaldo, usuarios y categorías, plantillas/resultados/dorsales/entrega de kits (`oleada2`), carrera completa iniciar → resultados → finalizar (`carrera`, que cubre `carreraEstado` y `clasificacion`), inscripciones con stock, concurrencia, reactivación y apto médico (`inscripciones`), y fusión de personas solo en modo PowerSync (con Prisma el DNI es único).
 - `certificados.service` y los cambios manuales de estado (`No_finalizo`, `No_largo`, Descalificado) se prueban en `tests/certificados.service.*.test.ts` con el correo simulado (se reemplaza `fetch`; no se llama a Brevo): cola sin conexión, reintento con el servicio caído, envío único y solo a socios.
 - `registrarModificacion` recibe solo un `Ejecutor`; se eliminó la sobrecarga transitoria con `Tx`.
