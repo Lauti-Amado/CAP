@@ -2,7 +2,7 @@
 // Une la CloudBox con la aplicación: lee rfid.json, se conecta, guarda cada pasada y expone el estado para la pantalla.
 import { asegurarLectorRFID, vaciarLecturasRFID } from "../services/lecturaRFID.service";
 import { crearClienteCloudbox, type ClienteCloudbox, type EstadoCloudbox } from "./clienteCloudbox";
-import { leerConfigRfid, type ConfigRfid } from "./configRfid";
+import { guardarConfigRfid, leerConfigRfid, type ConfigRfid } from "./configRfid";
 import { procesarPasada } from "./procesarPasada";
 
 // Sesión de cronometraje de la CloudBox, que acompaña a la carrera (START al iniciarla, STOP al finalizarla)
@@ -20,6 +20,9 @@ export type EstadoRfid = Omit<EstadoCloudbox, "ultimaPasada"> & {
     ultimaPasada: string | null;
     // Hace más de minutosSinLecturas que no llega ninguna pasada (o nunca llegó). Solo importa con la carrera en curso
     sinLecturasRecientes: boolean;
+    minutosSinLecturas: number;
+    // Antenas que leyeron en los últimos minutosSinLecturas
+    antenasRecientes: string[];
     sesion: SesionCloudbox;
 };
 
@@ -77,6 +80,19 @@ export async function detenerLectorRfid(): Promise<void> {
     await vaciarLecturasRFID();
 }
 
+export function configuracionRfid(): ConfigRfid {
+    return config;
+}
+
+// Guarda la configuración nueva (pantalla Configuración RFID) y vuelve a conectar con ella, sin reiniciar la app
+export async function cambiarConfiguracionRfid(nueva: ConfigRfid): Promise<EstadoRfid> {
+    guardarConfigRfid(nueva);
+    await detenerLectorRfid();
+    sesion = { estado: "sinIniciar", detalle: null, fecha: null };
+    await iniciarLectorRfid();
+    return estadoRfid();
+}
+
 export function estadoRfid(): EstadoRfid {
     const estado: EstadoCloudbox = cliente?.estado()
         ?? { conexion: "desconectada", lector: "desconocido", ultimaPasada: null, antenas: {}, diferenciaHoraMs: null, ultimoError: null };
@@ -88,6 +104,10 @@ export function estadoRfid(): EstadoRfid {
         puerto: config.cloudbox.puerto,
         ultimaPasada: estado.ultimaPasada?.toISOString() ?? null,
         sinLecturasRecientes: !estado.ultimaPasada || estado.ultimaPasada.getTime() < limite,
+        minutosSinLecturas: config.minutosSinLecturas,
+        antenasRecientes: Object.entries(estado.antenas)
+            .filter(([, lectura]) => lectura.fecha.getTime() >= limite)
+            .map(([antena]) => antena),
         sesion,
     };
 }

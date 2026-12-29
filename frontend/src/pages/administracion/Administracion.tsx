@@ -32,11 +32,11 @@ const atajos: Atajo[] = [
     icon: Shapes,
     path: '/administrador/configuraciones/categorias',
   },
-  // TODO: navegar a la configuración RFID cuando la organización compre los chips
   {
     titulo: 'Configuración RFID',
     descripcion: 'Parámetros de cronometraje.',
     icon: Cpu,
+    path: '/administrador/configuraciones/rfid',
   },
   {
     titulo: 'Certificados',

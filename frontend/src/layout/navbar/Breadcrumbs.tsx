@@ -21,6 +21,7 @@ const customNames: Record<string, string> = {
   'tiempo-real': 'Tiempo real',
   'inscripciones': 'Inscripciones',
   'nueva': 'Nueva inscripción',
+  'rfid': 'Configuración RFID',
 };
 
 const rutasFijasClasificacion = ['dashboard-clasificaciones', 'tiempo-real', 'manual'];

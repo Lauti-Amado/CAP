@@ -132,6 +132,8 @@ Todas las rutas están implementadas y montadas en `backend/src/app.ts`. Esta li
 
 | Método | Ruta | Permiso | Propósito |
 |---|---|---|---|
+| `GET` | `/api/rfid/configuracion` | Admin | Consultar la configuración RFID de esta notebook (`rfid.json`) |
+| `PUT` | `/api/rfid/configuracion` | Admin | Guardar la configuración RFID y volver a conectar con la CloudBox. Body: `{ "cloudbox": { "host": "192.168.1.10", "puerto": 8080 }, "codigoLector": 1, "lecturasMinimas": 1, "bounceSegundos": 5, "minutosSinLecturas": 5 }` (`host` vacío o `null` apaga el lector). Devuelve el estado |
 | `GET` | `/api/rfid/estado` | Ambos | Estado de la conexión con la CloudBox y del lector: `configurado`, `conexion`, `lector`, `ultimaPasada`, la última lectura de cada antena, `sinLecturasRecientes`, `diferenciaHoraMs` y `sesion` (`docs/rfid/cloudbox.md`) |
 
 ## Cómo mantener esta lista

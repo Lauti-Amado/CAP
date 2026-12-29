@@ -7,6 +7,7 @@ import EstadoCarreraBadge from '../../components/carrera/EstadoCarreraBadge';
 import ParticipantesCard from '../../components/clasificacion/ParticipantesCard';
 import EstadisticasClasificacion from '../../components/clasificacion/EstadisticasClasificacion';
 import FinalizarCarreraModal from './modales/FinalizarCarreraModal';
+import AvisoContingenciaRfid from '../../components/rfid/AvisoContingenciaRfid';
 import { useCronometroCarrera } from '../../hooks/useCronometroCarrera';
 import { useAuth } from '../../context/AuthContext';
 import { useCarrera } from '../../context/CarreraContext';
@@ -143,6 +144,8 @@ const DashboardClasificacion = () => {
           {error}
         </div>
       )}
+
+      <AvisoContingenciaRfid enCurso={carrera.estado === 'En_curso'} />
 
       <Card
         className="mb-4 shadow-sm"
