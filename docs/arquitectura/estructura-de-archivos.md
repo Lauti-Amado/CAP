@@ -35,7 +35,7 @@ Define la API del sistema, con los endpoints que se utilizan.
     - `types/`: tipos de datos + tipos de datos globales (`express.d`). No confundir con DTOs.
     - `errors/`: errores custom que heredan de `base.error`, arrojados en un service e interceptados por `errorHandler.middleware` cuando se incumple una regla de negocio. Por ejemplo, `throw new ErrorDniDuplicado()` en un service.
         - `db/`: capa de escritura de la base local (`escribir()`, `enCola()`, ejecutores de Prisma y de PowerSync, ids determinísticos).
-    - `sync/`: conexión con PowerSync (token, conector, esquema y estado de sincronización).
+    - `sync/`: conexión con PowerSync (token, conector, esquema, estado de sincronización y avisos en vivo de lo que llega por sync)..
     - `rules/`: reglas de negocio puras, sin acceso a la base, que usan los services.
     - `jobs/`, `listeners/` y `events/`: tareas periódicas y avisos entre módulos (por ejemplo, la reposición de claves de respaldo y los resultados por categoría al cambiar la clasificación).
     - `utils/`: funciones auxiliares (claves de respaldo, ejecución de la fusión de personas).

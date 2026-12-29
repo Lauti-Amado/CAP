@@ -30,6 +30,11 @@ export function avisarClasificacionActualizada(carreraId: string): void {
     }
 }
 
+// Carreras que tienen la pantalla de clasificación abierta en este equipo (sync/avisosEnVivo.ts)
+export function carrerasConClientes(): string[] {
+    return [...clientes.keys()];
+}
+
 // Al apagar el backend: server.close() espera a que terminen las conexiones abiertas
 export function cerrarClientes(): void {
     for (const deLaCarrera of clientes.values()) {
