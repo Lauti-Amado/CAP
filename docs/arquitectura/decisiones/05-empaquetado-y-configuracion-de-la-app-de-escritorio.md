@@ -32,6 +32,7 @@ Todo vive en la carpeta de datos del usuario, `%APPDATA%\sistema-clasificacion-c
 | `production.db` | Base SQLite de la instalación |
 | `secrets.json` | `JWT_SECRET`, `CLAVES_RESPALDO_SECRET` y, si se configuraron, Brevo y PowerSync |
 | `logs\cap.log` | Logs (`electron-log`, máximo 5 MB) |
+| `ventana.json` | Tamaño, posición y si la ventana estaba maximizada, para abrirla como se dejó |
 
 - Los respaldos se guardan en `Documentos\CAP\backups`.
 - `JWT_SECRET` se genera aleatorio en el primer arranque y persiste. Es propio de cada instalación: solo firma la sesión local (ver `04-usar-auth-cookies`).
