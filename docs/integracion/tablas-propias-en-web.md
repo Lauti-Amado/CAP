@@ -17,7 +17,7 @@ La web **no usa** `EjecucionCarrera` en su lógica: la aloja para que quede el r
 ## Reglas para la web
 - Los `id` (UUID) y las fechas (`fechaHora*`) los envía el sistema local: no depender de defaults de la base.
 - Una operación recibida con un `id` ya existente debe tratarse como actualización, sin error: la cola de subida es bloqueante y un rechazo frena todo lo posterior.
-- La web no borra ni modifica estas filas por su cuenta.
+- La web no borra ni modifica estas filas por su cuenta. La excepción es `ClaveRespaldo`: la web crea las claves al asignar el rol de Clasificador (ver `claves-respaldo-web.md`), y el sistema local cambia su estado, registra los usos y repone o regenera claves.
 - Las restricciones (`UNIQUE`, FKs, cascadas) se hacen cumplir en la base web: es la única que las garantiza entre varios equipos.
 - Cualquier cambio de columnas se hace en el schema compartido y debe coordinarse entre ambos sistemas.
 - `ClaveRespaldo`: ver `claves-respaldo-web.md`. La web debe aceptar y conservar `claveCifrada` cuando la sube un equipo local.
