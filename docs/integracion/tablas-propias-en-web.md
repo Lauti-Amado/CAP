@@ -21,3 +21,9 @@ La web **no usa** `EjecucionCarrera` en su lógica: la aloja para que quede el r
 - Las restricciones (`UNIQUE`, FKs, cascadas) se hacen cumplir en la base web: es la única que las garantiza entre varios equipos.
 - Cualquier cambio de columnas se hace en el schema compartido y debe coordinarse entre ambos sistemas.
 - `ClaveRespaldo`: ver `claves-respaldo-web.md`. La web debe aceptar y conservar `claveCifrada` cuando la sube un equipo local.
+## Dónde van en el repo web
+Ver la decisión [13]. En el repo `UTN-DS26-Grupo-1`:
+- **Modelos y enums de las tablas propias:** `backend/prisma/sistema-chips/*.prisma`. `Dorsal` ya existe en la web y no se mueve.
+- **Relaciones inversas:** en cada modelo de la web que usa una tabla propia (son `Dorsal` → `Chip`, `Carrera` → `EjecucionCarrera` y `Usuario` → `ClaveRespaldo` y `RegistroModificacion`) se agrega una sola línea. Prisma lo exige.
+- **Migración:** se genera con `prisma migrate dev` de la web, en su carpeta `backend/prisma/migrations`, como cualquier otra.
+- **Lo único que cambia en `prisma.config.ts`** es `schema`, que pasa a apuntar a la carpeta `prisma`.
