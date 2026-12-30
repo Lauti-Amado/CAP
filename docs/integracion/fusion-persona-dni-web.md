@@ -106,3 +106,4 @@ Los resuelven los Administradores. Mientras exista el conflicto, el detector y e
 
 ## Estado en la web
 - Los dos casos están implementados: el vínculo al registrarse (caso principal) y la traducción de ids ante un DNI duplicado (caso excepcional). Los tests están en `backend/src/sistema-chips/subida/fusionDni.db.test.ts` del repo web.
+- **Probado de punta a punta** con PowerSync Cloud (`sincronizacion/prueba-punta-a-punta.md`, comprobaciones 5 y 6). La Persona de la notebook quedó como alias, y la inscripción y el Corredor quedaron en la Persona de la web. La notebook terminó con una sola Persona con ese DNI: el detector no tuvo nada que avisar. Por eso la fusión local queda como red de seguridad.
