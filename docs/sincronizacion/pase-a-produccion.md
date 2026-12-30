@@ -13,6 +13,17 @@ Hay que decidir una de estas opciones antes del paso 3:
 
 El proyecto de pruebas tiene el mismo límite: la instancia de pruebas se desconecta cuando no se está probando.
 
+**Decisión del equipo (30/12/2026):** por ahora sigue el plan Free, y se amplía más adelante: cuando lleguen los chips o para la primera carrera de 2027.
+
+Entonces el pase se hace en dos etapas:
+- **Etapa 1, ahora (sin PowerSync en producción):** pasos 1, 2, 6 y 7.
+  - En Render se cargan solo `CLAVES_RESPALDO_SECRET` y, si se usan, las variables de Brevo. **No se define `BASE_LOCAL`.**
+  - Las tablas, la subida, la activación, las claves y la fusión por DNI quedan en producción, sin consumir horas de más. La subida responde `503` hasta tener las variables de PowerSync, y nadie la usa.
+  - Las notebooks se activan y trabajan con su base local, sin sincronizar.
+- **Etapa 2, al ampliar el plan:** pasos 3, 4 y 5, con `BASE_LOCAL=powersync` en Render. Después se vuelve a activar cada notebook (paso 8).
+
+Activar la replicación lógica (paso 3) no consume horas por sí solo; lo que mantiene la base encendida es una instancia de PowerSync conectada. Igual queda para la etapa 2, porque reinicia la base y no se puede deshacer.
+
 ## 1. Comprobaciones previas (Neon de producción, SQL Editor)
 - **DNI con otro formato:**
   ```sql
