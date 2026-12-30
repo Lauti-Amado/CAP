@@ -62,6 +62,8 @@ El secreto de la instancia de pruebas no se reutiliza en producción: para produ
 Con eso se corre el spike (`cerrar-spike-sync.md`).
 
 ## Cuando no se está probando
+Esto mismo se usa en producción entre carreras (`pase-a-produccion.md`, "En cada carrera").
+
 Mientras PowerSync está conectado, Neon no suspende la base y consume horas del plan (decisión [13]).
 - **En Neon,** en **Computes > Edit**, el tamaño del proyecto de pruebas queda fijo en **0.25 CU**, mínimo y máximo. Así nunca consume más de unas 6 CU-hours por día.
 - **Al terminar de probar,** en PowerSync, **Settings > Deprovision Instance**. Detiene la replicación y borra lo sincronizado, pero conserva la configuración (conexión, Sync Streams y Client Auth).
