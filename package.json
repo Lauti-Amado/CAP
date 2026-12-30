@@ -23,7 +23,9 @@
     "cloudbox:prueba": "node scripts/cloudboxDePrueba.mjs",
     "cloudbox:consola": "node scripts/cloudboxConsola.mjs",
     "build:dependencias": "node scripts/dependenciasProduccion.mjs",
-    "dist": "npm run build && npm run rebuild:electron && npm run build:dependencias && electron-builder --win nsis && npm run rebuild:node"
+    "empaquetar": "npm run build && npm run rebuild:electron && npm run build:dependencias",
+    "dist": "npm run empaquetar && electron-builder --win nsis --publish never && npm run rebuild:node",
+    "dist:publicar": "npm run empaquetar && electron-builder --win nsis --publish always"
   },
   "devDependencies": {
     "@electron/rebuild": "^4.2.1",
@@ -47,13 +49,27 @@
       "backend/prisma/**/*"
     ],
     "extraResources": [
-      { "from": "backend/node_modules-produccion", "to": "node_modules" }
+      {
+        "from": "backend/node_modules-produccion",
+        "to": "node_modules"
+      }
     ],
-    "win": { "target": "nsis" }
+    "win": {
+      "target": "nsis"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Lauti-Amado",
+        "repo": "CAP-releases",
+        "releaseType": "draft"
+      }
+    ]
   },
   "dependencies": {
     "bootstrap": "^5.3.8",
     "electron-log": "^5.4.4",
+    "electron-updater": "^6.8.11",
     "react-bootstrap": "^2.10.10"
   }
 }
