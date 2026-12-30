@@ -59,5 +59,9 @@ La app espera la respuesta hasta 15 segundos.
 - Para abrir la app instalada apuntando al servidor de prueba, en PowerShell:
   `$env:CAP_URL_ACTIVACION = "http://127.0.0.1:4010/api/sistema-chips/dispositivos/activar"; & "$env:LOCALAPPDATA\Programs\sistema-clasificacion-cap\CAP.exe"`
 
-## Pendiente
-- La dirección definitiva de la web, para `electron/web.ts`. La ruta ya es `/api/sistema-chips/dispositivos/activar`. Depende de que la web esté publicada en su dominio de producción (que no cambie entre deploys) con este endpoint implementado. Hasta entonces, los equipos se configuran con un archivo.
+## Direcciones de producción
+El backend de la web está en `https://sistema-web-cap.onrender.com`. Esa dirección no cambia entre deploys, solo si se renombra el servicio en Render, y en ese caso hay que generar un instalador nuevo.
+- **Activación** (`electron/web.ts`): `https://sistema-web-cap.onrender.com/api/sistema-chips/dispositivos/activar`
+- **Subida** (`POWERSYNC_UPLOAD_URL`, la manda la activación): `https://sistema-web-cap.onrender.com/api/sistema-chips/subida`
+
+El endpoint responde recién cuando se mergea `feature/sistema-chips-tablas` en la web y se cargan las variables en Render.
