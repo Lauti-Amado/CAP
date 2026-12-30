@@ -62,24 +62,24 @@ streams:
     auto_subscribe: true
     queries:
       - |
-        SELECT u.id, u.email, u.passwordHash, u.estado, u.personaId
-        FROM Usuario u
+        SELECT "Usuario".id, "Usuario".email, "Usuario"."passwordHash", "Usuario".estado, "Usuario"."personaId"
+        FROM "Usuario"
         WHERE (
           auth.parameter('rol') = 'Administrador'
           OR auth.parameter('rol') = 'Clasificador'
           OR auth.parameter('rol') = 'Dispositivo'
         )
-        AND u.id IN (
-          SELECT ur.usuarioId
-          FROM UsuarioRol ur
-          JOIN RolAdministrativo ra ON ra.id = ur.rolAdministrativoId
-          WHERE ra.rol IN ('Administrador', 'Clasificador')
+        AND "Usuario".id IN (
+          SELECT ur."usuarioId"
+          FROM "UsuarioRol" ur
+          JOIN "RolAdministrativo" ra ON ra.id = ur."rolAdministrativoId"
+          WHERE (ra.rol = 'Administrador' OR ra.rol = 'Clasificador')
         )
       - |
-        SELECT ur.*
-        FROM UsuarioRol ur
-        JOIN RolAdministrativo ra ON ra.id = ur.rolAdministrativoId
-        WHERE ra.rol IN ('Administrador', 'Clasificador')
+        SELECT "UsuarioRol".*
+        FROM "UsuarioRol"
+        JOIN "RolAdministrativo" ra ON ra.id = "UsuarioRol"."rolAdministrativoId"
+        WHERE (ra.rol = 'Administrador' OR ra.rol = 'Clasificador')
         AND (
           auth.parameter('rol') = 'Administrador'
           OR auth.parameter('rol') = 'Clasificador'
@@ -87,8 +87,8 @@ streams:
         )
       - |
         SELECT *
-        FROM RolAdministrativo
-        WHERE rol IN ('Administrador', 'Clasificador')
+        FROM "RolAdministrativo"
+        WHERE (rol = 'Administrador' OR rol = 'Clasificador')
         AND (
           auth.parameter('rol') = 'Administrador'
           OR auth.parameter('rol') = 'Clasificador'
@@ -100,66 +100,66 @@ streams:
     queries:
       # Admin descarga todas las carreras; Clasificador solo las que operan o consultan (ver criterios)
       - |
-        SELECT * FROM Carrera
+        SELECT * FROM "Carrera"
         WHERE auth.parameter('rol') = 'Administrador'
-           OR (auth.parameter('rol') = 'Clasificador' AND estado IN ('Activa', 'Entrega_kits', 'En_curso', 'Finalizada'))
+           OR (auth.parameter('rol') = 'Clasificador' AND (estado = 'Activa' OR estado = 'Entrega_kits' OR estado = 'En_curso' OR estado = 'Finalizada'))
       - |
-        SELECT id, aprobado, fechaVencimiento, corredorId, fechaCreacion
-        FROM AptoMedico
+        SELECT id, aprobado, "fechaVencimiento", "corredorId", "fechaCreacion"
+        FROM "AptoMedico"
         WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
       # Clasificador (sin rol Administrador): solo los comprobantes de pagos presenciales, que se generan en este sistema
       - |
-        SELECT c.*
-        FROM Comprobante c
-        JOIN Compra co ON co.id = c.compraId
+        SELECT "Comprobante".*
+        FROM "Comprobante"
+        JOIN "Compra" co ON co.id = "Comprobante"."compraId"
         WHERE auth.parameter('rol') = 'Clasificador'
-          AND co.metodoPago = 'Pago_presencial'
-      - SELECT * FROM DistanciaCarrera   WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
-      - SELECT * FROM Distancia          WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
-      - SELECT * FROM Lugar              WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
-      - SELECT * FROM Localidad          WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
-      - SELECT * FROM Persona            WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
-      - SELECT * FROM Corredor           WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
-      - SELECT * FROM Afiliacion         WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
-      - SELECT * FROM Equipo             WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
-      - SELECT * FROM Inscripcion        WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
-      - SELECT * FROM Compra             WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
-      - SELECT * FROM DetalleCompra      WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
-      - SELECT * FROM Producto           WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
-      - SELECT * FROM ProductoVariante   WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
-      - SELECT * FROM EntregaKit         WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
-      - SELECT * FROM Dorsal             WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
-      - SELECT * FROM Chip               WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
-      - SELECT * FROM LecturaRFID        WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
-      - SELECT * FROM LectorRFID         WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
-      - SELECT * FROM Clasificacion      WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
-      - SELECT * FROM Resultado          WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
-      - SELECT * FROM ResultadoCategoria WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
-      - SELECT * FROM Categoria          WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
-      - SELECT * FROM CriterioCategoria  WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
-      - SELECT * FROM EjecucionCarrera   WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
+          AND co."metodoPago" = 'Pago_presencial'
+      - SELECT * FROM "DistanciaCarrera" WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
+      - SELECT * FROM "Distancia"        WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
+      - SELECT * FROM "Lugar"            WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
+      - SELECT * FROM "Localidad"        WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
+      - SELECT * FROM "Persona"          WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
+      - SELECT * FROM "Corredor"         WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
+      - SELECT * FROM "Afiliacion"       WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
+      - SELECT * FROM "Equipo"           WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
+      - SELECT * FROM "Inscripcion"      WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
+      - SELECT * FROM "Compra"           WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
+      - SELECT * FROM "DetalleCompra"    WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
+      - SELECT * FROM "Producto"         WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
+      - SELECT * FROM "ProductoVariante" WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
+      - SELECT * FROM "EntregaKit"       WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
+      - SELECT * FROM "Dorsal"           WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
+      - SELECT * FROM "Chip"             WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
+      - SELECT * FROM "LecturaRFID"      WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
+      - SELECT * FROM "LectorRFID"       WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
+      - SELECT * FROM "Clasificacion"    WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
+      - SELECT * FROM "Resultado"        WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
+      - SELECT * FROM "ResultadoCategoria" WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
+      - SELECT * FROM "Categoria"        WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
+      - SELECT * FROM "CriterioCategoria" WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
+      - SELECT * FROM "EjecucionCarrera" WHERE (auth.parameter('rol') = 'Administrador' OR auth.parameter('rol') = 'Clasificador')
 
   # 3. Claves de respaldo: `claveCifrada` solo se descarga al Administrador (decisión 05)
   claves_respaldo:
     auto_subscribe: true
     queries:
       # Administrador: todo, incluida claveCifrada
-      - SELECT * FROM ClaveRespaldo     WHERE auth.parameter('rol') = 'Administrador'
-      - SELECT * FROM UsoClaveRespaldo  WHERE auth.parameter('rol') = 'Administrador'
+      - SELECT * FROM "ClaveRespaldo"   WHERE auth.parameter('rol') = 'Administrador'
+      - SELECT * FROM "UsoClaveRespaldo" WHERE auth.parameter('rol') = 'Administrador'
       # Clasificador (sin rol Administrador): hash y estado, nunca claveCifrada
       - |
-        SELECT id, claveHash, estado, fechaHoraUso, usuarioId, fechaHoraCreacion
-        FROM ClaveRespaldo
+        SELECT id, "claveHash", estado, "fechaHoraUso", "usuarioId", "fechaHoraCreacion"
+        FROM "ClaveRespaldo"
         WHERE auth.parameter('rol') = 'Clasificador'
 
   # 4. Datos de Administrador: todos los comprobantes de pago, certificados y plantillas
   datos_administrador:
     auto_subscribe: true
     queries:
-      - SELECT * FROM Comprobante          WHERE auth.parameter('rol') = 'Administrador'
-      - SELECT * FROM CertificadoCarrera   WHERE auth.parameter('rol') = 'Administrador'
-      - SELECT * FROM PlantillaCertificado WHERE auth.parameter('rol') = 'Administrador'
-      - SELECT * FROM RegistroModificacion WHERE auth.parameter('rol') = 'Administrador'
+      - SELECT * FROM "Comprobante"        WHERE auth.parameter('rol') = 'Administrador'
+      - SELECT * FROM "CertificadoCarrera" WHERE auth.parameter('rol') = 'Administrador'
+      - SELECT * FROM "PlantillaCertificado" WHERE auth.parameter('rol') = 'Administrador'
+      - SELECT * FROM "RegistroModificacion" WHERE auth.parameter('rol') = 'Administrador'
 ```
 
 ### Qué se consigue
@@ -173,6 +173,9 @@ streams:
 ## A validar en el servicio de PowerSync
 
 - **Que el validador acepte las streams:** `auth.parameter('rol')`, el `IN (SELECT ... JOIN ...)` anidado de `usuarios_personal` y el join de `Comprobante` con `Compra`.
+- **Listas de valores:** PowerSync Cloud (servicio 1.32.4) rechaza `IN ('a', 'b')` con una lista de valores escrita a mano. Por eso esas condiciones van como `OR` entre igualdades, que filtran exactamente lo mismo.
+- **Nombres entre comillas:** Prisma crea en Postgres las tablas y columnas respetando mayúsculas (`"Usuario"`, `"passwordHash"`). PowerSync pasa a minúsculas lo que no va entre comillas y no las encuentra. Por eso se escriben entre comillas dobles todas las tablas y las columnas con mayúsculas.
+- **Sin alias en la tabla que se sincroniza:** en las consultas con `JOIN`, PowerSync sincroniza la fila con el nombre del alias (`ur`, `c`) y no con el de la tabla, y la notebook no la encontraría. La tabla que se descarga va sin alias; el alias queda solo en la tabla del `JOIN`.
 - **Varias queries por stream:** deben usar parámetros compatibles. Si una stream no lo cumple, se divide.
 - **Versión del servicio:** debe incluir la corrección del aviso GHSA-q6wc-xx4m-92fj.
 
