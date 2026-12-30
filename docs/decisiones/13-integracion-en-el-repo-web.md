@@ -27,8 +27,8 @@ Al revisar el repo web aparecieron dos cosas:
   - Si igual una persona queda inscripta por los dos lados, eso lo resuelve la fusión de personas por DNI (`integracion/fusion-persona-dni-web.md`).
 - **`usuarioModificacionId` es solo de la web.** Esa columna guarda quién hizo el último cambio desde la web. Este sistema no la escribe y no la pisa: los cambios suben como `PATCH`, solo con las columnas que cambiaron. La trazabilidad de este sistema sigue en `RegistroModificacion` (decisión [07]).
 - **El servicio de PowerSync es PowerSync Cloud, conectado a la base web en Neon**, sin Docker.
-  - En Neon hay que activar la replicación lógica.
-  - Para las pruebas (cierre del spike) se usa una *branch* de Neon, para no tocar los datos de producción.
+  - En Neon hay que activar la replicación lógica. Eso vale para todo el proyecto y no se puede deshacer.
+  - Por eso las pruebas (cierre del spike) se hacen en un proyecto de Neon aparte, y no en una *branch* del de producción. Los pasos están en `sincronizacion/servicio-powersync-cloud.md`.
 - **La documentación queda en este repo.** En el repo web solo va la implementación, con un README corto en cada carpeta `sistema-chips` que apunta a esta documentación.
 
 ## Confirmaciones hechas sobre el código de la web
