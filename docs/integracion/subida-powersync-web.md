@@ -56,7 +56,7 @@ La web responde `200` y guarda la transacción completa en `SubidaRechazada`. Es
 - la posición de la operación que falló;
 - el motivo y el código de Postgres.
 
-Una persona la revisa y decide qué hacer. Así un rechazo no frena la cola en plena carrera.
+Una persona la revisa y decide qué hacer. Así un rechazo no frena la cola en plena carrera. Hay que tener en cuenta que, con el siguiente checkpoint, el equipo vuelve al dato de la web: lo rechazado desaparece de la notebook y solo queda en esa tabla (decisión [03], verificación 8).
 
 Una Persona con un DNI que ya existe en la web no es un rechazo (ver más abajo).
 
