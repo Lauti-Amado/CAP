@@ -57,6 +57,7 @@ import {
     LOCALIDADES_SEED,
     LUGARES_SEED,
     PRODUCTOS_SEED,
+    PRECIO_AFILIACION_SEED,
     ROLES_ADMINISTRATIVOS_SEED,
     USUARIOS_SEED,
     type CarreraSeed,
@@ -77,6 +78,13 @@ async function asegurarPersona(datos: DatosPersonaSeed): Promise<string> {
     // TO DO: implementar funcion en service para crear Persona fuera de una inscripcion presencial
     const creada = await escribir((e) => insertar(e, "Persona", datos));
     return strId(creada);
+}
+
+async function asegurarPrecioAfiliacion(): Promise<string> {
+    const existente = await prisma.precioAfiliacion.findFirst();
+    if (existente) return existente.id;
+    const creado = await escribir((e) => insertar(e, "PrecioAfiliacion", { precio: PRECIO_AFILIACION_SEED }));
+    return strId(creado);
 }
 
 async function asegurarPerfilCorredor(personaId: string, perfil: DatosCorredorPerfilSeed): Promise<string> {
@@ -100,13 +108,31 @@ async function asegurarPerfilCorredor(personaId: string, perfil: DatosCorredorPe
     if (perfil.numeroSocio !== undefined) {
         const afiliacionExistente = await prisma.afiliacion.findUnique({ where: { afiliadoId: corredor.id } });
         if (!afiliacionExistente) {
-            // TO DO: implementar funcion en service para dar de alta Afiliacion de socio CAVP
-            await escribir((e) =>
-                insertar(e, "Afiliacion", {
+            // En la web la afiliación se compra: Compra pagada + DetalleCompra de tipo Afiliacion + precio vigente
+            const cuenta = await prisma.usuario.findUnique({ where: { personaId } });
+            if (!cuenta) throw new Error(`El socio N° ${perfil.numeroSocio} necesita una cuenta de Usuario: la afiliación es una compra`);
+            const precioAfiliacionId = await asegurarPrecioAfiliacion();
+            await escribir(async (e) => {
+                const compra = await insertar(e, "Compra", {
+                    montoTotal: PRECIO_AFILIACION_SEED,
+                    estado: "Pagada",
+                    metodoPago: "Pago_virtual",
+                    usuarioId: cuenta.id,
+                });
+                const detalle = await insertar(e, "DetalleCompra", {
+                    tipo: "Afiliacion",
+                    descripcion: `Afiliación socio N° ${perfil.numeroSocio}`,
+                    monto: PRECIO_AFILIACION_SEED,
+                    cantidad: 1,
+                    idCompra: strId(compra),
+                });
+                await insertar(e, "Afiliacion", {
                     numeroSocio: perfil.numeroSocio!,
                     afiliadoId: corredor!.id,
-                })
-            );
+                    precioAfiliacionId,
+                    idDetalleCompra: strId(detalle),
+                });
+            });
         }
     }
 
@@ -317,7 +343,7 @@ async function sembrarCatalogosBase(): Promise<void> {
         const existe = await prisma.producto.findUnique({ where: { nombreProducto: prod.nombreProducto } });
         if (!existe) {
             await escribir(async (e) => {
-                const creado = await insertar(e, "Producto", { nombreProducto: prod.nombreProducto });
+                const creado = await insertar(e, "Producto", { nombreProducto: prod.nombreProducto, imagenUrl: prod.imagenUrl });
                 for (const variante of prod.variantes) {
                     await insertar(e, "ProductoVariante", { ...variante, idProducto: strId(creado) });
                 }
@@ -356,7 +382,7 @@ async function asegurarCarreraInicial(datos: CarreraSeed): Promise<{ id: string;
                 fechaHoraEntregaKits: datos.fechaHoraEntregaKits,
                 imagenUrl: datos.imagenUrl,
                 descripcion: datos.descripcion,
-                participantesMax: datos.participantesMax,
+                participantesMaximos: datos.participantesMaximos,
                 lugarId: lugar.id,
                 estado: EstadoCarrera.Creada,
             })
