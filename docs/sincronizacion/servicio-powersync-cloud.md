@@ -61,6 +61,13 @@ El secreto de la instancia de pruebas no se reutiliza en producción: para produ
 
 Con eso se corre el spike (`cerrar-spike-sync.md`).
 
+## Cuando no se está probando
+Mientras PowerSync está conectado, Neon no suspende la base y consume horas del plan (decisión [13]).
+- **En Neon,** en **Computes > Edit**, el tamaño del proyecto de pruebas queda fijo en **0.25 CU**, mínimo y máximo. Así nunca consume más de unas 6 CU-hours por día.
+- **Al terminar de probar,** en PowerSync, **Settings > Deprovision Instance**. Detiene la replicación y borra lo sincronizado, pero conserva la configuración (conexión, Sync Streams y Client Auth).
+- **Después de desaprovisionar,** en el SQL Editor de Neon, `SELECT slot_name, active FROM pg_replication_slots;` solo tiene que mostrar `wal_proposer_slot` activo. Ese slot es interno de Neon: no se toca. Si queda otro slot con `active = f` (el de PowerSync), se borra con `SELECT pg_drop_replication_slot('<slot_name>');`. Un slot inactivo hace que Neon guarde todo el historial de cambios y ocupe almacenamiento.
+- **Para volver a probar,** se vuelve a desplegar las Sync Streams (**Deploy**). La instancia arranca y hace la descarga completa desde cero. Las notebooks de prueba se vuelven a sincronizar solas.
+
 ## Pendiente
 - La verificación 8 del spike necesita al menos una `ClaveRespaldo` con `claveCifrada` en la base de pruebas. Se puede cargar recién cuando exista la subida o la generación de claves en la web.
 - La duración máxima del token que acepta el servicio: el backend firma tokens de 1 hora.
