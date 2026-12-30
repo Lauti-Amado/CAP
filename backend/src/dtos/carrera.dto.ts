@@ -11,7 +11,7 @@ export function toCarreraDto(carrera: CarreraPrisma): CarreraDTO {
         fechaHoraEntregaKits: carrera.fechaHoraEntregaKits,
         imagenUrl: carrera.imagenUrl,
         descripcion: carrera.descripcion,
-        participantesMax: carrera.participantesMax,
+        participantesMaximos: carrera.participantesMaximos,
         lugar: {
             nombre: carrera.lugar.nombre,
             localidad: carrera.lugar.localidad.nombre
@@ -45,7 +45,7 @@ export type CarreraDTO = {
     fechaHoraEntregaKits: Date;
     imagenUrl: string;
     descripcion: string;
-    participantesMax: number;
+    participantesMaximos: number;
     lugar: LugarDTO;
 
     distancias: DistanciaDTO[]
