@@ -3,26 +3,18 @@
 Lista ordenada para pasar a producción lo que se probó en `prueba-punta-a-punta.md`. Se coordina con el equipo de la web, porque toca su base de datos, su servicio en Render y su rama `main`. Cada paso dice dónde se hace.
 
 ## 0. Antes de empezar: el costo de la base en Neon (decisión del equipo)
-Mientras PowerSync está conectado, Neon no suspende la base por inactividad: la replicación lógica la mantiene encendida todo el tiempo.
+Mientras PowerSync está conectado, Neon no suspende la base por inactividad: la replicación lógica la mantiene encendida.
 - **Plan Free:** incluye 100 CU-hours por proyecto y por mes. La base más chica (0,25 CU) encendida todo el mes consume unas 180.
 - **Al agotarse las horas:** Neon suspende la base hasta el mes siguiente. **La web entera queda sin base de datos**, no solo la sincronización.
 
-Hay que decidir una de estas opciones antes del paso 3:
-- pasar el proyecto de producción a un plan pago (Launch, que cobra por uso);
-- o conectar PowerSync a producción solo en las semanas de carrera, aceptando que las notebooks sincronizan solo en esos períodos.
+**Decisión del equipo (30/12/2026): PowerSync bajo demanda, en el plan Free.** La instancia de PowerSync de producción se prende solo en los días de cada carrera (entrega de kits y carrera) y se apaga cuando todo está subido (ver "En cada carrera", más abajo).
+- Una jornada con PowerSync prendido consume unas 6 CU-hours, con el tamaño fijo en 0,25 CU. Un evento de 3 días consume unas 18 de las 100 del mes.
+- El plan Free de PowerSync desaprovisiona solo una instancia que pasa 7 días sin conexiones, así que apagarla entre carreras no choca con el plan.
+- Si más adelante hay carreras muy seguidas o se necesita sincronizar todo el año, se pasa a un plan pago (en Neon, Launch, que cobra por uso) y se deja la instancia prendida.
 
-El proyecto de pruebas tiene el mismo límite: la instancia de pruebas se desconecta cuando no se está probando.
+Con esto el pase a producción se hace de una sola vez (pasos 1 a 8) y las notebooks trabajan con `BASE_LOCAL=powersync` desde la primera carrera real. Ninguna notebook llega a usarse con la base local de Prisma, así que no hace falta pasar datos de una base a la otra (el `.bak` que se guarda al cambiar de modo queda solo de respaldo).
 
-**Decisión del equipo (30/12/2026):** por ahora sigue el plan Free, y se amplía más adelante: cuando lleguen los chips o para la primera carrera de 2027.
-
-Entonces el pase se hace en dos etapas:
-- **Etapa 1, ahora (sin PowerSync en producción):** pasos 1, 2, 6 y 7.
-  - En Render se cargan solo `CLAVES_RESPALDO_SECRET` y, si se usan, las variables de Brevo. **No se define `BASE_LOCAL`.**
-  - Las tablas, la subida, la activación, las claves y la fusión por DNI quedan en producción, sin consumir horas de más. La subida responde `503` hasta tener las variables de PowerSync, y nadie la usa.
-  - Las notebooks se activan y trabajan con su base local, sin sincronizar.
-- **Etapa 2, al ampliar el plan:** pasos 3, 4 y 5, con `BASE_LOCAL=powersync` en Render. Después se vuelve a activar cada notebook (paso 8).
-
-Activar la replicación lógica (paso 3) no consume horas por sí solo; lo que mantiene la base encendida es una instancia de PowerSync conectada. Igual queda para la etapa 2, porque reinicia la base y no se puede deshacer.
+**El merge de la web (paso 6) tiene que estar hecho antes de activar la primera notebook de producción**, porque la activación, la subida y las claves viven en la web. No hace falta antes: las pruebas se hacen contra la web local y el proyecto de pruebas.
 
 ## 1. Comprobaciones previas (Neon de producción, SQL Editor)
 - **DNI con otro formato:**
@@ -49,7 +41,9 @@ En PowerSync Cloud, en una instancia de producción:
 - cargar las Sync Streams de `sync-rules.md`;
 - configurar Client Auth HS256 con un KID nuevo (por ejemplo `cap-prod-1`) y el `POWERSYNC_JWT_SECRET` de producción en base64url.
 
-Anotar la URL de la instancia.
+Anotar la URL de la instancia. En **Computes > Edit** de Neon de producción, fijar el tamaño en **0.25 CU**, mínimo y máximo.
+
+La instancia queda prendida hasta terminar el paso 8. Después se apaga como en el paso 3 de "En cada carrera".
 
 ## 5. Variables de entorno en Render (Web Service del backend)
 | Variable | Valor |
@@ -79,9 +73,22 @@ DATABASE_URL="<cadena de producción>" CLAVES_RESPALDO_SECRET="<el de producció
 
 ## 8. Notebooks
 - Generar el instalador desde `develop` de CAP, con todas las ramas de la sincronización mergeadas.
-- En cada notebook nueva, activar con una cuenta de Administrador. Después del primer inicio de sesión, comprobar que el semáforo pasa a verde y que bajan las carreras.
+- En cada notebook nueva, activar con una cuenta de Administrador **mientras la instancia de PowerSync está prendida**: la primera bajada la necesita. Después del primer inicio de sesión, comprobar que el semáforo pasa a verde y que bajan las carreras.
+
+## En cada carrera
+Lo hace quien tenga acceso a PowerSync Cloud y a Neon de producción.
+1. **Antes de la entrega de kits** (un día antes, para tener margen): en PowerSync, **Deploy** de las Sync Streams. La instancia arranca y hace la descarga completa desde cero, que con estos datos tarda unos segundos. Después se prende cada notebook con internet y se espera el semáforo verde: así baja las inscripciones de la web.
+2. **Durante el evento:** se trabaja normal, con o sin internet. Lo que se carga sin internet sube solo al volver la conexión.
+3. **Con la carrera finalizada y todas las notebooks en verde** (nada pendiente de subir):
+   - en PowerSync, **Settings > Deprovision Instance**;
+   - en el SQL Editor de Neon, borrar el slot inactivo de PowerSync, igual que en `servicio-powersync-cloud.md` ("Cuando no se está probando"). El `wal_proposer_slot` es interno de Neon y no se toca.
+
+Entre carreras, el semáforo de las notebooks queda sin conexión: es lo esperado. Las notebooks siguen funcionando con lo que ya tienen, y lo que se cargue en ese tiempo queda en cola hasta la próxima vez que se prenda la instancia.
+
+**Regla:** una notebook nueva o reactivada se activa solo con la instancia prendida. Si hay que hacerlo entre carreras, se prende la instancia para eso y se apaga después.
 
 ## Si algo sale mal
 - **Las notebooks no sincronizan bien:** sacar `BASE_LOCAL` en Render. Las notebooks que se activen después usan su base local sin sincronizar. A una notebook ya activada se le vuelve a hacer la activación.
 - **La web tiene problemas después del merge:** revertir el merge en `main`. Las tablas nuevas quedan, pero la web no las usa. La branch de respaldo del paso 1 permite volver los datos al estado previo.
-- **La replicación lógica** no se puede desactivar. Si se decide no seguir, se desconecta la instancia de PowerSync y se borra su replication slot, para que Neon vuelva a suspender la base por inactividad.
+- **La replicación lógica** no se puede desactivar. Por sí sola no consume horas: lo que mantiene la base encendida es una instancia de PowerSync conectada. Si se decide no seguir, se desaprovisiona la instancia y se borra su replication slot, para que Neon vuelva a suspender la base por inactividad.
+- **Se agotan las horas de Neon en un mes:** desaprovisionar la instancia enseguida, para que la web no se quede sin base. Las notebooks siguen funcionando sin conexión.
