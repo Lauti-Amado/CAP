@@ -28,6 +28,7 @@ Una tabla nueva, `RegistroModificacion`, **exclusiva de este sistema** (la web l
 - Toda funcionalidad nueva que modifique datos a mano (por ejemplo, eliminar una clasificación, CU08.3) debe llamar a `registrarModificacion` dentro de su transacción.
 - `registrarModificacion` escribe con el mismo `Ejecutor` que la modificación, así que funciona igual con la base de Prisma y con la de PowerSync.
 - La tabla pertenece al schema compartido: la web debe crearla con las mismas columnas (ver `integracion/tablas-propias-en-web.md`).
+- Las tablas compartidas tienen la columna `usuarioModificacionId` de la web (decisión [13]). Este sistema no la escribe: solo dice quién hizo el último cambio desde la web, y la trazabilidad de acá sigue siendo `RegistroModificacion`.
 
 ## Sincronización y conservación
 - Todos los equipos escriben el historial y lo suben a la web. Solo lo descarga el equipo del Administrador (`datos_administrador` en `sincronizacion/sync-rules.md`), que es el único que puede consultarlo: así ve los cambios hechos en cualquier equipo apenas se sincronizan.

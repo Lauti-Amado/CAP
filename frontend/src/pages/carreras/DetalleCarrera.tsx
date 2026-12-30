@@ -37,8 +37,8 @@ function DetalleCarrera() {
   const inscripcionesAbiertas = carrera.estado === 'Publicada' || carrera.estado === 'Activa'
 
   const porcentajeCupo =
-    carrera.participantesMax > 0
-      ? Math.min(100, Math.round((carrera.cantidadInscriptos / carrera.participantesMax) * 100))
+    carrera.participantesMaximos > 0
+      ? Math.min(100, Math.round((carrera.cantidadInscriptos / carrera.participantesMaximos) * 100))
       : 0
 
   const estadisticas = [
@@ -129,7 +129,7 @@ function DetalleCarrera() {
                 <div className="d-flex justify-content-between align-items-center mb-1">
                   <span className="small text-uppercase text-secondary">Cupo de corredores</span>
                   <strong className="small text-success">
-                    {carrera.cantidadInscriptos} / {carrera.participantesMax}
+                    {carrera.cantidadInscriptos} / {carrera.participantesMaximos}
                   </strong>
                 </div>
 
