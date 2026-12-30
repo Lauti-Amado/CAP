@@ -184,10 +184,10 @@ const compraPresencial: CompraResumen = { id: "cp1", estado: "Pagada", metodoPag
 function baseConCompras(): DatabaseSync {
     const db = baseDeDatos();
     db.exec(`
-        CREATE TABLE ProductoVariante (id TEXT PRIMARY KEY, stock INTEGER);
+        CREATE TABLE ProductoVariante (id TEXT PRIMARY KEY, stock INTEGER, fechaHoraModificacion TEXT);
         CREATE TABLE Compra (id TEXT PRIMARY KEY, estado TEXT, fechaHoraModificacion TEXT);
         CREATE TABLE RegistroModificacion (id TEXT PRIMARY KEY, entidad TEXT, entidadId TEXT, accion TEXT, campo TEXT, valorAnterior TEXT, valorNuevo TEXT, carreraId TEXT, usuarioId TEXT, fechaHora TEXT);
-        INSERT INTO ProductoVariante VALUES ('v1', 10);
+        INSERT INTO ProductoVariante VALUES ('v1', 10, 'antes');
         INSERT INTO Compra VALUES ('cp1', 'Pagada', 'antes'), ('cw1', 'Pagada', 'antes');
         INSERT INTO Inscripcion VALUES ('i3', 'kC', 'carrera3', 'antes'), ('i4', 'kD', 'carrera3', 'antes');
     `);
@@ -202,12 +202,12 @@ const planRepetida = (compra: CompraResumen | null): OperacionFusion[] => [
 test("descartar una inscripción presencial: la elimina, anula la compra y repone el stock agrupado", () => {
     const sentencias = aSentencias(planRepetida(compraPresencial), AHORA);
     assert.deepEqual(sentencias.map((s) => s.sql), [
-        `UPDATE "ProductoVariante" SET "stock" = "stock" + ? WHERE "id" = ? RETURNING "id"`,
+        `UPDATE "ProductoVariante" SET "stock" = "stock" + ?, "fechaHoraModificacion" = ? WHERE "id" = ? RETURNING "id"`,
         `UPDATE "Compra" SET "estado" = ?, "fechaHoraModificacion" = ? WHERE "id" = ? RETURNING "id"`,
         `DELETE FROM "Inscripcion" WHERE "id" = ? RETURNING "id"`,
         `DELETE FROM "Persona" WHERE "id" = ? RETURNING "id"`,
     ]);
-    assert.deepEqual(sentencias[0].params, [3, "v1"]);
+    assert.deepEqual(sentencias[0].params, [3, AHORA_TEXTO, "v1"]);
     assert.deepEqual(sentencias[1].params, ["Anulada", AHORA_TEXTO, "cp1"]);
 });
 
