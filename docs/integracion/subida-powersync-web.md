@@ -58,12 +58,13 @@ La web responde `200` y guarda la transacción completa en `SubidaRechazada`. Es
 
 Una persona la revisa y decide qué hacer. Así un rechazo no frena la cola en plena carrera.
 
+Una Persona con un DNI que ya existe en la web no es un rechazo (ver más abajo).
+
 ## Qué puede subir cada equipo
 - **Tablas permitidas:** solo las que escribe este sistema (`inventario-escrituras-locales.md`). Las que gestiona solo la web no se aceptan desde una notebook: `Producto`, `Distancia`, `DistanciaCarrera`, `Lugar`, `Localidad`, `RolAdministrativo`, `EntidadEmisora` y `PrecioAfiliacion`.
 - **Solo con token de Administrador:** `Usuario`, `UsuarioRol`, `PlantillaCertificado` y `CertificadoCarrera`. Son las que en la notebook solo cambia el Administrador.
 - **`Usuario`:** solo se acepta `PATCH`, y solo de `estado` y `fechaHoraModificacion` (decisión [01]). Nunca `email` ni `passwordHash`, que se gestionan solo en la web. Los roles llegan como filas de `UsuarioRol`, con ids determinísticos.
 - **Ids y fechas:** los envía el equipo local. La web no depende de los defaults de la base.
 
-## Pendiente
-- **Persona con DNI repetido:** hoy queda en `SubidaRechazada`. El paso siguiente es aplicar `fusion-persona-dni-web.md`: no aplicar el alta y traducir el id de la duplicada al de la canónica.
-- **Fusión de personas en la notebook:** repunta `Usuario.personaId`, y `Usuario` solo acepta `estado`. Esa operación hoy queda rechazada, sin frenar la cola. Se resuelve junto con la fusión por DNI.
+## Persona con DNI repetido
+No es un rechazo: se resuelve con alias según `fusion-persona-dni-web.md` (sección "Implementación en la web").
