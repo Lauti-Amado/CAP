@@ -3,9 +3,9 @@
 Complementa la decisión [03]. El spike en modo local-only ya resolvió las verificaciones 1 a 7, 11 y 12. Quedan las que **necesitan un servicio de PowerSync con las sync rules reales**: la 8, la 9 y la parte de la 10 que llega por sync. El script `backend/spike/spike-sync.ts` las corre todas.
 
 ## Qué necesita el script
-1. **Un servicio de PowerSync** configurado con las sync rules de `docs/sincronizacion/sync-rules.md`, conectado a la base web, y con la clave de `POWERSYNC_JWT_SECRET` (HS256) y la audiencia que usa el backend.
+1. **Un servicio de PowerSync** configurado con las sync rules de `docs/sincronizacion/sync-rules.md`, conectado a la base web, y con la clave de `POWERSYNC_JWT_SECRET` (HS256) y la audiencia que usa el backend. Cómo se arma en PowerSync Cloud: `servicio-powersync-cloud.md`.
 2. **En la base web, al menos una `ClaveRespaldo` con `claveCifrada`** (generar claves desde el sistema). Sin eso la 8 queda "NO VERIFICABLE".
-3. **Variables de entorno** (las mismas de `backend/.env`): `POWERSYNC_URL`, `POWERSYNC_JWT_SECRET`, `POWERSYNC_AUDIENCE` (si no, usa la URL) y `POWERSYNC_JWT_KID` si el servicio la pide.
+3. **Variables de entorno** (las mismas de `backend/.env`): `POWERSYNC_URL`, `POWERSYNC_JWT_SECRET`, `POWERSYNC_AUDIENCE` (si no, usa la URL) y `POWERSYNC_JWT_KID` (PowerSync Cloud la exige para las claves HS256).
 
 ## Cómo se ejecuta (desde `backend/`)
 ```
