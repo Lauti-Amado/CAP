@@ -15,7 +15,15 @@ Al registrarse alguien con el DNI X:
 
 Notas:
 - La clave de búsqueda es el **DNI** (`Persona.dni` es único). `Persona` no tiene email: el email solo está en `Usuario`, por eso no sirve para encontrar a quien corrió sin cuenta.
-- Debemos confirmar la identidad antes de vincular (por ejemplo, que nombre y apellido coincidan). Si no, cualquiera que conozca un DNI heredaría su historial.
+- Debemos confirmar la identidad antes de vincular. Si no, cualquiera que conozca un DNI heredaría su historial.
+
+### Implementación en la web
+En el repo web, `backend/src/sistema-chips/registro/vinculoPersona.ts`, que llama el registro público (`registrar` en `auth.services.ts`):
+- **Identidad:** se vincula solo si coinciden el nombre y el apellido, sin importar mayúsculas, tildes ni espacios de más. Así "José  Pérez" y "jose perez" se consideran iguales.
+- **Si no coinciden:** no se vincula y el registro responde `409`: "Ese DNI ya está registrado con otros datos: comunicate con el club para revisarlo". Lo corrige el Administrador.
+- **Si la Persona ya tiene cuenta:** responde `409`, como antes: el DNI ya está en uso.
+- **Datos de la Persona:** al vincular, nombre, apellido y teléfono quedan los que ya estaban.
+- **Alta desde el Administrador de la web** (`POST /api/usuarios`): no cambia. Sigue rechazando un DNI que ya existe.
 
 ## Caso excepcional: dos Personas con el mismo DNI
 Puede ocurrir si:
@@ -52,8 +60,18 @@ Los atributos del Corredor (`fechaNacimiento`, `sexo`, `discapacidad`) se toman 
 
 ### Contrato para la web
 1. **No rechazar** el alta de una Persona cuyo DNI ya existe con otro `id`: responder éxito sin aplicarla.
-2. **Traducir los ids**: las operaciones siguientes de la misma subida referencian el `id` de la duplicada, que nunca se creó en la web. Traducirlo al de la canónica (por ejemplo, con una tabla de alias `idDuplicado → idCanonico`).
+2. **Traducir los ids**: las operaciones siguientes referencian el `id` de la duplicada, que nunca se creó en la web. Se traducen al de la canónica.
 3. En la siguiente descarga llega la canónica; el sistema local detecta el duplicado y avisa al Administrador, que lo fusiona desde su pantalla.
+
+### Implementación en la web
+En el repo web, `backend/src/sistema-chips/subida/fusionDni.ts`, dentro del endpoint de subida (`subida-powersync-web.md`):
+- **Tabla de alias:** `AliasSincronizacion` (`idDuplicado → idCanonico`) existe solo en la web. Guarda la tabla, quién subió y cuándo. Los alias sirven para la misma subida y para las siguientes.
+- **Persona:** un `PUT` de una Persona con un DNI que en la web es de otra Persona no se crea; su id queda como alias de esa Persona.
+- **Corredor:** si la Persona de la web ya tiene Corredor, el Corredor que llega para ella tampoco se crea y queda como alias. Así la inscripción, el apto y la afiliación que vienen detrás se guardan en el Corredor de la web. Si no tiene Corredor, se crea el que llega, apuntando a la Persona de la web.
+- **Columnas que se traducen:** `Corredor.personaId`, `Corredor.contactoEmergenciaId`, `Usuario.personaId`, `AptoMedico.corredorId`, `Afiliacion.afiliadoId` e `Inscripcion.idCorredor`.
+- **Operaciones sobre la fila duplicada:** un `PUT` o `PATCH` de una Persona o un Corredor duplicados no se aplica, porque los datos de la canónica no se pisan. Un `DELETE` tampoco: borrar la duplicada nunca borra la canónica. Las tres operaciones responden éxito.
+- **Fusión hecha después en la notebook:** repunta aptos e inscripciones al Corredor canónico (que ya es el de la web) y borra la Persona y el Corredor duplicados. En la web, esos `DELETE` no hacen nada.
+- **`Usuario.personaId`:** la fusión de la notebook solo lo repunta si la duplicada tiene cuenta. Con la sincronización eso no pasa: las cuentas vienen de la web y la canónica es siempre la que ya está en la web. Si llegara igual, la subida solo acepta `estado` en `Usuario` y la operación queda en `SubidaRechazada`.
 
 ### Implementación local
 Está en `backend/src/rules/fusionPersonas.rules.ts`, `backend/src/rules/fusionSentencias.rules.ts`, `backend/src/utils/ejecutarSentencias.util.ts`, `backend/src/utils/ejecutarFusion.util.ts` y `backend/src/services/personaFusion.service.ts`.
@@ -86,5 +104,5 @@ Los resuelven los Administradores. Mientras exista el conflicto, el detector y e
 - **Sin fusión automática:** la fusión la hace siempre un Administrador desde su pantalla, aunque no haya conflictos. Los duplicados esperados son pocos y una fusión borra una Persona: se prefiere que alguien la revise. Se puede reconsiderar si en la práctica aparecen muchos.
 - **Formato del DNI:** la web lo guarda igual que este sistema, solo dígitos, 7 u 8, sin puntos (`/^\d{7,8}$/`), así que la búsqueda por DNI encuentra a la misma persona en las dos bases.
 
-## A coordinar con la web
-- Implementar el contrato de ambos casos: el vínculo al registrarse una cuenta (caso principal) y la traducción de ids ante un DNI duplicado (caso excepcional).
+## Estado en la web
+- Los dos casos están implementados: el vínculo al registrarse (caso principal) y la traducción de ids ante un DNI duplicado (caso excepcional). Los tests están en `backend/src/sistema-chips/subida/fusionDni.db.test.ts` del repo web.

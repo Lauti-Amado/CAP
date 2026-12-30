@@ -89,3 +89,5 @@ Por defecto de Prisma, las relaciones requeridas restringen el borrado del padre
 
 ## Verificado en el spike
 - Insertar un `id` repetido en una vista se rechaza (`UNIQUE constraint failed: ps_data__...id`), así que la estrategia D (id determinístico) es viable. Ver decisión [03], verificación 7.
+- Una fila escrita en una tabla que el equipo no descarga (por ejemplo, `UsoClaveRespaldo` en el Clasificador) desaparece de local después de subirla y del siguiente checkpoint. Ninguna regla local puede depender de leerla en ese equipo. Ver decisión [03], verificación 9.
+- La base local termina igual que la web después de cada checkpoint: si la web no aplica una transacción, el cambio se deshace en el equipo. Ver decisión [03], verificación 8.
