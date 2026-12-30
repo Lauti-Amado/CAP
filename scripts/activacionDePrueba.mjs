@@ -5,7 +5,7 @@ import http from 'http';
 import { armarConfiguracion } from './configuracionEquipo.mjs';
 
 const PUERTO = 4010;
-const RUTA = '/api/dispositivos/activar';
+const RUTA = '/api/sistema-chips/dispositivos/activar';
 const CUENTA = { email: 'admin@cap.test', password: 'Admin1234' };
 
 const configuracion = armarConfiguracion();

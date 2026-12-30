@@ -126,7 +126,7 @@ export function useDashboard() {
       : null,
     registrations: {
       confirmed: detalle?.cantidadInscriptosConfirmados ?? 0,
-      capacity: carrera?.participantesMax ?? 0,
+      capacity: carrera?.participantesMaximos ?? 0,
     },
     activities: actividadVisible,
     rfid: null,

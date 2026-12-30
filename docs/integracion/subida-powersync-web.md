@@ -1,14 +1,17 @@
 # Subida de la cola de PowerSync a la web
 
-Complementa las decisiones [03] y [08]. Define qué recibe la web cuando un equipo local sube sus cambios. **Es una propuesta del lado de este sistema: falta acordarla con la web.**
+Complementa las decisiones [03], [08] y [13]. Define qué recibe la web cuando un equipo local sube sus cambios y cómo responde. **Está acordado e implementado** en el repo web, en `backend/src/sistema-chips/subida/`.
 
 ## Endpoint
-`POST {POWERSYNC_UPLOAD_URL}` con `Authorization: Bearer <token de sincronización>`.
+`POST {POWERSYNC_UPLOAD_URL}` con `Authorization: Bearer <token de sincronización>`. En la web es `POST /api/sistema-chips/subida`. En producción, `POWERSYNC_UPLOAD_URL` es la URL del backend de la web seguida de esa ruta.
 
-- El token es el mismo que usa el servicio de PowerSync (HS256, claims `sub`, `rol`, `aud`, `exp`). La web lo valida con la misma clave (`POWERSYNC_JWT_SECRET`) y toma de él quién sube. Solo se aceptan `Administrador` y `Clasificador`.
+El token es el mismo que usa el servicio de PowerSync: HS256, con los claims `sub`, `rol`, `aud` y `exp`. La web lo valida con `POWERSYNC_JWT_SECRET` y `POWERSYNC_AUDIENCE`, que son variables de entorno del backend web:
+- verifica la firma, la audiencia y el vencimiento;
+- acepta solo los roles `Administrador` y `Clasificador`;
+- toma de `sub` quién sube.
 
 ## Cuerpo
-Una **transacción** de la cola local (todas las operaciones que el equipo escribió juntas):
+Una **transacción** de la cola local, con todas las operaciones que el equipo escribió juntas:
 
 ```json
 {
@@ -20,27 +23,48 @@ Una **transacción** de la cola local (todas las operaciones que el equipo escri
 }
 ```
 
-- `PUT`: fila completa (crear o reemplazar). `PATCH`: solo las columnas que cambiaron. `DELETE`: sin datos.
-- Los nombres de tabla y columna son los del schema compartido (`schema.prisma`). Las fechas son texto ISO 8601 y los booleanos llegan como `0` o `1`.
-- Las operaciones vienen **en el orden en que se escribieron**: la web debe aplicarlas en ese orden y **todas o ninguna** (una transacción de base de datos).
+- **Tipos de operación:**
+  - `PUT` crea la fila. Si ya existe, actualiza solo las columnas que llegaron, así que un reintento no duplica ni falla.
+  - `PATCH` cambia solo las columnas que cambiaron. Si la fila no existe en la web, es un rechazo.
+  - `DELETE` no lleva datos. Borrar una fila que no existe cuenta como éxito.
+- **Nombres:** los de tabla y columna son los del schema compartido.
+- **Valores:** las fechas llegan como texto ISO 8601 y los booleanos como `0` o `1`. La web los convierte al tipo de cada columna de Postgres, enums incluidos.
+- **Orden:** la web aplica las operaciones en el orden en que llegan, y **todas o ninguna**, en una sola transacción de la base.
 
 ## Respuesta
-| Respuesta | Qué hace el equipo local |
-|---|---|
-| `2xx` | Da la transacción por subida y sigue con la siguiente |
-| Cualquier otra (o sin conexión) | Reintenta con espera. La cola queda intacta y el semáforo pasa a rojo con el mensaje |
+| Respuesta de la web | Cuándo | Qué hace el equipo local |
+|---|---|---|
+| `200 { "aplicadas": n }` | Aplicó toda la transacción | Da la transacción por subida y sigue con la siguiente |
+| `200 { "rechazada": true, "motivo": "..." }` | Rechazo permanente: no aplicó nada y la guardó en `SubidaRechazada` | Igual que arriba: la cola no se frena |
+| `401` | Falta el token, es inválido o está vencido | Reintenta con espera; el semáforo pasa a rojo con el mensaje |
+| `403` | El token no puede subir (por ejemplo, `Dispositivo`) | Reintenta con espera |
+| `503` | La web no está configurada o tuvo un error que se arregla reintentando (por ejemplo, la base caída) | Reintenta con espera |
 
-## Reglas para la web
-- **Idempotencia:** un `PUT` con un `id` que ya existe se trata como actualización; un `DELETE` de una fila inexistente es éxito (ver `tablas-propias-en-web.md`). Un reintento tras un corte no debe duplicar ni fallar.
-- **Restricciones:** `UNIQUE`, claves foráneas y cascadas se verifican acá, porque son la única garantía entre varios equipos (decisión [03]).
-- **Rechazos:** responder error solo ante algo que el equipo no puede arreglar reintentando. Como la cola es FIFO, **un rechazo permanente frena todo lo que está detrás**. Ejemplo conocido: una `Persona` con `dni` repetido (ver `fusion-persona-dni-web.md`).
-- **Ids y fechas:** los envía el equipo local. No depender de defaults de la base.
-- **Columnas que puede cambiar un equipo:** de `Usuario`, solo `estado` (lo cambia el Administrador, decisión [01]); nunca `email` ni `passwordHash`, que se gestionan solo en la web. Los roles llegan como filas de `UsuarioRol`, con ids determinísticos.
+Los errores responden con el cuerpo `{ "error": "mensaje" }`. El equipo local muestra los primeros 200 caracteres.
 
-## Propuesta (falta que la web la acepte)
-- **Rechazos permanentes:** la web responde `2xx` y guarda la operación rechazada, con el motivo, en una tabla propia (por ejemplo `SubidaRechazada`), para no frenar la cola en plena carrera. Responde con error solo ante lo que se arregla reintentando: caída de la web (`5xx`) o token vencido (`401`). Una Persona con DNI repetido no es un rechazo: se resuelve según `fusion-persona-dni-web.md`.
-- **Cuerpo:** el de la sección "Cuerpo", que es el que envía `ConectorCap`. Los errores responden `{ "error": "mensaje" }`; el equipo local muestra los primeros 200 caracteres en el semáforo.
-- **Token:** la web lo valida con `POWERSYNC_JWT_SECRET` (HS256), el mismo que configura en el servicio de PowerSync: verifica la firma, `aud` y `exp`, y acepta solo `rol` `Administrador` o `Clasificador` (un token `Dispositivo` nunca sube nada; si llega, se rechaza con `403`).`
+## Rechazos permanentes
+Son los que no cambian al reintentar:
+- un dato inválido;
+- una clave foránea o un único repetido (en Postgres, los errores de las clases `22`, `23` y `42`);
+- un `PATCH` de una fila que no existe en la web;
+- una tabla, columna u operación que no se permite;
+- un cuerpo mal formado.
 
-## Pendiente de acordar
-- Que la web acepte la propuesta anterior (rechazos permanentes, cuerpo y validación del token). Mientras tanto, un rechazo permanente frena la cola, que queda visible en rojo hasta que alguien lo resuelva.
+La web responde `200` y guarda la transacción completa en `SubidaRechazada`. Esa tabla existe **solo en la web**, no se sincroniza ni existe en las notebooks. Guarda:
+- quién subió y con qué rol;
+- la transacción completa;
+- la posición de la operación que falló;
+- el motivo y el código de Postgres.
+
+Una persona la revisa y decide qué hacer. Así un rechazo no frena la cola en plena carrera. Hay que tener en cuenta que, con el siguiente checkpoint, el equipo vuelve al dato de la web: lo rechazado desaparece de la notebook y solo queda en esa tabla (decisión [03], verificación 8).
+
+Una Persona con un DNI que ya existe en la web no es un rechazo (ver más abajo).
+
+## Qué puede subir cada equipo
+- **Tablas permitidas:** solo las que escribe este sistema (`inventario-escrituras-locales.md`). Las que gestiona solo la web no se aceptan desde una notebook: `Producto`, `Distancia`, `DistanciaCarrera`, `Lugar`, `Localidad`, `RolAdministrativo`, `EntidadEmisora` y `PrecioAfiliacion`.
+- **Solo con token de Administrador:** `Usuario`, `UsuarioRol`, `PlantillaCertificado` y `CertificadoCarrera`. Son las que en la notebook solo cambia el Administrador.
+- **`Usuario`:** solo se acepta `PATCH`, y solo de `estado` y `fechaHoraModificacion` (decisión [01]). Nunca `email` ni `passwordHash`, que se gestionan solo en la web. Los roles llegan como filas de `UsuarioRol`, con ids determinísticos.
+- **Ids y fechas:** los envía el equipo local. La web no depende de los defaults de la base.
+
+## Persona con DNI repetido
+No es un rechazo: se resuelve con alias según `fusion-persona-dni-web.md` (sección "Implementación en la web").
