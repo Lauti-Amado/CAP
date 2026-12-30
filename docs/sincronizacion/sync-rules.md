@@ -5,7 +5,7 @@ Este archivo define **qué se descarga** a cada equipo. Lo que se **sube** lo de
 ## Criterios de sincronización
 
 - **Validación de rol:** El token que firma el sistema incluye un claim de texto `rol` con el rol de mayor jerarquía del usuario: `Administrador` (aunque también sea Clasificador) o `Clasificador`, y `Dispositivo` solo en el arranque de un equipo nuevo (siguiente punto). Las reglas lo leen con `auth.parameter('rol')`. Como es un único valor, las condiciones son excluyentes y no hace falta negarlas. Quien no tiene ninguno de los dos roles no recibe token de sincronización.
-- **Arranque de un equipo nuevo:** sin usuarios locales nadie puede iniciar sesión, así que el backend sincroniza con un token de rol `Dispositivo` (decisión [08]). Ese rol solo descarga los usuarios del personal, sus roles y `RolAdministrativo`, para poder iniciar sesión; ninguna otra stream lo incluye. `Dispositivo` no es un rol del schema: ningún usuario puede tenerlo.
+- **Arranque de un equipo nuevo:** sin usuarios locales nadie puede iniciar sesión, así que el backend sincroniza con un token de rol `Dispositivo` (decisión [08]). Ese rol solo descarga los usuarios del personal, su `Persona`, sus roles y `RolAdministrativo`, para poder iniciar sesión (la sesión se arma con el nombre, el apellido y el DNI de la Persona); ninguna otra stream lo incluye. `Dispositivo` no es un rol del schema: ningún usuario puede tenerlo.
 - **Alcance general:** Solo sincronizan datos los usuarios con rol `Administrador` o `Clasificador`. Cualquier otro rol (por ejemplo, `Tesorero`) no recibe ninguna fila.
 - **Usuarios del CAP:** el `Administrador`, el `Clasificador` y el arranque (`Dispositivo`) sincronizan los mismos usuarios: el personal con rol `Administrador` o `Clasificador`. Así cualquiera del personal puede iniciar sesión en cualquier notebook, y el Clasificador tiene las cuentas para el ingreso de contingencia (decisión [05]). Si el Clasificador bajara solo a los Clasificadores, al iniciar sesión uno de ellos PowerSync borraría de esa notebook a los que son solo Administrador, y ninguno podría volver a entrar en ella. Se descargan también los usuarios `Inactivos`: así cada equipo sabe que no pueden iniciar sesión, y una notebook que estuvo sin conexión se entera de que alguien fue desactivado (decisión [01]). No se descarga ningún otro usuario de la base de datos web.
 - **Credenciales:** `Usuario.passwordHash` se descarga junto con cada usuario del personal, porque el login local compara contra el hash local (`bcrypt.compare`; ver `docs/arquitectura/decisiones/04-usar-auth-cookies.md` y `docs/decisiones/01-usuarios-y-contrasenas-en-sistema-web.md`). Nunca se descargan hashes de usuarios que no son del personal.
@@ -20,6 +20,7 @@ Este archivo define **qué se descarga** a cada equipo. Lo que se **sube** lo de
 |---|---|---|---|
 | `Usuario` | Administrador, Clasificador y Dispositivo | El personal (rol Administrador o Clasificador) para los tres | `id`, `email`, `passwordHash`, `estado`, `personaId` |
 | `UsuarioRol`, `RolAdministrativo` | Administrador, Clasificador y Dispositivo | Mismo alcance que `Usuario` | Todas |
+| `Persona` del personal | Administrador, Clasificador y Dispositivo | La Persona de cada `Usuario` del personal (el login la necesita). Admin y Clasificador además bajan todas las Personas en `datos_clasificacion` | Todas |
 | `Carrera` | Administrador y Clasificador | Todas para Admin; solo estados habilitados para Clasificador | Todas |
 | `DistanciaCarrera`, `Distancia`, `Lugar`, `Localidad` | Administrador y Clasificador | Todas | Todas |
 | `Persona`, `Corredor`, `Afiliacion`, `Equipo`, `Inscripcion` | Administrador y Clasificador | Todas | Todas |
@@ -84,6 +85,21 @@ streams:
           auth.parameter('rol') = 'Administrador'
           OR auth.parameter('rol') = 'Clasificador'
           OR auth.parameter('rol') = 'Dispositivo'
+        )
+      - |
+        SELECT "Persona".*
+        FROM "Persona"
+        WHERE (
+          auth.parameter('rol') = 'Administrador'
+          OR auth.parameter('rol') = 'Clasificador'
+          OR auth.parameter('rol') = 'Dispositivo'
+        )
+        AND "Persona".id IN (
+          SELECT u."personaId"
+          FROM "Usuario" u
+          JOIN "UsuarioRol" ur ON ur."usuarioId" = u.id
+          JOIN "RolAdministrativo" ra ON ra.id = ur."rolAdministrativoId"
+          WHERE (ra.rol = 'Administrador' OR ra.rol = 'Clasificador')
         )
       - |
         SELECT *
