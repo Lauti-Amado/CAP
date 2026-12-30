@@ -23,7 +23,7 @@ export type Carrera = {
   fechaHoraModificacion: Date;
   imagenUrl: string;
   descripcion: string;
-  participantesMax: number;
+  participantesMaximos: number;
   lugar: Lugar;
   distancias: Distancia[];
 };

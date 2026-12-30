@@ -13,7 +13,7 @@ export type DefaultsTabla = {
 };
 
 export const TABLAS = {
-    Carrera: { ahora: ["fechaHoraCreacion", "fechaHoraModificacion"], actualizadas: ["fechaHoraModificacion"], valores: { estado: "Creada" } },
+    Carrera: { ahora: ["fechaHoraCreacion", "fechaHoraModificacion"], actualizadas: ["fechaHoraModificacion"], valores: { estado: "Creada", participantesInscriptos: 0 } },
     Clasificacion: { ahora: ["fechaHoraCreacion", "fechaHoraModificacion"], actualizadas: ["fechaHoraModificacion"], valores: { estado: "Pendiente" } },
     Categoria: { ahora: [], actualizadas: [], valores: {} },
     CriterioCategoria: { ahora: [], actualizadas: [], valores: {} },
@@ -30,8 +30,8 @@ export const TABLAS = {
     Equipo: { ahora: ["fechaHoraCreacion", "fechaHoraModificacion"], actualizadas: ["fechaHoraModificacion"], valores: {} },
     Persona: { ahora: ["fechaHoraCreacion", "fechaHoraModificacion"], actualizadas: ["fechaHoraModificacion"], valores: {} },
     Corredor: { ahora: [], actualizadas: [], valores: {} },
-    ProductoVariante: { ahora: [], actualizadas: [], valores: { stock: 0 } },
-    Compra: { ahora: ["fechaHoraCreacion", "fechaHoraModificacion"], actualizadas: ["fechaHoraModificacion"], valores: { estado: "En_proceso" } },
+    ProductoVariante: { ahora: ["fechaHoraCreacion", "fechaHoraModificacion"], actualizadas: ["fechaHoraModificacion"], valores: { stock: 0 } },
+    Compra: { ahora: ["fechaHoraCreacion", "fechaHoraModificacion"], actualizadas: ["fechaHoraModificacion"], valores: {} },
     DetalleCompra: { ahora: ["fechaHoraCreacion", "fechaHoraModificacion"], actualizadas: ["fechaHoraModificacion"], valores: {} },
     Comprobante: { ahora: [], actualizadas: [], valores: {} },
     LecturaHuerfana: { ahora: [], actualizadas: [], valores: {} },
@@ -39,8 +39,9 @@ export const TABLAS = {
     RegistroModificacion: { ahora: [], actualizadas: [], valores: {} },
     Usuario: { ahora: ["fechaHoraCreacion", "fechaHoraModificacion"], actualizadas: ["fechaHoraModificacion"], valores: { estado: "Activo" } },
     Afiliacion: { ahora: ["fechaHoraAlta"], actualizadas: [], valores: {} },
+    PrecioAfiliacion: { ahora: ["fechaHoraCreacion"], actualizadas: [], valores: {} },
     RolAdministrativo: { ahora: [], actualizadas: [], valores: {} },
-    Producto: { ahora: [], actualizadas: [], valores: {} },
+    Producto: { ahora: ["fechaHoraCreacion", "fechaHoraModificacion"], actualizadas: ["fechaHoraModificacion"], valores: {} },
     Distancia: { ahora: [], actualizadas: [], valores: {} },
     DistanciaCarrera: { ahora: [], actualizadas: [], valores: {} },
     Localidad: { ahora: [], actualizadas: [], valores: {} },
