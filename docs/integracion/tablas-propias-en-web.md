@@ -27,3 +27,16 @@ Ver la decisión [13]. En el repo `UTN-DS26-Grupo-1`:
 - **Relaciones inversas:** en cada modelo de la web que usa una tabla propia (son `Dorsal` → `Chip`, `Carrera` → `EjecucionCarrera` y `Usuario` → `ClaveRespaldo` y `RegistroModificacion`) se agrega una sola línea. Prisma lo exige.
 - **Migración:** se genera con `prisma migrate dev` de la web, en su carpeta `backend/prisma/migrations`, como cualquier otra.
 - **Lo único que cambia en `prisma.config.ts`** es `schema`, que pasa a apuntar a la carpeta `prisma`.
+
+## Columnas de las tablas compartidas que vienen de la web
+El schema local se alineó con el de la web (decisión [13]). La migración es `20261230000000_alinear_schema_web`.
+
+| Tabla | Columnas | Qué hace este sistema |
+|---|---|---|
+| `Carrera` | `participantesMaximos` (antes `participantesMax`) y `participantesInscriptos` | Usa `participantesMaximos` como cupo y lo compara contra las inscripciones que cuenta. No mantiene `participantesInscriptos`, que es el contador de la web |
+| `Carrera`, `Clasificacion`, `Resultado`, `Inscripcion`, `EntregaKit`, `Equipo`, `Compra`, `DetalleCompra`, `Producto`, `ProductoVariante` | `usuarioModificacionId` | No la escribe. Su trazabilidad está en `RegistroModificacion` (decisión [07]) |
+| `Producto`, `ProductoVariante` | `fechaHoraCreacion` y `fechaHoraModificacion`; `Producto.imagenUrl` (obligatoria) | Completa las fechas como en el resto de las tablas (`db/tablas.ts`). La reposición de stock en la fusión de personas también actualiza `fechaHoraModificacion` |
+| `Afiliacion` | `imagenUrl`, `precioAfiliacionId` e `idDetalleCompra` (las dos últimas, obligatorias) | Solo la lee. En la web la afiliación es una compra con su precio, y así la arma el seed |
+| `PrecioAfiliacion` | Tabla nueva | No la usa ni la descarga |
+| `AptoMedico` | `archivoUrl` | No la usa |
+| `Compra` | `estado` sin valor por defecto y el estado `Borrador` | Siempre manda el estado (`Pagada` en las inscripciones presenciales). `Borrador` lo usa solo la web |
