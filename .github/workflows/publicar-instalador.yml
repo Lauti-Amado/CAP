@@ -1,0 +1,48 @@
+# .github/workflows/publicar-instalador.yml
+# Arma el instalador de Windows y lo publica como borrador en Lauti-Amado/CAP-releases cada vez que se sube una
+# etiqueta de versión (vX.Y.Z, la que crea npm version). Las notebooks lo reciben recién cuando el borrador se
+# publica a mano, después de probarlo (docs/setup/instalacion.md, "Repartir una versión").
+name: Publicar instalador
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  instalador:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Comprobar que la etiqueta coincide con la versión
+        shell: bash
+        run: |
+          VERSION="v$(node -p "require('./package.json').version")"
+          if [ "$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "La etiqueta $GITHUB_REF_NAME no coincide con la versión $VERSION de package.json"
+            exit 1
+          fi
+
+      - name: Instalar dependencias
+        shell: bash
+        run: |
+          npm ci
+          cd frontend && npm ci
+          cd ../backend && npm ci
+
+      - name: Armar y publicar el instalador
+        shell: bash
+        env:
+          # Token con permiso de escritura solo sobre CAP-releases (secret del repo CAP)
+          GH_TOKEN: ${{ secrets.CAP_RELEASES_TOKEN }}
+          # prisma.config.ts la exige para generar el cliente; no se usa ninguna base
+          DATABASE_URL: file:./ci.db
+        run: npm run dist:publicar
