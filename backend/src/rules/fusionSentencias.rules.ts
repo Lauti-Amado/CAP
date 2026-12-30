@@ -82,8 +82,8 @@ export function aSentencias(plan: OperacionFusion[], ahora: Date): Sentencia[] {
                 }
                 for (const [varianteId, cantidad] of porVariante) {
                     sentencias.push({
-                        sql: `UPDATE "ProductoVariante" SET "stock" = "stock" + ? WHERE "id" = ? RETURNING "id"`,
-                        params: [cantidad, varianteId],
+                        sql: `UPDATE "ProductoVariante" SET "stock" = "stock" + ?, "fechaHoraModificacion" = ? WHERE "id" = ? RETURNING "id"`,
+                        params: [cantidad, fecha, varianteId],
                         descripcion: `Reponer ${cantidad} de stock en ProductoVariante (${varianteId})`,
                     });
                 }

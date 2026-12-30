@@ -4,15 +4,24 @@ import { crearVentanaPrincipal, crearPantallaCarga, restaurarVentana, tieneVenta
 import { iniciarLogs } from './logger.js';
 import { inicializarBackend, apagarBackend } from './server.js';
 import { asegurarConfiguracion } from './configuracion.js';
+import { iniciarActualizaciones, hayActualizacionDescargada, instalarYCerrar } from './actualizaciones.js';
 
 iniciarLogs();
+
+//Windows necesita el mismo id que usa el instalador (build.appId) para mostrar las notificaciones
+app.setAppUserModelId('com.cap.clasificacion');
 
 let cerrando = false;
 app.on('before-quit', (evento) => {
   if (cerrando) return;
   evento.preventDefault();
   cerrando = true;
-  apagarBackend().catch(console.error).finally(() => app.exit(0));
+  apagarBackend()
+    .catch(console.error)
+    .finally(() => {
+      if (hayActualizacionDescargada()) instalarYCerrar();
+      else app.exit(0);
+    });
 });
 
 //Previene que el usuario abra la app más de una vez y ejecute más de un server y BD
@@ -37,6 +46,7 @@ app.whenReady().then(async () => {
   if (!(await inicializarBackend())) return;
   crearVentanaPrincipal();
   iniciada = true;
+  iniciarActualizaciones();
 
   app.on('activate', () => {
     if (!tieneVentana()) crearVentanaPrincipal();
