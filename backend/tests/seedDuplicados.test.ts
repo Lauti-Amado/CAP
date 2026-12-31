@@ -24,14 +24,14 @@ function baseSembrada(): Bd {
         INSERT INTO Localidad (id, nombre, codigoPostal) VALUES ('loc', 'La Plata', '1900');
         INSERT INTO Lugar (id, nombre, localidadId) VALUES ('lug', 'Paseo del Bosque', 'loc');
         INSERT INTO Distancia (id, kilometraje, tipoDistancia) VALUES ('d10', 10, 'Competitiva');
-        INSERT INTO Carrera (id, nombre, fechaHoraCarrera, fechaHoraEntregaKits, imagenUrl, descripcion, participantesMax, lugarId, estado, fechaHoraCreacion, fechaHoraModificacion)
+        INSERT INTO Carrera (id, nombre, fechaHoraCarrera, fechaHoraEntregaKits, imagenUrl, descripcion, participantesMaximos, lugarId, estado, fechaHoraCreacion, fechaHoraModificacion)
             VALUES ('carA', 'Carrera A', '2027-03-19T08:00:00.000+00:00', '2027-03-18T08:00:00.000+00:00', 'x', 'x', 100, 'lug', 'Activa', '${f}', '${f}'),
                    ('carB', 'Carrera B', '2027-06-22T08:00:00.000+00:00', '2027-06-21T08:00:00.000+00:00', 'x', 'x', 100, 'lug', 'Activa', '${f}', '${f}');
         INSERT INTO DistanciaCarrera (id, precioDistancia, idCarrera, idDistancia) VALUES ('dcA', 5000, 'carA', 'd10'), ('dcB', 6000, 'carB', 'd10');
         INSERT INTO Persona (id, dni, nombre, apellido, telefono, fechaHoraCreacion, fechaHoraModificacion) VALUES ('admin', '21212121', 'Admin', 'Cap', '1', '${f}', '${f}');
         INSERT INTO Usuario (id, email, passwordHash, personaId, fechaHoraCreacion, fechaHoraModificacion) VALUES ('uAdmin', 'admin@cap.test', 'x', 'admin', '${f}', '${f}');
-        INSERT INTO Producto (id, nombreProducto) VALUES ('prod', 'Remera');
-        INSERT INTO ProductoVariante (id, nombreVariante, precio, stock, idProducto) VALUES ('var', 'Talle M', 100, 50, 'prod');
+        INSERT INTO Producto (id, nombreProducto, imagenUrl, fechaHoraModificacion) VALUES ('prod', 'Remera', '', '2026-01-01T00:00:00.000Z');
+        INSERT INTO ProductoVariante (id, nombreVariante, precio, stock, idProducto, fechaHoraModificacion) VALUES ('var', 'Talle M', 100, 50, 'prod', '2026-01-01T00:00:00.000Z');
     `);
     return bd;
 }

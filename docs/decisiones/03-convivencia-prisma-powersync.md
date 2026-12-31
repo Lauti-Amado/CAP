@@ -1,7 +1,7 @@
 # [03] - Convivencia entre Prisma y las vistas de PowerSync
 
 - **Afecta:** backend
-- **Estado:** aceptado y aplicado (opción A); faltan las verificaciones 8, 9 y 10, que requieren el servicio de sync
+- **Estado:** aceptado (opción A); verificaciones completas. Las 8, 9 y 10 se corrieron el 30/12/2026 contra PowerSync Cloud (servicio 1.32.4, proyecto de pruebas) con `spike/spike-sync.ts`
 
 ## Contexto y problemática
 El backend accede a la base local con Prisma (`@prisma/adapter-better-sqlite3`) y sus migraciones crean tablas reales con `@unique` y claves foráneas.
@@ -40,9 +40,9 @@ Todavía no se sabe si Prisma puede leer y escribir sobre esas vistas sin romper
 | 5 | Prisma y el SDK sobre el mismo archivo: ¿"database is locked"? | **OK:** 50 escrituras del SDK y 50 lecturas de Prisma en paralelo, sin errores ni bloqueos (las escrituras de Prisma no se pudieron probar, ver 2) |
 | 6 | `prisma migrate` sobre una base ya creada por PowerSync | **INFO:** `P3005` (la base no está vacía): Prisma no migra una base que ya tiene objetos de PowerSync |
 | 7 | Insertar en la vista un `id` ya existente | **INFO:** se rechaza (`UNIQUE constraint failed: ps_data__PlantillaCertificado.id`): la estrategia de ids determinísticos es viable |
-| 8 | Columna excluida del stream (`claveCifrada` en el equipo del Clasificador): al volver a descargar la fila que ese equipo subió, ¿queda vacía en local? | _pendiente (requiere el servicio de sync)_ |
-| 9 | Fila escrita en local en una tabla sin stream de descarga para ese rol (`UsoClaveRespaldo` en el Clasificador): ¿persiste o se elimina al subirse? | _pendiente (requiere el servicio de sync)_ |
-| 10 | Avisos en vivo (SSE): ¿`db.watch()` detecta escrituras del SDK, de Prisma y cambios por sync? | **OK para el SDK** y para lo que escribe la descarga en las tablas internas (`ps_data__…`), con `db.onChange` (`tests/avisosEnVivo.test.ts`). Prisma no puede escribir (ver 2). Falta confirmarlo con un servicio real |
+| 8 | Columna excluida del stream (`claveCifrada` en el equipo del Clasificador): al volver a descargar la fila que ese equipo subió, ¿queda vacía en local? | **OK:** el Administrador descarga las 8 claves con `claveCifrada`, y el Clasificador las 8 sin ella. Al marcar una clave como usada, el Clasificador sube un `PATCH` solo con `estado` y `fechaHoraUso`, sin `claveCifrada`. Después de la subida, la fila local sigue sin `claveCifrada` |
+| 9 | Fila escrita en local en una tabla sin stream de descarga para ese rol (`UsoClaveRespaldo` en el Clasificador): ¿persiste o se elimina al subirse? | **INFO:** se sube, y después de la subida y el checkpoint **desaparece de local**. En la web queda guardada por la subida |
+| 10 | Avisos en vivo (SSE): ¿`db.watch()` detecta escrituras del SDK, de Prisma y cambios por sync? | **OK:** avisa de las escrituras del SDK (`tests/avisosEnVivo.test.ts`), de la descarga inicial y de un cambio en vivo hecho en la base web mientras el equipo está conectado. Prisma no puede escribir (ver 2) |
 | 11 | Prisma Migrate primero y PowerSync después, sobre el mismo archivo | **FALLA:** `use DROP TABLE to delete table PlantillaCertificado`: PowerSync no puede crear una vista donde ya hay una tabla real |
 | 12 | Tablas "raw" de PowerSync (en lugar de vistas): ¿se pueden escribir desde una conexión común y evitar el cambio de ejecutor? | **FALLA:** también fallan al escribir desde una conexión común (`no such function: powersync_in_sync_operation`) y un `UNIQUE` real puede bloquear la sincronización. No evitan pasar las escrituras por el SDK |
 
@@ -70,3 +70,5 @@ La opción C (raw tables) se evaluó después del spike (verificación 12): sus 
 - **Los avisos en vivo (SSE)** salen de dos lados: los services avisan lo que escribe este equipo (`events/clasificacion.events.ts`) y, mientras hay sincronización, `sync/avisosEnVivo.ts` escucha `db.onChange` sobre `Carrera`, `EjecucionCarrera`, `Clasificacion` y `Resultado` para avisar lo que llega de otras notebooks. Ese listener solo avisa: no regenera los resultados por categoría, porque los calcula y los sube el equipo que hizo el cambio.
 - La creación de la base local y el seed ya se rediseñaron: `db/baseLocal.ts` y `npm run prisma:seed-powersync` (decisión [08], pasos 3 y 5).
 - **La conexión con el servicio de sincronización** (token, conector y estado) se resuelve en la decisión [08]: vive en el backend, sobre el mismo archivo que lee Prisma.
+- **Lo que un equipo escribe en una tabla que no descarga desaparece de su base después de subirlo** (verificación 9): `UsoClaveRespaldo`, `RegistroModificacion` y `LecturaHuerfana` en el equipo del Clasificador. No afecta a ningún flujo: ninguna de esas tablas se lee en ese equipo, el historial de modificaciones lo consulta solo el Administrador y la web conserva las filas.
+- **Una escritura que la web no aplica se deshace en el equipo con el siguiente checkpoint.** En el spike, la subida fue a un servidor falso que no guardaba nada, y la clave marcada como usada volvió a `Disponible` (verificación 8). Con la web real, lo mismo le pasa a una transacción rechazada: la web responde 2xx, la guarda en `SubidaRechazada` y el equipo vuelve al dato de la web. Por eso los rechazos se revisan en esa tabla (`integracion/subida-powersync-web.md`).

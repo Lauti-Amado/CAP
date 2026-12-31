@@ -1,0 +1,52 @@
+# .github/workflows/powersync-calendario.yml
+# Prende y apaga la instancia de PowerSync de producción según el calendario de carreras de la web, para gastar
+# horas de Neon solo cerca de cada carrera (docs/sincronizacion/powersync-calendario.md).
+# También se puede correr a mano desde Actions, para prenderla o apagarla en cualquier momento.
+name: PowerSync según el calendario
+
+on:
+  schedule:
+    # Todos los días a las 6:00 de Argentina (9:00 UTC)
+    - cron: '0 9 * * *'
+  workflow_dispatch:
+    inputs:
+      accion:
+        description: 'auto: según las carreras. prender o apagar: a mano.'
+        type: choice
+        options: [auto, prender, apagar]
+        default: auto
+
+permissions:
+  contents: read
+
+# Nunca dos a la vez sobre la misma instancia
+concurrency:
+  group: powersync-calendario
+
+jobs:
+  calendario:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: scripts/powersync-calendario
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - run: npm ci
+
+      - run: npm test
+
+      - name: Prender o apagar
+        env:
+          PS_ADMIN_TOKEN: ${{ secrets.POWERSYNC_ADMIN_TOKEN }}
+          NEON_POWERSYNC_URL: ${{ secrets.NEON_POWERSYNC_URL }}
+          INSTANCE_ID: ${{ vars.POWERSYNC_INSTANCE_ID }}
+          WEB_URL: ${{ vars.WEB_URL || 'https://sistema-web-cap.onrender.com' }}
+          DIAS_ANTES: ${{ vars.POWERSYNC_DIAS_ANTES || '5' }}
+          DIAS_DESPUES: ${{ vars.POWERSYNC_DIAS_DESPUES || '1' }}
+          ACCION: ${{ inputs.accion || 'auto' }}
+        run: npm start

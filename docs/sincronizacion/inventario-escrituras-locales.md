@@ -32,7 +32,7 @@ Oleada: orden de migración al módulo de escritura (ver estrategia).
 | 1 | `certificados.service.ts:37` | `obtenerInscripcion` | `certificadoCarrera` | `upsert` | Unique `inscripcionId`. Hoy es un upsert de Prisma: pasa a `INSERT ... ON CONFLICT` o lectura previa (T). |
 | 1 | `lecturaHuerfana.service.ts:14` | `registrarLecturaHuerfana` | `lecturaHuerfana` | `create` | Se llama por cada lectura RFID sin chip: es la ruta más frecuente. Evaluar impacto en la cola de subida. |
 | 1 | `lecturaRFID.service.ts:30` | `registrarLecturaRFID` | `lecturaRFID` | `createMany` | Nace con `escribir()`. Pasadas de la CloudBox de chips asociados a un dorsal, de a lotes como las huérfanas. Id determinístico (EPC + hora); antes de insertar se descartan las que ya existen. |
-| 1 | `lecturaRFID.service.ts:54` | `asegurarLectorRFID` | `lectorRFID` | `create` | Nace con `escribir()` y `enCola()`. Crea la fila de la CloudBox la primera vez, con id determinístico. |
+| 1 | `lecturaRFID.service.ts:54` | `asegurarLectorRFID` | `lectorRFID` | `create` | Nace con `escribir()` y `enCola()`. Crea la fila de la CloudBox con la primera pasada (no al conectar), con id determinístico. |
 | 1 | `plantillaCertificado.service.ts:18` | `crear` | `plantillaCertificado` | `create` |  |
 | 1 | `plantillaCertificado.service.ts:23` | `actualizar` | `plantillaCertificado` | `update` |  |
 | 1 | `plantillaCertificado.service.ts:30` | `activar` | `plantillaCertificado` | `updateMany` | Desactiva las demás. Debe ser una sola transacción con el `update` siguiente. |
