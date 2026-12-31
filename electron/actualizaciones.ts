@@ -22,6 +22,9 @@ export function iniciarActualizaciones(): void {
   autoUpdater.autoDownload = true;
   //La instala instalarYCerrar(), después de apagar el backend, para no cortar la base a mitad de una escritura
   autoUpdater.autoInstallOnAppQuit = false;
+  //Con la barra de progreso visible, electron-updater vuelve a abrir la app al terminar si no se desactiva aparte:
+  //no se reabre porque se cerró a propósito
+  autoUpdater.autoRunAppAfterInstall = false;
 
   autoUpdater.on('update-downloaded', (info) => {
     versionDescargada = info.version;
