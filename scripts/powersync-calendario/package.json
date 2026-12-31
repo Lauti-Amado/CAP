@@ -1,0 +1,16 @@
+{
+  "name": "powersync-calendario",
+  "private": true,
+  "type": "module",
+  "description": "Prende y apaga la instancia de PowerSync de producción según el calendario de carreras y avisa por el consumo de Neon",
+  "scripts": {
+    "start": "node index.mjs",
+    "test": "node --test",
+    "aviso-neon": "node avisoNeon.mjs"
+  },
+  "dependencies": {
+    "@journeyapps-labs/common-sdk": "1.0.7",
+    "@powersync/management-client": "0.1.9",
+    "pg": "^8.13.0"
+  }
+}

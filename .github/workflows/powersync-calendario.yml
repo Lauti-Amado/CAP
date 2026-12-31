@@ -1,6 +1,7 @@
 # .github/workflows/powersync-calendario.yml
 # Prende y apaga la instancia de PowerSync de producción según el calendario de carreras de la web, para gastar
-# horas de Neon solo cerca de cada carrera (docs/sincronizacion/powersync-calendario.md).
+# horas de Neon solo cerca de cada carrera, y avisa con un issue si el consumo de Neon del mes pasa del 70 % o del 90 %
+# (docs/sincronizacion/powersync-calendario.md).
 # También se puede correr a mano desde Actions, para prenderla o apagarla en cualquier momento.
 name: PowerSync según el calendario
 
@@ -18,6 +19,8 @@ on:
 
 permissions:
   contents: read
+  # Para abrir el issue del aviso de consumo de Neon
+  issues: write
 
 # Nunca dos a la vez sobre la misma instancia
 concurrency:
@@ -50,3 +53,12 @@ jobs:
           DIAS_DESPUES: ${{ vars.POWERSYNC_DIAS_DESPUES || '1' }}
           ACCION: ${{ inputs.accion || 'auto' }}
         run: npm start
+
+      - name: Revisar el consumo de Neon
+        # Corre aunque el paso anterior falle: el aviso importa más cuando algo anda mal
+        if: always()
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: npm run aviso-neon

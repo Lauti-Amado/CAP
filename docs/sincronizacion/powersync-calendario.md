@@ -15,6 +15,20 @@ Todos los días a las 6:00 de Argentina:
 
 Si algo falla (la web no responde, el token venció), el workflow termina en rojo y GitHub manda un mail. La instancia queda como estaba, y se puede prender o apagar a mano desde el dashboard, como siempre.
 
+## Aviso de consumo de Neon
+En la misma corrida diaria, el workflow consulta en la API de Neon cuántas horas de cómputo lleva el proyecto de producción en el mes (`scripts/powersync-calendario/avisoNeon.mjs`). Cuenta todo: PowerSync y la web.
+- **Desde el 70 % (70 de 100 horas):** abre un issue *Neon: consumo aviso en AAAA-MM* en el repo CAP, con la etiqueta `neon-consumo`.
+- **Desde el 90 %:** abre otro, *Neon: consumo urgente en AAAA-MM*.
+
+Cada aviso se abre una sola vez por mes. GitHub manda un mail a quien sigue el repo (el dueño lo sigue por defecto). El issue dice cuántos días más puede estar prendida PowerSync antes de agotar las horas.
+
+Qué hacer al recibirlo:
+- **Si no hay una carrera en los próximos días:** apagar PowerSync desde Actions (`apagar`). Al día siguiente el workflow no la vuelve a prender, porque no hay ninguna carrera cerca.
+- **Si hay una carrera:** achicar `POWERSYNC_DIAS_ANTES`, o pasar a un plan pago de Neon por ese mes.
+- **Al mes siguiente:** las horas vuelven a cero. Cerrar los issues del mes anterior.
+
+El número sale de `compute_time_seconds` del proyecto, que Neon actualiza con unos minutos de demora y que no es el dato exacto de facturación. Para un aviso alcanza. Si algún día no coincide con **Usage** de la consola, manda la consola.
+
 ## Prender o apagar a mano
 En el repo CAP: **Actions** → **PowerSync según el calendario** → **Run workflow**, con:
 - `prender` o `apagar`: sirve, por ejemplo, para activar una notebook nueva entre carreras, o para subir lo que quedó pendiente después de una carrera. Si se prende a mano fuera del período, al día siguiente el workflow la vuelve a apagar.
@@ -34,17 +48,19 @@ Se hace después del paso 4 de `pase-a-produccion.md`, cuando ya existe la insta
 | Nombre | Valor |
 |---|---|
 | `POWERSYNC_ADMIN_TOKEN` | Token personal de PowerSync Cloud, creado en https://dashboard.powersync.com/account/access-tokens |
+| `NEON_API_KEY` | Clave de la API de Neon: en la consola, menú de la cuenta → *Account settings* → *API keys* → *Create new API key* |
 | `NEON_POWERSYNC_URL` | Cadena de conexión **directa** (sin `-pooler`) de Neon de producción con el usuario `powersync_role`, la misma que usa la instancia |
 
 **Variables** (misma pantalla, pestaña *Variables*):
 | Nombre | Valor |
 |---|---|
 | `POWERSYNC_INSTANCE_ID` | El id de la instancia de producción: aparece en la URL del dashboard al abrirla |
+| `NEON_PROJECT_ID` | El id del proyecto de Neon de producción: está en *Settings* del proyecto y en su URL |
 | `POWERSYNC_DIAS_ANTES` | Opcional, por defecto `5` |
 | `POWERSYNC_DIAS_DESPUES` | Opcional, por defecto `1` |
 | `WEB_URL` | Opcional, por defecto `https://sistema-web-cap.onrender.com` |
 
-Mientras `POWERSYNC_INSTANCE_ID` no esté definida, el workflow no hace nada.
+Mientras `POWERSYNC_INSTANCE_ID` no esté definida, el workflow no toca PowerSync. Mientras `NEON_PROJECT_ID` o `NEON_API_KEY` no estén definidas, no revisa el consumo. El aviso de Neon se puede configurar antes del pase a producción, para ver cuánto gasta la web sola.
 
 **Importante:** GitHub corre los workflows programados solo desde la rama por defecto del repo. Hasta que esto esté mergeado ahí, la corrida diaria no existe.
 
