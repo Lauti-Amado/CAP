@@ -35,7 +35,10 @@ export async function logout(req: Request, res: Response) {
 export async function yo(req: Request, res: Response) {
     const usuario = await authService.findById(req.usuario!.id);
     if (!usuario) return res.status(404).json({ error: "Usuario no encontrado" });
-    
+
+    // Al reabrir la app con la sesión guardada no hay login: el frontend pide /auth/yo. Sin esto, la notebook no
+    // sincronizaba hasta que alguien volviera a iniciar sesión. Si ya sincroniza con este usuario, no hace nada
+    iniciarSincronizacionSegura(usuario);
     return res.json(usuario);
 }
 
