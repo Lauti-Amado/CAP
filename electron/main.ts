@@ -32,6 +32,9 @@ if (!gotTheLock) {
 }
 
 let iniciada = false;
+//Entre la ventana de configuración (primer arranque) y la pantalla de carga hay un momento sin ninguna ventana.
+//Ese momento no es un cierre: hasta que existe la pantalla de carga, quedarse sin ventanas no cierra la app
+let hayVentanaDeLaApp = false;
 app.on('second-instance', () => {
   if (iniciada) restaurarVentana();
 });
@@ -43,6 +46,7 @@ app.whenReady().then(async () => {
   }
 
   crearPantallaCarga();
+  hayVentanaDeLaApp = true;
   if (!(await inicializarBackend())) return;
   crearVentanaPrincipal();
   iniciada = true;
@@ -55,6 +59,8 @@ app.whenReady().then(async () => {
 });
 
 app.on('window-all-closed', () => {
+  //Al cerrar la ventana de configuración: si se configuró, la app sigue; si se eligió salir, ya llamó a app.quit()
+  if (!hayVentanaDeLaApp) return;
   if (process.platform !== 'darwin') {
     app.quit();
   }
