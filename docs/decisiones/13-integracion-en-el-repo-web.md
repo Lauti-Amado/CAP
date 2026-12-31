@@ -43,4 +43,5 @@ Al revisar el repo web aparecieron dos cosas:
 - **Costo de Neon:** mientras PowerSync está conectado, Neon no suspende la base por inactividad. En el plan Free (100 CU-hours por proyecto y por mes), la base más chica encendida todo el mes consume unas 180, y al agotarse Neon suspende la base de la web hasta el mes siguiente. Decisión del equipo (30/12/2026): se sigue en el plan Free y PowerSync se usa bajo demanda. La instancia de producción se prende solo en los días de cada carrera y se apaga cuando todo está subido. Así se pasa a producción completo, con `BASE_LOCAL=powersync` desde la primera carrera real (`sincronizacion/pase-a-produccion.md`, paso 0 y "En cada carrera").
 - Entre carreras las notebooks no sincronizan; trabajan con lo que ya bajaron.
 - Una notebook nueva o reactivada solo se activa con la instancia prendida.
+- El prendido y apagado lo hace un workflow diario de GitHub Actions según el calendario de carreras de la web (`sincronizacion/powersync-calendario.md`).
 - Si hace falta sincronizar todo el año, se pasa a un plan pago.

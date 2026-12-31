@@ -43,7 +43,7 @@ En PowerSync Cloud, en una instancia de producción:
 
 Anotar la URL de la instancia. En **Computes > Edit** de Neon de producción, fijar el tamaño en **0.25 CU**, mínimo y máximo.
 
-La instancia queda prendida hasta terminar el paso 8. Después se apaga como en el paso 3 de "En cada carrera".
+La instancia queda prendida hasta terminar el paso 8. Después se configura el workflow de `powersync-calendario.md`, que la apaga si no hay ninguna carrera cerca.
 
 ## 5. Variables de entorno en Render (Web Service del backend)
 | Variable | Valor |
@@ -76,16 +76,14 @@ DATABASE_URL="<cadena de producción>" CLAVES_RESPALDO_SECRET="<el de producció
 - En cada notebook nueva, activar con una cuenta de Administrador **mientras la instancia de PowerSync está prendida**: la primera bajada la necesita. Después del primer inicio de sesión, comprobar que el semáforo pasa a verde y que bajan las carreras.
 
 ## En cada carrera
-Lo hace quien tenga acceso a PowerSync Cloud y a Neon de producción.
-1. **Antes de la entrega de kits** (un día antes, para tener margen): en PowerSync, **Deploy** de las Sync Streams. La instancia arranca y hace la descarga completa desde cero, que con estos datos tarda unos segundos. Después se prende cada notebook con internet y se espera el semáforo verde: así baja las inscripciones de la web.
+Lo hace solo el workflow `PowerSync según el calendario` (`powersync-calendario.md`), que se configura al terminar el paso 8. Lo que hace, y lo que se puede hacer a mano desde Actions o desde el dashboard si falla:
+1. **Antes de la entrega de kits** (por defecto, 5 días antes de la carrera): prende la instancia, que hace la descarga completa desde cero en unos segundos. Las notebooks se prenden con internet y se espera el semáforo verde: así bajan las inscripciones de la web.
 2. **Durante el evento:** se trabaja normal, con o sin internet. Lo que se carga sin internet sube solo al volver la conexión.
-3. **Con la carrera finalizada y todas las notebooks en verde** (nada pendiente de subir):
-   - en PowerSync, **Settings > Deprovision Instance**;
-   - en el SQL Editor de Neon, borrar el slot inactivo de PowerSync, igual que en `servicio-powersync-cloud.md` ("Cuando no se está probando"). El `wal_proposer_slot` es interno de Neon y no se toca.
+3. **Después de la carrera** (por defecto, un día después): la desaprovisiona y borra el slot inactivo de PowerSync en Neon. Antes de ese momento, todas las notebooks tienen que haberse conectado con internet para subir lo pendiente.
 
 Entre carreras, el semáforo de las notebooks queda sin conexión: es lo esperado. Las notebooks siguen funcionando con lo que ya tienen, y lo que se cargue en ese tiempo queda en cola hasta la próxima vez que se prenda la instancia.
 
-**Regla:** una notebook nueva o reactivada se activa solo con la instancia prendida. Si hay que hacerlo entre carreras, se prende la instancia para eso y se apaga después.
+**Regla:** una notebook nueva o reactivada se activa solo con la instancia prendida. Si hay que hacerlo entre carreras, se prende a mano desde Actions (`prender`); al día siguiente el workflow la vuelve a apagar.
 
 ## Si algo sale mal
 - **Las notebooks no sincronizan bien:** sacar `BASE_LOCAL` en Render. Las notebooks que se activen después usan su base local sin sincronizar. A una notebook ya activada se le vuelve a hacer la activación.
