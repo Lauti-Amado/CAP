@@ -70,7 +70,8 @@ Todo vive en la carpeta de datos del usuario, `%APPDATA%\sistema-clasificacion-c
 - **En la notebook** (`electron/actualizaciones.ts`, con `electron-updater`):
   - busca una versión nueva al arrancar y cada 6 horas, solo en la app instalada;
   - la descarga en segundo plano y avisa con una notificación de Windows;
-  - **la instala al cerrar la app**, después de apagar el backend, en modo silencioso, y no la vuelve a abrir. Nunca reinicia sola: una carrera no se puede cortar a la mitad.
+  - **la instala al cerrar la app**, después de apagar el backend, y no la vuelve a abrir. Nunca reinicia sola: una carrera no se puede cortar a la mitad.
+  - mientras se instala se ve la barra de progreso del instalador (menos de un minuto). Si se abre la app antes de que termine, faltan archivos y da un error del tipo *Cannot find module*. La barra está para que se sepa que hay que esperar.
   - Sin internet, o si no hay versiones publicadas, solo queda un aviso en `cap.log` y lo vuelve a intentar más tarde.
 - La base, `secrets.json` y los respaldos están en la carpeta de datos del usuario, así que una actualización los conserva. Al abrir la versión nueva se aplican las migraciones pendientes, igual que al reinstalar.
 - La primera versión que trae las actualizaciones se instala a mano. Desde ahí, las siguientes llegan solas.

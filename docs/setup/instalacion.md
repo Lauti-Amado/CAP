@@ -40,7 +40,7 @@ El lector se activa con un archivo `rfid.json` que tiene la dirección de la Clo
 
 ## ACTUALIZAR Y DESINSTALAR
 - **Aviso de Windows:** el instalador no está firmado. Si se descargó de internet, Windows muestra *Windows protegió su PC*: *Más información* → *Ejecutar de todas formas*.
-- **Actualizar:** es automático (decisión [05], "Actualizaciones automáticas"). La app busca versiones nuevas en `Lauti-Amado/CAP-releases` al arrancar y cada 6 horas, las descarga, avisa con una notificación y las instala al cerrarse. Conserva la base, los secretos y los respaldos, y aplica las migraciones pendientes al abrir.
+- **Actualizar:** es automático (decisión [05], "Actualizaciones automáticas"). La app busca versiones nuevas en `Lauti-Amado/CAP-releases` al arrancar y cada 6 horas, las descarga, avisa con una notificación y las instala al cerrarse. Mientras se instala se ve una barra de progreso: hay que esperar a que termine antes de volver a abrirla. Conserva la base, los secretos y los respaldos, y aplica las migraciones pendientes al abrir.
   - A mano también funciona: ejecutar el instalador de la versión nueva con la app cerrada.
 - **Desinstalar:** desde *Configuración* → *Aplicaciones*. **No borra los datos**: `%APPDATA%\sistema-clasificacion-cap` (base, `secrets.json` y logs) y `Documentos\CAP\backups` quedan. Si se reinstala, no vuelve a pedir la configuración. Para dejar el equipo limpio hay que borrar esas carpetas a mano.
 
