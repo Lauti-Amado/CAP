@@ -44,7 +44,7 @@ function avisar(version: string): void {
   if (!Notification.isSupported()) return;
   new Notification({
     title: 'Hay una versión nueva de CAP',
-    body: `La versión ${version} se instala la próxima vez que cierres la app.`,
+    body: `La versión ${version} se instala la próxima vez que cierres la app. Esperá a que termine antes de volver a abrirla.`,
   }).show();
 }
 
@@ -52,12 +52,13 @@ export function hayActualizacionDescargada(): boolean {
   return versionDescargada !== null;
 }
 
-//Lanza el instalador en modo silencioso y cierra la app. No la vuelve a abrir: se cerró a propósito
+//Lanza el instalador y cierra la app. El instalador muestra su barra de progreso, así se ve que hay que esperar:
+//si se abre la app antes de que termine, faltan archivos y da error. No la vuelve a abrir: se cerró a propósito
 export function instalarYCerrar(): void {
   log.info(`Instalando la versión ${versionDescargada} al cerrar.`);
   setTimeout(() => app.exit(0), ESPERA_MAXIMA_INSTALACION_MS);
   try {
-    autoUpdater.quitAndInstall(true, false);
+    autoUpdater.quitAndInstall(false, false);
   } catch (error) {
     log.error('No se pudo lanzar la actualización:', error);
     app.exit(0);
