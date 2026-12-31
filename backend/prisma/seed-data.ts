@@ -95,6 +95,8 @@ export type DistanciaSeed = {
 
 export type ProductoSeed = {
     nombreProducto: string;
+    /** Misma ruta que usa el seed de la web (imagen servida por su frontend) */
+    imagenUrl: string;
     variantes: { nombreVariante: string; precio: number; stock: number }[];
 };
 
@@ -120,7 +122,7 @@ export type CarreraSeed = {
     fechaHoraEntregaKits: Date;
     imagenUrl: string;
     descripcion: string;
-    participantesMax: number;
+    participantesMaximos: number;
     lugarNombre: string;
     /** Estado objetivo en el que debe terminar la carrera al finalizar el seed */
     estadoObjetivo: EstadoCarrera;
@@ -411,9 +413,13 @@ export const DISTANCIAS_SEED: DistanciaSeed[] = [
     { kilometraje: 5, tipoDistancia: TipoDistancia.Participativa },
 ];
 
+/** Precio de la cuota de afiliación: en la web la afiliación es una compra con su precio vigente */
+export const PRECIO_AFILIACION_SEED = 10000;
+
 export const PRODUCTOS_SEED: ProductoSeed[] = [
     {
         nombreProducto: "Remera Recicle Cross",
+        imagenUrl: "/recursosHomeP/remeraRecicle.png",
         variantes: [
             { nombreVariante: "Talle XS", precio: 12500, stock: 50 },
             { nombreVariante: "Talle S", precio: 12500, stock: 50 },
@@ -424,6 +430,7 @@ export const PRODUCTOS_SEED: ProductoSeed[] = [
     },
     {
         nombreProducto: "Remera Atulp",
+        imagenUrl: "/recursosHomeP/remeraAtulp.jpg",
         variantes: [
             { nombreVariante: "Talle XS", precio: 11000, stock: 50 },
             { nombreVariante: "Talle S", precio: 11000, stock: 50 },
@@ -434,6 +441,7 @@ export const PRODUCTOS_SEED: ProductoSeed[] = [
     },
     {
         nombreProducto: "Remera Carrera de la Mujer",
+        imagenUrl: "/recursosHomeP/remeraMujer.png",
         variantes: [
             { nombreVariante: "Talle XS", precio: 12000, stock: 50 },
             { nombreVariante: "Talle S", precio: 12000, stock: 50 },
@@ -444,6 +452,7 @@ export const PRODUCTOS_SEED: ProductoSeed[] = [
     },
     {
         nombreProducto: "Gorra CAP",
+        imagenUrl: "", // La web no tiene imagen para este producto
         variantes: [
             { nombreVariante: "Color Negro", precio: 8500, stock: 50 },
             { nombreVariante: "Color Blanco", precio: 8500, stock: 50 },
@@ -493,7 +502,7 @@ export const CARRERAS_SEED: CarreraSeed[] = [
         fechaHoraEntregaKits: new Date("2027-09-11T10:00:00.000Z"),
         imagenUrl: IMG_BOSQUE,
         descripcion: "Fecha de primavera del calendario de cross del CAVP en los senderos de City Bell.",
-        participantesMax: 400,
+        participantesMaximos: 400,
         lugarNombre: "Parque Ecológico",
         estadoObjetivo: EstadoCarrera.Creada,
         distancias: [
@@ -508,7 +517,7 @@ export const CARRERAS_SEED: CarreraSeed[] = [
         fechaHoraEntregaKits: new Date("2027-04-01T10:00:00.000Z"),
         imagenUrl: IMG_BOSQUE,
         descripcion: "Tradicional homenaje platense fiscalizado por el CAVP con circuito certificado.",
-        participantesMax: 800,
+        participantesMaximos: 800,
         lugarNombre: "Predio CEF N°2",
         estadoObjetivo: EstadoCarrera.Publicada,
         distancias: [
@@ -523,7 +532,7 @@ export const CARRERAS_SEED: CarreraSeed[] = [
         fechaHoraEntregaKits: new Date("2027-03-18T08:00:00.000Z"),
         imagenUrl: IMG_BOSQUE,
         descripcion: "La Media Maratón más antigua de la Provincia uniendo Ensenada, Berisso y La Plata.",
-        participantesMax: 1500,
+        participantesMaximos: 1500,
         lugarNombre: "Paseo del Bosque",
         estadoObjetivo: EstadoCarrera.Activa,
         distancias: [
@@ -540,7 +549,7 @@ export const CARRERAS_SEED: CarreraSeed[] = [
         fechaHoraEntregaKits: new Date("2027-02-21T10:00:00.000Z"),
         imagenUrl: IMG_VILLERA,
         descripcion: "En el marco de los festejos por los 100 años del Club Atlético Villa San Carlos, ¡la Maratón Villera!",
-        participantesMax: 500,
+        participantesMaximos: 500,
         lugarNombre: "Club Villa San Carlos",
         estadoObjetivo: EstadoCarrera.Entrega_kits,
         distancias: [
@@ -556,7 +565,7 @@ export const CARRERAS_SEED: CarreraSeed[] = [
         fechaHoraEntregaKits: new Date("2026-10-17T10:00:00.000Z"),
         imagenUrl: IMG_BOSQUE,
         descripcion: "Prueba oficial finalizada en el Paseo del Bosque con podios completos por género, categorías de edad y PCD.",
-        participantesMax: 800,
+        participantesMaximos: 800,
         lugarNombre: "Paseo del Bosque",
         estadoObjetivo: EstadoCarrera.Finalizada,
         ejecucion: {
@@ -575,7 +584,7 @@ export const CARRERAS_SEED: CarreraSeed[] = [
         fechaHoraEntregaKits: new Date("2026-11-15T14:00:00.000Z"),
         imagenUrl: IMG_BOSQUE,
         descripcion: "Evento nocturno suspendido por alerta meteorológica en la ribera de Ensenada.",
-        participantesMax: 300,
+        participantesMaximos: 300,
         lugarNombre: "Costanera Punta Lara",
         estadoObjetivo: EstadoCarrera.Cancelada,
         distancias: [

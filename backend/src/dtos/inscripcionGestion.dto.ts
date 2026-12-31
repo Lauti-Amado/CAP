@@ -233,7 +233,7 @@ export function toOpcionesInscripcionDto(
             fechaHoraCarrera: carrera.fechaHoraCarrera,
             admiteInscripciones,
         },
-        cupo: { maximo: carrera.participantesMax, ocupados },
+        cupo: { maximo: carrera.participantesMaximos, ocupados },
         distancias: carrera.distanciaCarrera
             .map((dc) => ({
                 kilometraje: dc.distancia.kilometraje,

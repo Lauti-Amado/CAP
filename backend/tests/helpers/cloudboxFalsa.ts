@@ -6,6 +6,8 @@ export type CloudboxFalsa = {
     puerto: number;
     comandos: string[];
     respuestas: Record<string, unknown>;
+    // Manda un mensaje (por ejemplo, una pasada) a todas las conexiones abiertas
+    enviar(mensaje: unknown): void;
     cerrar(): Promise<void>;
 };
 
@@ -32,6 +34,7 @@ export async function crearCloudboxFalsa(respuestas: Record<string, unknown> = {
         puerto: (servidor.address() as net.AddressInfo).port,
         comandos,
         respuestas: falsa.respuestas,
+        enviar: (mensaje) => sockets.forEach((s) => s.write(JSON.stringify(mensaje) + "\r\n")),
         cerrar: () => new Promise<void>((r) => { sockets.forEach((s) => s.destroy()); servidor.close(() => r()); }),
     };
 }

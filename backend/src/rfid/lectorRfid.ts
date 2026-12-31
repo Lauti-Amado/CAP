@@ -28,6 +28,18 @@ export type EstadoRfid = Omit<EstadoCloudbox, "ultimaPasada"> & {
 
 let cliente: ClienteCloudbox | null = null;
 let config: ConfigRfid = leerConfigRfid();
+
+// La fila LectorRFID se crea con la primera pasada y no al conectar. Antes del primer inicio de sesión ninguna
+// escritura local se puede subir (token Dispositivo), y una pendiente traba la descarga del personal
+// (docs/sincronizacion/prueba-punta-a-punta.md, "Problemas encontrados").
+let lectorAsegurado: Promise<string> | null = null;
+function lectorDeLaPasada(codigo: number): Promise<string> {
+    lectorAsegurado ??= asegurarLectorRFID(codigo).catch((error) => {
+        lectorAsegurado = null;
+        throw error;
+    });
+    return lectorAsegurado;
+}
 let sesion: SesionCloudbox = { estado: "sinIniciar", detalle: null, fecha: null };
 
 const RESPUESTAS_INICIADA = ["OK", "START_MODE"];
@@ -59,13 +71,14 @@ export async function iniciarLectorRfid(): Promise<void> {
     const host = config.cloudbox.host;
     if (!host || cliente) return;
 
-    const lectorRFIDId = await asegurarLectorRFID(config.codigoLector);
+    const { codigoLector, lecturasMinimas } = config;
     cliente = crearClienteCloudbox({
         host,
         puerto: config.cloudbox.puerto,
         bounceSegundos: config.bounceSegundos,
         alRecibirPasada: (pasada) => {
-            procesarPasada(pasada, { lectorRFIDId, lecturasMinimas: config.lecturasMinimas })
+            lectorDeLaPasada(codigoLector)
+                .then((lectorRFIDId) => procesarPasada(pasada, { lectorRFIDId, lecturasMinimas }))
                 .catch((error) => console.error("No se pudo guardar una pasada de la CloudBox", error));
         },
     });
@@ -76,6 +89,7 @@ export async function iniciarLectorRfid(): Promise<void> {
 export async function detenerLectorRfid(): Promise<void> {
     const actual = cliente;
     cliente = null;
+    lectorAsegurado = null; //La configuración nueva puede tener otro código de lector
     if (actual) await actual.detener();
     await vaciarLecturasRFID();
 }
