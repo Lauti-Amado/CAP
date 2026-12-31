@@ -74,7 +74,7 @@ Recién cuando la versión se va a instalar en las notebooks del CAP:
    - `npm version minor -m "chore(release): %s"` para funcionalidades nuevas (`1.0.0` → `1.1.0`).
 2. `git push --follow-tags` para subir el commit y la etiqueta. GitHub Actions (*Actions* → *Publicar instalador*) arma el instalador y lo deja como **borrador** en las releases de `CAP-releases`. Tarda unos minutos.
 3. Descargar el `.exe` del borrador y probarlo en Windows 10 y 11 (ver arriba). Para probar la actualización, instalar primero la versión anterior y comprobar que, al publicar, se actualiza sola.
-4. Si funciona, en el borrador tocar **Publish release**. Desde ese momento, las notebooks la descargan la próxima vez que se abren (o dentro de las 6 horas, si están abiertas) y la instalan al cerrarse.
+4. Si funciona, en el borrador elegir **Latest** en *Release label* y tocar **Publish release**. Tiene que quedar con el cartel verde *Latest*: la app solo ve la release marcada como última, y GitHub no siempre la marca solo. Desde ese momento, las notebooks la descargan la próxima vez que se abren (o dentro de las 6 horas, si están abiertas) y la instalan al cerrarse.
 5. Si algo falla: borrar el borrador y su etiqueta en `CAP-releases`, corregir en una rama y repetir desde el paso 1 con la versión siguiente. Una etiqueta ya subida a `CAP` no se reutiliza.
 
 **Notebooks nuevas, o la primera versión que trae las actualizaciones:** se instala a mano con el `.exe` de la release, en un pendrive. Al abrirla por primera vez, un Administrador inicia sesión para configurarla. **Nunca** subir `cap-config.json` a una release.
