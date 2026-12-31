@@ -11,6 +11,8 @@ import { useCarrera } from '../../context/CarreraContext'
 import { useCarreraActual } from '../../hooks/useCarreraActual'
 import { useEstadoSesion } from '../../hooks/useEstadoSesion'
 import { obtenerInscripciones } from '../../services/inscripcionService'
+import { useVersionEnVivo } from '../../hooks/useRecargaEnVivo'
+import { TABLAS_INSCRIPCIONES } from '../../utils/tablasEnVivo'
 import {
   filtrosInscripcionesSchema,
   type FiltrosInscripcionesForm,
@@ -119,14 +121,18 @@ function Inscripciones() {
     }
   }, [carreraActual, validacionFiltros, paginaActual, filasPorPagina])
 
+  // Se recarga sola cuando cambian las inscripciones (otra notebook, la web o este equipo)
+  const { version: versionEnVivo, esRecargaEnVivo } = useVersionEnVivo(TABLAS_INSCRIPCIONES)
+
   useEffect(() => {
     if (!filtrosConsulta) return
 
     let cancelado = false
+    const silenciosa = esRecargaEnVivo()
 
     async function cargarInscripciones(filtrosActuales: FiltrosListadoInscripciones) {
       try {
-        setCargando(true)
+        if (!silenciosa) setCargando(true)
         setError(null)
 
         const resultado = await obtenerInscripciones(filtrosActuales)
@@ -137,7 +143,8 @@ function Inscripciones() {
         setTotal(resultado.total)
         setTotalPaginas(resultado.totalPaginas)
       } catch (err) {
-        if (cancelado) return
+        // En una recarga en vivo, ante un error se deja lo que ya se mostraba
+        if (cancelado || silenciosa) return
 
         setError(
           err instanceof Error ? err.message : 'No se pudieron cargar las inscripciones.',
@@ -155,7 +162,7 @@ function Inscripciones() {
     return () => {
       cancelado = true
     }
-  }, [filtrosConsulta])
+  }, [filtrosConsulta, versionEnVivo, esRecargaEnVivo])
 
   // Corrige la página guardada si está rota o quedó fuera de rango (por ejemplo, al agrandar la ventana)
   useEffect(() => {

@@ -9,6 +9,8 @@ import AsignacionKitCard from './components/AsignacionKitCard'
 import RequisitosPendientes from './components/RequisitosPendientes'
 
 import { useCarreraActual } from '../../hooks/useCarreraActual'
+import { useVersionEnVivo } from '../../hooks/useRecargaEnVivo'
+import { TABLAS_INSCRIPCIONES } from '../../utils/tablasEnVivo'
 import { useBreadcrumbLabel } from '../../hooks/useBreadcrumbLabel'
 import { ApiError } from '../../services/apiService'
 import { buscarCorredorPorDni, registrarEntregaKit } from '../../services/entregaKitService'
@@ -56,13 +58,18 @@ function DetalleCorredor() {
 
   useBreadcrumbLabel(labelBreadcrumb)
 
+  // Se recarga sola si cambian los datos del corredor (pago, apto, kit). Lo que se está escribiendo en la
+  // asignación del kit no se pierde: ese formulario guarda su propio estado
+  const { version: versionEnVivo, esRecargaEnVivo } = useVersionEnVivo(TABLAS_INSCRIPCIONES)
+
   useEffect(() => {
     if (!dni || !carreraSeleccionada) return
 
     let cancelado = false
+    const silenciosa = esRecargaEnVivo()
 
     async function cargarCorredor() {
-      setCargando(true)
+      if (!silenciosa) setCargando(true)
       setError(null)
 
       try {
@@ -82,7 +89,7 @@ function DetalleCorredor() {
           setProductos(productosAdquiridos)
         }
       } catch (err) {
-        if (cancelado) return
+        if (cancelado || silenciosa) return
 
         if (err instanceof ApiError && err.status === 404) {
           setCorredor(null)
@@ -100,7 +107,7 @@ function DetalleCorredor() {
     return () => {
       cancelado = true
     }
-  }, [dni, carreraSeleccionada])
+  }, [dni, carreraSeleccionada, versionEnVivo, esRecargaEnVivo])
 
   const volverAlOrigen = () => {
     navigate(

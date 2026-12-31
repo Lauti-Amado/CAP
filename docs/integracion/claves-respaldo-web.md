@@ -1,7 +1,7 @@
-# Claves de respaldo: lo que debe implementar el sistema web
+# Claves de respaldo en el sistema web
 
 ## Quién las recibe
-Cada cuenta activa con rol **Clasificador y sin rol Administrador** tiene **8 claves** de uso único. Se generan al asignar el rol (y, una única vez, para las cuentas que ya lo tengan). Las genera el sistema donde se asigna el rol: si se asigna desde una notebook, las crea y las sube la notebook, y la web no tiene que generar otras. Si una cuenta pasa a ser Administrador o pierde el rol Clasificador, se anulan sus claves disponibles (si el cambio es en la web, lo hace la web).. Una cuenta `Inactiva` no tiene claves: al desactivarla se anulan las disponibles y al reactivarla se genera un juego nuevo. Si la web también activa o desactiva usuarios, debe hacer lo mismo.
+Cada cuenta activa con rol **Clasificador y sin rol Administrador** tiene **8 claves** de uso único. Se generan al asignar el rol (y, una única vez, para las cuentas que ya lo tengan). Las genera el sistema donde se asigna el rol: si se asigna desde una notebook, las crea y las sube la notebook, y la web no tiene que generar otras. Si una cuenta pasa a ser Administrador o pierde el rol Clasificador, se anulan sus claves disponibles (si el cambio es en la web, lo hace la web). Una cuenta `Inactiva` no tiene claves: al desactivarla se anulan las disponibles y al reactivarla se genera un juego nuevo. Si la web también activa o desactiva usuarios, debe hacer lo mismo.
 
 ## Tablas (idénticas a las del sistema de clasificaciones)
 - `ClaveRespaldo`: `id` (UUID), `claveCifrada`, `claveHash` (único), `estado` (Disponible | Utilizada | Invalidada), `fechaHoraUso` (opcional), `usuarioId`, `fechaHoraCreacion`.
@@ -27,3 +27,16 @@ Cada cuenta activa con rol **Clasificador y sin rol Administrador** tiene **8 cl
 
 ## Respaldo local
 Si en las 48 horas previas a una carrera una cuenta tiene menos de 2 claves disponibles, el sistema local genera hasta completar 8. Para evitar claves repetidas, la web debería generarlas antes de esa ventana.
+
+## Implementación en la web
+Está en el repo web, en `backend/src/sistema-chips/claves/`.
+- **Mismo código que las notebooks:** `claveRespaldo.util.ts` es una copia de `backend/src/utils/claveRespaldo.util.ts`. Un test comprueba que el hash y el descifrado dan lo mismo que acá.
+- **Al crear una cuenta, cambiarle los roles o desactivarla** desde la web, `services/usuario.services.ts` llama a `alCambiarCuenta`:
+  - si la cuenta usa claves (activa, Clasificador y no Administrador) y no tiene ninguna disponible, se le genera un juego de 8;
+  - si no las usa, se anulan sus claves disponibles.
+
+  Es la misma regla que aplica la notebook al cambiar roles.
+- **Al abrir las inscripciones de una carrera** (Publicada → Activa), `services/carrera.services.ts` completa hasta 8 las claves disponibles de cada cuenta que las usa. Eso pasa días antes de la ventana de 48 horas, así que las notebooks no tienen que reponerlas.
+- **Cuentas que ya tenían el rol:** a esas cuentas las claves se les generan una única vez con `npx tsx src/sistema-chips/claves/completarClaves.script.ts`, con `DATABASE_URL` y `CLAVES_RESPALDO_SECRET`. Después, la próxima apertura de inscripciones también las completaría.
+- **Errores:** un problema con las claves no frena ni deshace lo que hizo la web; queda en el log. Sin `CLAVES_RESPALDO_SECRET` no se generan claves, pero sí se anulan.
+- **Claves que suben las notebooks:** las acepta el endpoint de subida con su `claveCifrada` (`subida-powersync-web.md`). La web nunca borra claves.

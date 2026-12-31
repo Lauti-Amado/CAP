@@ -1,5 +1,7 @@
 //frontend/src/pages/administracion/personasDuplicadas/PersonasDuplicadas.tsx
 import { useEffect, useState } from 'react'
+import { useVersionEnVivo } from '../../../hooks/useRecargaEnVivo'
+import { TABLAS_INSCRIPCIONES } from '../../../utils/tablasEnVivo'
 import { useNavigate } from 'react-router-dom'
 import { Alert, Badge, Button, Card, Container, Table } from 'react-bootstrap'
 import { ArrowLeft, GitMerge } from 'lucide-react'
@@ -14,18 +16,22 @@ function PersonasDuplicadas() {
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  // Se actualiza sola: por ejemplo, cuando la sincronización trae o resuelve un duplicado
+  const { version: versionEnVivo, esRecargaEnVivo } = useVersionEnVivo(TABLAS_INSCRIPCIONES)
+
   useEffect(() => {
     let activo = true
+    const silenciosa = esRecargaEnVivo()
 
     listarDnisDuplicados()
       .then((datos) => { if (activo) setDuplicados(datos) })
       .catch((e) => {
-        if (activo) setError(e instanceof Error ? e.message : 'No se pudieron cargar las personas duplicadas')
+        if (activo && !silenciosa) setError(e instanceof Error ? e.message : 'No se pudieron cargar las personas duplicadas')
       })
       .finally(() => { if (activo) setCargando(false) })
 
     return () => { activo = false }
-  }, [])
+  }, [versionEnVivo, esRecargaEnVivo])
 
   return (
     <Container fluid as="main" className="p-4 min-vh-100">

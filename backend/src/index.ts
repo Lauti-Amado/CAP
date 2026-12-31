@@ -8,6 +8,7 @@ import { iniciarSincronizacionDeArranque } from "./sync/sesionSincronizacion";
 import { revisarDuplicadosAlArrancar } from "./sync/detectorDuplicados";
 import { iniciarMantenimientoClaves } from "./jobs/claveRespaldo.job";
 import { cerrarClientes } from "./services/clasificacionEnVivo.service";
+import { cerrarClientesSincronizacion } from "./services/sincronizacionEnVivo.service";
 import { vaciarLecturasHuerfanas } from "./services/lecturaHuerfana.service";
 import { detenerLectorRfid, iniciarLectorRfid } from "./rfid/lectorRfid";
 
@@ -40,6 +41,7 @@ export const listo: Promise<void> = inicializarBaseLocal()
 export async function apagar(): Promise<void> {
   await listo;
   cerrarClientes(); // las conexiones SSE abiertas impedirían que el servidor cierre
+  cerrarClientesSincronizacion();
   const abierto = server;
   if (abierto) await new Promise<void>((resolve) => abierto.close(() => resolve()));
   await detenerLectorRfid(); // corta la conexión con la CloudBox y guarda las lecturas pendientes

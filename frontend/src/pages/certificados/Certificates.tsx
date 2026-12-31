@@ -1,5 +1,7 @@
 //frontend/src/pages/certificados/Certificates.tsx
 import { useCallback, useEffect, useState, type CSSProperties } from 'react'
+import { useRecargaEnVivo } from '../../hooks/useRecargaEnVivo'
+import { TABLAS_CERTIFICADOS } from '../../utils/tablasEnVivo'
 import { Check, Copy, Eye, FilePenLine, Plus, Save, Trash2, X } from 'lucide-react'
 import { Alert, Badge, Button, ButtonGroup, Card, Col, Form, ListGroup, Modal, Nav, Row, Spinner } from 'react-bootstrap'
 import { crearPlantillaNueva, dynamicFields, fuentes, type Bloque, type CertificateTemplate } from './certificateData'
@@ -122,6 +124,9 @@ function TemplateManager({ onEdit }: { onEdit: (template: CertificateTemplate) =
   useEffect(() => {
     void cargar()
   }, [cargar])
+
+  // La lista de plantillas se actualiza sola (cargar no muestra la ruedita después de la primera vez)
+  useRecargaEnVivo(TABLAS_CERTIFICADOS, cargar)
 
   const selected = templates.find((item) => item.id === selectedId) ?? null
 

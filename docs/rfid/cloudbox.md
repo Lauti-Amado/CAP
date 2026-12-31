@@ -50,7 +50,7 @@
 4. EPC desconocido: se guarda una `LecturaHuerfana`, solo para auditoría.
 5. **Todavía no se crea el `Resultado`:** depende de las reglas de `parametros-de-lectura.md`, que se prueban con el equipo.
 
-Cada CloudBox es un `LectorRFID`. Se identifica con `codigoLector` de `rfid.json` y su id es determinístico, así que todas las notebooks usan la misma fila.
+Cada CloudBox es un `LectorRFID`. Se identifica con `codigoLector` de `rfid.json` y su id es determinístico, así que todas las notebooks usan la misma fila. La fila se crea con la primera pasada que llega, no al conectar. Antes del primer inicio de sesión una notebook no puede subir nada, y una escritura pendiente frenaría la descarga del personal (`sincronizacion/prueba-punta-a-punta.md`).
 
 ## Configuración (`rfid.json`)
 - **Instalado:** en la carpeta de datos (`%APPDATA%\sistema-clasificacion-cap\rfid.json`). Electron pasa la ruta en `RFID_CONFIG`.
