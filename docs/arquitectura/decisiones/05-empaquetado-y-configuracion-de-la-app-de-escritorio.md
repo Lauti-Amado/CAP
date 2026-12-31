@@ -63,9 +63,23 @@ Todo vive en la carpeta de datos del usuario, `%APPDATA%\sistema-clasificacion-c
 - Los errores no capturados y los `console.*` se escriben en `cap.log`.
 - Desinstalar no borra la carpeta de datos ni los respaldos: al reinstalar, la app sigue configurada y con sus datos.
 
+### Actualizaciones automáticas
+- **Dónde están las versiones:** en las releases del repo público `Lauti-Amado/CAP-releases`, que solo tiene los instaladores. El código sigue en el repo privado `CAP`. Así la app no necesita ningún token para descargar.
+  - Lo que sí queda a la vista de quien descargue el `.exe` es el JavaScript compilado dentro de `app.asar`, como en cualquier app de Electron. El instalador no lleva secretos: llegan con la activación.
+- **Quién publica:** GitHub Actions (`.github/workflows/publicar-instalador.yml`). Al subir una etiqueta `vX.Y.Z`, arma el instalador en Windows y lo sube a `CAP-releases` como **borrador**, con un token guardado como secret del repo `CAP` (`CAP_RELEASES_TOKEN`). Un borrador no les llega a las notebooks: se publica a mano después de probar el instalador.
+- **En la notebook** (`electron/actualizaciones.ts`, con `electron-updater`):
+  - busca una versión nueva al arrancar y cada 6 horas, solo en la app instalada;
+  - la descarga en segundo plano y avisa con una notificación de Windows;
+  - **la instala al cerrar la app**, después de apagar el backend, y no la vuelve a abrir. Nunca reinicia sola: una carrera no se puede cortar a la mitad.
+  - mientras se instala se ve la barra de progreso del instalador (menos de un minuto). Si se abre la app antes de que termine, faltan archivos y da un error del tipo *Cannot find module*. La barra está para que se sepa que hay que esperar.
+  - Sin internet, o si no hay versiones publicadas, solo queda un aviso en `cap.log` y lo vuelve a intentar más tarde.
+- La base, `secrets.json` y los respaldos están en la carpeta de datos del usuario, así que una actualización los conserva. Al abrir la versión nueva se aplican las migraciones pendientes, igual que al reinstalar.
+- La primera versión que trae las actualizaciones se instala a mano. Desde ahí, las siguientes llegan solas.
+
 ## Consecuencias
 - Cada instalación es independiente: secretos y base propios.
 - El instalador no está firmado: si se descarga de internet, Windows muestra *Windows protegió su PC*. Firmarlo requiere un certificado de firma de código a nombre de una persona u organización.
+- Una release publicada en `CAP-releases` llega a todas las notebooks en unas horas. Por eso se prueba el borrador antes de publicarlo.
 - Generar el instalador exige Windows con Developer Mode o terminal de administrador (`winCodeSign`), Visual Studio Build Tools (C++) y Python. Los pasos están en `setup/instalacion.md`.
 
 ## Pendiente de definir

@@ -1,6 +1,8 @@
 //frontend/src/pages/clasificacion/modClasifCorredor/modClasifCorredor.tsx
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useVersionEnVivo } from '../../../hooks/useRecargaEnVivo'
+import { TABLAS_CLASIFICACION } from '../../../utils/tablasEnVivo'
 import {
   Alert,
   Badge,
@@ -73,7 +75,7 @@ const FormularioModificacion: React.FC<{ id?: string }> = ({ id }) => {
     register,
     handleSubmit,
     reset,
-    formState: { errors },
+    formState: { errors, isDirty },
   } = useForm<
     z.input<typeof resultadoClasificacionSchema>,
     unknown,
@@ -91,6 +93,11 @@ const FormularioModificacion: React.FC<{ id?: string }> = ({ id }) => {
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
 
+  // Se recarga sola si la clasificación cambia en otra notebook. Si ya se está editando, no se pisa lo escrito
+  const { version: versionEnVivo, esRecargaEnVivo } = useVersionEnVivo(TABLAS_CLASIFICACION)
+  const isDirtyRef = useRef(isDirty)
+  useEffect(() => { isDirtyRef.current = isDirty }, [isDirty])
+
   useEffect(() => {
     if (!carrera?.id || !id) {
       setCargando(false)
@@ -99,10 +106,11 @@ const FormularioModificacion: React.FC<{ id?: string }> = ({ id }) => {
     }
 
     let activo = true
+    const silenciosa = esRecargaEnVivo()
 
     const cargarClasificacion = async () => {
       try {
-        setCargando(true)
+        if (!silenciosa) setCargando(true)
         setError('')
 
         const encontrada = await obtenerClasificacionPorId(id)
@@ -110,6 +118,7 @@ const FormularioModificacion: React.FC<{ id?: string }> = ({ id }) => {
         if (!activo) return
 
         setClasificacion(encontrada)
+        if (silenciosa && isDirtyRef.current) return
         reset({
           tiempoOficial: milisegundosATiempo(encontrada.resultado?.tiempoLlegada ?? null),
           puestoGeneral: encontrada.resultado?.puestoGeneral
@@ -117,7 +126,7 @@ const FormularioModificacion: React.FC<{ id?: string }> = ({ id }) => {
             : '',
         })
       } catch (err) {
-        if (activo) {
+        if (activo && !silenciosa) {
           setError(
             err instanceof Error ? err.message : 'No se pudo cargar la clasificación.',
           )
@@ -132,7 +141,7 @@ const FormularioModificacion: React.FC<{ id?: string }> = ({ id }) => {
     return () => {
       activo = false
     }
-  }, [carrera?.id, id, reset])
+  }, [carrera?.id, id, reset, versionEnVivo, esRecargaEnVivo])
 
   // datos ya viene transformado: { puestoGeneral, tiempoLlegada en milisegundos }
   const handleGuardar = async (datos: ResultadoClasificacionOutput) => {

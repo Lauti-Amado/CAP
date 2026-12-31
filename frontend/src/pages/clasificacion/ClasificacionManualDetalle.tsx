@@ -1,6 +1,8 @@
 //frontend/src/pages/clasificacion/ClasificacionManualDetalle.tsx
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { useVersionEnVivo } from '../../hooks/useRecargaEnVivo'
+import { TABLAS_CLASIFICACION } from '../../utils/tablasEnVivo'
 import { CircleCheck } from 'lucide-react'
 import { Alert, Button, Card, Col, Container, Form, Row, Spinner } from 'react-bootstrap'
 import { useForm } from 'react-hook-form'
@@ -29,7 +31,7 @@ function ClasificacionManualDetalle() {
     handleSubmit,
     watch,
     reset,
-    formState: { errors, isValid },
+    formState: { errors, isValid, isDirty },
   } = useForm<PuestoManualForm>({
     resolver: zodResolver(puestoManualSchema),
     mode: 'onChange',
@@ -45,8 +47,14 @@ function ClasificacionManualDetalle() {
   const [error, setError] = useState<string | null>(null)
   const [mensaje, setMensaje] = useState<string | null>(null)
 
+  // Se recarga sola si la clasificación cambia en otra notebook. Si ya se está escribiendo el puesto, no se pisa
+  const { version: versionEnVivo, esRecargaEnVivo } = useVersionEnVivo(TABLAS_CLASIFICACION)
+  const isDirtyRef = useRef(isDirty)
+  useEffect(() => { isDirtyRef.current = isDirty }, [isDirty])
+
   useEffect(() => {
     let cancelado = false
+    const silenciosa = esRecargaEnVivo()
 
     const cargar = async () => {
       if (!carrera || !dni) {
@@ -55,7 +63,7 @@ function ClasificacionManualDetalle() {
         return
       }
 
-      setCargando(true)
+      if (!silenciosa) setCargando(true)
       setError(null)
 
       try {
@@ -72,17 +80,17 @@ function ClasificacionManualDetalle() {
         )
 
         if (!encontrada) {
-          setError('No se encontró una clasificación para ese corredor.')
+          if (!silenciosa) setError('No se encontró una clasificación para ese corredor.')
           return
         }
 
         setClasificacion(encontrada)
 
-        if (encontrada.resultado) {
+        if (encontrada.resultado && (!silenciosa || !isDirtyRef.current)) {
           reset({ puesto: String(encontrada.resultado.puestoGeneral) })
         }
       } catch (e) {
-        if (cancelado) return
+        if (cancelado || silenciosa) return
 
         setError(
           e instanceof ApiError
@@ -99,7 +107,7 @@ function ClasificacionManualDetalle() {
     return () => {
       cancelado = true
     }
-  }, [carrera?.id, dni, reset])
+  }, [carrera?.id, dni, reset, versionEnVivo, esRecargaEnVivo])
 
   const volverATiempoReal = () => {
     navigate(rutas.listado, { replace: true })

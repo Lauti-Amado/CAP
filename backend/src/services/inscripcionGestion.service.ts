@@ -354,7 +354,7 @@ export async function crear(
             );
         }
         const ocupados = await prisma.inscripcion.count({ where: ocupanCupo(carreraId) });
-        if (ocupados >= carrera.participantesMax) {
+        if (ocupados >= carrera.participantesMaximos) {
             throw new ErrorReglaDeNegocio("La carrera alcanzó el cupo máximo.");
         }
 

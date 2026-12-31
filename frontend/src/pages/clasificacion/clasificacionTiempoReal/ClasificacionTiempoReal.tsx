@@ -35,6 +35,8 @@ import { useCronometroCarrera } from '../../../hooks/useCronometroCarrera'
 import { useDetalleCarrera } from '../../../hooks/useDetalleCarrera'
 import { useCarreraActual } from '../../../hooks/useCarreraActual'
 import { useClasificacionEnVivo } from '../../../hooks/useClasificacionEnVivo'
+import { useRecargaEnVivo } from '../../../hooks/useRecargaEnVivo'
+import { TABLAS_CLASIFICACION } from '../../../utils/tablasEnVivo'
 
 import {
   cambiarEstadoClasificacion,
@@ -199,6 +201,8 @@ const ClasificacionTiempoReal: React.FC = () => {
 
   // Cuando otro clasificador (o, más adelante, la lectura automática) cambia la clasificación
   useClasificacionEnVivo(carreraId, () => void cargarDatos(true))
+  // Y lo que baja por la sincronización (otra notebook o la web), aunque no pase por la clasificación de este equipo
+  useRecargaEnVivo(TABLAS_CLASIFICACION, () => cargarDatos(true), Boolean(carreraId))
 
   const seleccion = llegadas.filter((llegada) =>
     seleccionados.includes(llegada.id)

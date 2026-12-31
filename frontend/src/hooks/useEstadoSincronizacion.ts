@@ -1,9 +1,6 @@
 //frontend/src/hooks/useEstadoSincronizacion.ts
-import { useEffect, useState } from 'react'
-import { obtenerEstadoSincronizacion } from '../services/sincronizacionService'
+import { useSincronizacion } from '../context/SincronizacionContext'
 import type { EstadoSincronizacion, EstadoSincronizacionApi } from '../types/sincronizacion'
-
-const INTERVALO_MS = 15_000
 
 // Semáforo del backend (gris, verde, amarillo, rojo) -> estados que muestra la interfaz
 const ESTADO_POR_COLOR: Record<EstadoSincronizacionApi['color'], EstadoSincronizacion> = {
@@ -24,30 +21,17 @@ function formatearUltimaSincronizacion(iso: string | null): string | null {
   }).format(fecha)
 }
 
-// Estado real de la sincronización (GET /api/sincronizacion/estado), actualizado cada 15 segundos mientras el
-// componente está montado. Si el backend no responde se muestra como no disponible.
+// Estado real de la sincronización, al instante: lo avisa el backend en cada cambio (SincronizacionContext).
+// Si Windows informa que no hay red, se muestra sin conexión aunque PowerSync todavía no lo haya notado.
+// Si el backend no responde, se muestra como no disponible.
 export function useEstadoSincronizacion() {
-  const [datos, setDatos] = useState<EstadoSincronizacionApi | null>(null)
+  const { estado: datos, enLinea } = useSincronizacion()
 
-  useEffect(() => {
-    let activo = true
-
-    const cargar = () =>
-      obtenerEstadoSincronizacion()
-        .then((estado) => { if (activo) setDatos(estado) })
-        .catch(() => { if (activo) setDatos(null) })
-
-    void cargar()
-    const intervalo = setInterval(() => void cargar(), INTERVALO_MS)
-
-    return () => {
-      activo = false
-      clearInterval(intervalo)
-    }
-  }, [])
+  let estado: EstadoSincronizacion = datos ? ESTADO_POR_COLOR[datos.color] : 'no-disponible'
+  if (datos?.habilitada && datos.haySesion && !enLinea) estado = 'sin-conexion'
 
   return {
-    estado: datos ? ESTADO_POR_COLOR[datos.color] : ('no-disponible' as EstadoSincronizacion),
+    estado,
     ultimaVez: formatearUltimaSincronizacion(datos?.ultimaSincronizacion ?? null),
   }
 }

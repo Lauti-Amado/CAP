@@ -1,5 +1,10 @@
 //frontend/src/pages/inscripciones/NuevaInscripcion.tsx
 import { useEffect, useMemo, useState } from 'react'
+import { useVersionEnVivo } from '../../hooks/useRecargaEnVivo'
+import { TABLAS_CARRERAS, TABLAS_INSCRIPCIONES, juntar } from '../../utils/tablasEnVivo'
+
+// Las opciones incluyen cupos y stock de productos: se actualizan si cambian mientras se completa el formulario
+const TABLAS_OPCIONES = juntar(TABLAS_CARRERAS, TABLAS_INSCRIPCIONES)
 import { Alert, Badge, Button, Card, Col, Container, Form, InputGroup, ListGroup, Modal, Row, ToggleButton, ToggleButtonGroup,} from 'react-bootstrap'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Check, CreditCard, Eye, Footprints, Plus, Search, UserRoundPlus } from 'lucide-react'
@@ -130,8 +135,12 @@ function NuevaInscripcion() {
   const [cargandoOpciones, setCargandoOpciones] = useState(true)
   const [errorOpciones, setErrorOpciones] = useState<string | null>(null)
 
+  // Solo se recargan las opciones: lo que la persona ya completó en el formulario no se toca
+  const { version: versionEnVivo, esRecargaEnVivo } = useVersionEnVivo(TABLAS_OPCIONES)
+
   useEffect(() => {
     const carreraId = carreraSeleccionada?.id
+    const silenciosa = esRecargaEnVivo()
 
     if (!carreraId) {
       setOpciones(null)
@@ -144,14 +153,14 @@ function NuevaInscripcion() {
 
     async function cargarOpciones(idCarrera: string) {
       try {
-        setCargandoOpciones(true)
+        if (!silenciosa) setCargandoOpciones(true)
         setErrorOpciones(null)
 
         const resultado = await obtenerOpcionesInscripcion(idCarrera)
 
         if (!cancelado) setOpciones(resultado)
       } catch (error) {
-        if (!cancelado) {
+        if (!cancelado && !silenciosa) {
           setErrorOpciones(
             error instanceof Error
               ? error.message
@@ -167,7 +176,7 @@ function NuevaInscripcion() {
     return () => {
       cancelado = true
     }
-  }, [carreraSeleccionada?.id])
+  }, [carreraSeleccionada?.id, versionEnVivo, esRecargaEnVivo])
 
   /* ---------- Fechas de la carrera (el apto médico debe cubrirla) ---------- */
 

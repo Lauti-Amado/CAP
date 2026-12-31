@@ -2,6 +2,7 @@
 import { Routes, Route, Navigate } from 'react-router-dom';
 
 import { AuthProvider } from './context/AuthContext';
+import { SincronizacionProvider } from './context/SincronizacionContext'
 import { CarreraProvider } from './context/CarreraContext';
 
 import MainLayout from './layout/MainLayout';
@@ -47,6 +48,8 @@ export default function AppRoutes() {
         <Route path='/contingencia' element={<AccesoContingencia />} />
 
         <Route element={<PrivateRoute roles={["Administrador", "Clasificador"]} />}>
+          {/* Avisos en vivo de la sincronización: semáforo y recarga de pantallas */}
+          <Route element={<SincronizacionProvider />}>
           <Route element={<CarreraProvider />}>
             <Route element={<CarreraSeleccionProvider><MainLayout /></CarreraSeleccionProvider>}>
 
@@ -132,6 +135,7 @@ export default function AppRoutes() {
               </Route>
 
             </Route>
+          </Route>
           </Route>
         </Route>
 

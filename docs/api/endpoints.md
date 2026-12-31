@@ -127,6 +127,7 @@ Todas las rutas están implementadas y montadas en `backend/src/app.ts`. Esta li
 | Método | Ruta | Permiso | Propósito |
 |---|---|---|---|
 | `GET` | `/api/sincronizacion/estado` | Con sesión | Estado para el semáforo de la barra: gris, verde, amarillo o rojo, con la cola de subida y el último error. Incluye `dniDuplicados` (cantidad de DNI con más de una Persona, para avisar al Administrador) y `ultimaRevisionDuplicados` |
+| `GET` | `/api/sincronizacion/eventos` | Con sesión | Conexión de avisos en vivo (Server-Sent Events) para todo el frontend: emite `estado` (lo mismo que `/estado`) apenas se conecta y en cada cambio, y `cambios` (`{ tablas }`) cada vez que cambian filas de la base local, por la sincronización o por este equipo. Las pantallas vuelven a pedir sus datos (`docs/sincronizacion/avisos-en-vivo.md`) |
 
 #### Lector RFID
 
