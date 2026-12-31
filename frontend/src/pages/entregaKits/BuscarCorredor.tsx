@@ -9,6 +9,8 @@ import BuscadorDniCard from './components/BuscadorDniCard'
 import UltimasEntregasCard from './components/UltimasEntregasCard'
 
 import { useCarreraActual } from '../../hooks/useCarreraActual'
+import { useVersionEnVivo } from '../../hooks/useRecargaEnVivo'
+import { TABLAS_INSCRIPCIONES } from '../../utils/tablasEnVivo'
 import { ApiError } from '../../services/apiService'
 import { buscarCorredorPorDni, obtenerEntregasRecientes } from '../../services/entregaKitService'
 import type { EntregaRecienteDTO } from '../../types/entregaKits'
@@ -26,13 +28,17 @@ function BuscarCorredor() {
   const { nombreCarrera } = useParams()
   const carreraSeleccionada = useCarreraActual()
 
+  // Las últimas entregas se actualizan solas (también las que hacen otras notebooks)
+  const { version: versionEnVivo, esRecargaEnVivo } = useVersionEnVivo(TABLAS_INSCRIPCIONES)
+
   useEffect(() => {
     if (!carreraSeleccionada) return
 
     let cancelado = false
+    const silenciosa = esRecargaEnVivo()
 
     async function cargarEntregas() {
-      setCargandoEntregas(true)
+      if (!silenciosa) setCargandoEntregas(true)
       setErrorEntregas(null)
 
       try {
@@ -44,7 +50,7 @@ function BuscarCorredor() {
       } catch (error) {
         console.error('Error al obtener las últimas entregas:', error)
 
-        if (!cancelado) {
+        if (!cancelado && !silenciosa) {
           setErrorEntregas('No se pudieron cargar las últimas entregas.')
         }
       } finally {
@@ -59,7 +65,7 @@ function BuscarCorredor() {
     return () => {
       cancelado = true
     }
-  }, [carreraSeleccionada])
+  }, [carreraSeleccionada, versionEnVivo, esRecargaEnVivo])
 
   const buscarCorredor = async ({ dni: dniIngresado }: DniBusquedaForm) => {
     if (!carreraSeleccionada) {

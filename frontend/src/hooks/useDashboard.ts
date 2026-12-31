@@ -4,10 +4,14 @@ import { useCarrera } from '../context/CarreraContext'
 import { useDetalleCarrera } from './useDetalleCarrera'
 import { obtenerActividadCarrera } from '../services/dashboardService'
 import { useEstadoSincronizacion } from './useEstadoSincronizacion'
+import { useRecargaEnVivo } from './useRecargaEnVivo'
+import { TABLAS_CLASIFICACION, TABLAS_INSCRIPCIONES, juntar } from '../utils/tablasEnVivo'
 import type { Carrera } from '../types/carrera'
 import type { DashboardActivity, DashboardData } from '../types/dashboard'
 
 const INTERVALO_ACTIVIDAD_MS = 30_000
+// La actividad junta inscripciones, entregas de kits, llegadas y lecturas: se recarga cuando cambia cualquiera
+const TABLAS_ACTIVIDAD = juntar(TABLAS_INSCRIPCIONES, TABLAS_CLASIFICACION)
 // Máximo que acepta el backend; el dashboard muestra pocas y "Ver todo" despliega el resto
 const LIMITE_ACTIVIDAD = 50
 
@@ -87,6 +91,8 @@ export function useDashboard() {
       clearInterval(intervalo)
     }
   }, [carreraId])
+
+  useRecargaEnVivo(TABLAS_ACTIVIDAD, () => cargarRef.current(), Boolean(carreraId))
 
   const refrescar = useCallback(async () => {
     setRefrescando(true)

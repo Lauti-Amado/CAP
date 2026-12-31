@@ -15,6 +15,8 @@ import {
   confirmarPagoInscripcion,
   obtenerInscripcion,
 } from '../../services/inscripcionService'
+import { useVersionEnVivo } from '../../hooks/useRecargaEnVivo'
+import { TABLAS_INSCRIPCIONES } from '../../utils/tablasEnVivo'
 import { faltaRequisitoKit } from '../../utils/inscripcion'
 
 function DetalleInscripcion() {
@@ -46,8 +48,12 @@ function DetalleInscripcion() {
 
   useBreadcrumbLabel(labelBreadcrumb)
 
+  // Se recarga sola cuando cambian los datos de la inscripción (pago, apto, kit), sin tocar lo que se está cargando
+  const { version: versionEnVivo, esRecargaEnVivo } = useVersionEnVivo(TABLAS_INSCRIPCIONES)
+
   useEffect(() => {
     let cancelado = false
+    const silenciosa = esRecargaEnVivo()
 
     async function cargarDetalle() {
       if (!id) {
@@ -57,7 +63,7 @@ function DetalleInscripcion() {
       }
 
       try {
-        setCargando(true)
+        if (!silenciosa) setCargando(true)
         setError(null)
 
         const resultado = await obtenerInscripcion(id)
@@ -66,7 +72,7 @@ function DetalleInscripcion() {
           setInscripcion(resultado)
         }
       } catch (err) {
-        if (!cancelado) {
+        if (!cancelado && !silenciosa) {
           setError(
             err instanceof Error ? err.message : 'No se pudo cargar el detalle de la inscripción.',
           )
@@ -83,7 +89,7 @@ function DetalleInscripcion() {
     return () => {
       cancelado = true
     }
-  }, [id])
+  }, [id, versionEnVivo, esRecargaEnVivo])
 
   async function handleCargarApto() {
     if (!id || !fechaVencimiento) return
