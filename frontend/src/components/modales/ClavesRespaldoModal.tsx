@@ -1,5 +1,7 @@
 //frontend/src/components/modales/ClavesRespaldoModal.tsx
 import { useEffect, useRef, useState } from 'react'
+import { useVersionEnVivo } from '../../hooks/useRecargaEnVivo'
+import { TABLAS_USUARIOS } from '../../utils/tablasEnVivo'
 import { Alert, Badge, Button, Col, Dropdown, Form, InputGroup, Modal, Row, Spinner } from 'react-bootstrap'
 import { Check, Copy, Info, KeyRound, RefreshCw, Search } from 'lucide-react'
 import { listarClavesDeCuenta, listarCuentasConClaves, reemplazarClavesDeCuenta } from '../../services/claveRespaldoService'
@@ -38,39 +40,49 @@ function ClavesRespaldoModal({ show, onCerrar }: Props) {
 
   const cuentaId = seleccionada?.id
 
+  // Mientras está abierto, las cuentas y las claves se actualizan solas (por ejemplo, si se usó una clave en otra notebook)
+  const { version: versionEnVivo, esRecargaEnVivo } = useVersionEnVivo(TABLAS_USUARIOS, show)
+  const { version: versionClavesEnVivo, esRecargaEnVivo: esRecargaClaves } = useVersionEnVivo(TABLAS_USUARIOS, show)
+
   // Al abrir, carga las cuentas
   useEffect(() => {
     if (!show) return undefined
     let activo = true
+    const silenciosa = esRecargaEnVivo()
 
-    setCargandoCuentas(true)
-    setError(null)
+    if (!silenciosa) {
+      setCargandoCuentas(true)
+      setError(null)
+    }
     listarCuentasConClaves()
       .then((respuesta) => { if (activo) setCuentas(respuesta) })
       .catch((e) => {
-        if (activo) setError(e instanceof Error ? e.message : 'No se pudieron cargar las cuentas')
+        if (activo && !silenciosa) setError(e instanceof Error ? e.message : 'No se pudieron cargar las cuentas')
       })
       .finally(() => { if (activo) setCargandoCuentas(false) })
 
     return () => { activo = false }
-  }, [show])
+  }, [show, versionEnVivo, esRecargaEnVivo])
 
   // Al elegir una cuenta, carga sus claves
   useEffect(() => {
     if (!show || !cuentaId) return undefined
     let activo = true
+    const silenciosa = esRecargaClaves()
 
-    setCargandoClaves(true)
-    setError(null)
+    if (!silenciosa) {
+      setCargandoClaves(true)
+      setError(null)
+    }
     listarClavesDeCuenta(cuentaId)
       .then((respuesta) => { if (activo) setClaves(respuesta) })
       .catch((e) => {
-        if (activo) setError(e instanceof Error ? e.message : 'No se pudieron cargar las claves')
+        if (activo && !silenciosa) setError(e instanceof Error ? e.message : 'No se pudieron cargar las claves')
       })
       .finally(() => { if (activo) setCargandoClaves(false) })
 
     return () => { activo = false }
-  }, [show, cuentaId])
+  }, [show, cuentaId, versionClavesEnVivo, esRecargaClaves])
 
   const coincidencias = cuentas.filter((c) =>
     normalizar(`${c.nombre} ${c.dni} ${c.correo}`).includes(normalizar(busqueda.trim()))

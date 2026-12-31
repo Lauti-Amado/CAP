@@ -1,9 +1,8 @@
+// backend/prisma/schema.prisma
 /*
-El siguiente esquema de prisma es muy similar al del sistema web.
-Las tablas que se presentan a continuación coinciden en datos con
-este mismo, salvo por algunas tablas ausentes (innecesarias para
-los fines de este sistema) y atributos (también innecesarios).
-Sea este el caso, las tablas tendrán un 'DIFIERE: atr1, atr2...'
+Schema compartido con el sistema web (repo UTN-DS26-Grupo-1, decisión [13]).
+Las tablas de la web tienen acá las mismas columnas que allá: si la web cambia una, se cambia también acá.
+Las tablas propias de este sistema (decisión [04]) están también en la web, en backend/prisma/sistema-chips/.
 */
 
 generator client {
@@ -34,12 +33,12 @@ model Corredor {
     inscripciones        Inscripcion[]
 }
 
-//DIFIERE: archivoUrl
 model AptoMedico {
     id                  String @id @default(uuid())
 
     aprobado            Boolean @default(false)
     fechaVencimiento    DateTime
+    archivoUrl          String?
 
     corredorId          String
     corredor            Corredor @relation(fields: [corredorId], references: [id])
@@ -78,6 +77,17 @@ model Usuario {
 
     clavesRespaldo ClaveRespaldo[]
     registrosModificacion RegistroModificacion[] //Lo que modificó a mano (trazabilidad)
+
+    //Última modificación hecha desde la web (columna usuarioModificacionId del schema web)
+    ModificacionesCarrera       Carrera[]       @relation("ModificacionCarrera")
+    ModificacionesClasificacion Clasificacion[] @relation("ModificacionClasificacion")
+    ModificacionesCompra        Compra[]        @relation("ModificacionCompra")
+    ModificacionesDetalleCompra DetalleCompra[] @relation("ModificacionDetalleCompra")
+    ModificacionesEntregaKit    EntregaKit[]    @relation("ModificacionEntregaKit")
+    ModificacionesEquipo        Equipo[]        @relation("ModificacionEquipo")
+    ModificacionesInscripcion   Inscripcion[]   @relation("ModificacionInscripcion")
+    ModificacionesProducto      Producto[]      @relation("ModificacionProducto")
+    ModificacionesResultado     Resultado[]     @relation("ModificacionResultado")
 
     fechaHoraCreacion     DateTime @default(now())
     fechaHoraModificacion DateTime @updatedAt
@@ -140,7 +150,7 @@ model Compra {
     id String @id @default(uuid())
 
     montoTotal Float
-    estado     EstadoCompra @default(En_proceso)
+    estado     EstadoCompra
     metodoPago MetodoPago
 
     //A quién pertenece la compra
@@ -154,9 +164,10 @@ model Compra {
 
     fechaHoraCreacion     DateTime @default(now())
     fechaHoraModificacion DateTime @updatedAt
+    usuarioModificacionId String?
+    usuarioModificacion   Usuario? @relation("ModificacionCompra", fields: [usuarioModificacionId], references: [id])
 }
 
-//DIFIERE: afiliacion
 model DetalleCompra {
     id String @id @default(uuid())
 
@@ -171,10 +182,13 @@ model DetalleCompra {
     //Contenidos de un detalle de compra (siempre un detalleCompra referencia un sólo ítem de estos)
     detalleProducto    ProductoVariante? @relation(fields: [idDetalleProducto], references: [id])
     idDetalleProducto  String?
+    detalleAfiliacion  Afiliacion?
     detalleInscripcion Inscripcion?
 
     fechaHoraCreacion     DateTime @default(now())
     fechaHoraModificacion DateTime @updatedAt
+    usuarioModificacionId String?
+    usuarioModificacion   Usuario? @relation("ModificacionDetalleCompra", fields: [usuarioModificacionId], references: [id])
 }
 
 model Comprobante {
@@ -207,15 +221,19 @@ model EntidadEmisora {
 
             //###PRODUCTOS###
 
-//DIFIERE: imagenUrl, fechaHoraCreacion, fechaHoraModificacion
 model Producto {
     id                      String @id @default(uuid())
     nombreProducto          String             @unique
+    imagenUrl               String
 
     variantes               ProductoVariante[]
+
+    fechaHoraCreacion     DateTime @default(now())
+    fechaHoraModificacion DateTime @updatedAt
+    usuarioModificacionId String?
+    usuarioModificacion   Usuario? @relation("ModificacionProducto", fields: [usuarioModificacionId], references: [id])
 }
 
-//DIFIERE: fechaHoraCreacion, fechaHoraModificacion
 model ProductoVariante {
     id              String @id @default(uuid())
     nombreVariante  String
@@ -226,18 +244,37 @@ model ProductoVariante {
     producto        Producto @relation(fields: [idProducto], references: [id], onDelete: Cascade)
 
     detallesCompra  DetalleCompra[]
+
+    fechaHoraCreacion     DateTime @default(now())
+    fechaHoraModificacion DateTime @updatedAt
+    usuarioModificacionId String? //En la web no tiene relación declarada
 }
 
 
 
             //###AFILIACION###
 
-//DIFIERE: imagenUrl, compraId, compra
+model PrecioAfiliacion {
+    id     String @id @default(uuid())
+    precio Float
+
+    afiliaciones Afiliacion[]
+
+    fechaHoraCreacion DateTime @default(now())
+}
+
 model Afiliacion {
     id                  String @id @default(uuid())
     numeroSocio         Int @unique
+    imagenUrl           String?
     afiliadoId          String @unique
     afiliado            Corredor @relation(fields: [afiliadoId], references: [id])
+
+    precioAfiliacionId  String
+    precioAfiliacion    PrecioAfiliacion @relation(fields: [precioAfiliacionId], references: [id])
+
+    idDetalleCompra     String @unique
+    detalleCompra       DetalleCompra @relation(fields: [idDetalleCompra], references: [id])
 
     fechaHoraAlta       DateTime @default(now())
 }
@@ -253,7 +290,8 @@ model Carrera {
     fechaHoraEntregaKits  DateTime @unique
     imagenUrl             String
     descripcion           String
-    participantesMax      Int
+    participantesMaximos    Int
+    participantesInscriptos Int @default(0) //Contador de cupos de la web; este sistema cuenta las inscripciones
     lugarId               String
     lugar                 Lugar @relation(fields: [lugarId], references: [id])
 
@@ -264,10 +302,11 @@ model Carrera {
 
     fechaHoraCreacion     DateTime @default(now())
     fechaHoraModificacion DateTime @updatedAt
-    //usuarioModificacion
+    usuarioModificacionId String?
+    usuarioModificacion   Usuario? @relation("ModificacionCarrera", fields: [usuarioModificacionId], references: [id])
 }
 
-//DIFIERE: tabla exclusiva de este sistema (no existe en el sistema web)
+//Tabla propia de este sistema (decisión [04]): en la web va en backend/prisma/sistema-chips/
 //Carrera.fechaHoraCarrera es solo la hora ESTIMADA que publica la web: acá queda la hora real
 model EjecucionCarrera {
     id              String   @id @default(uuid())
@@ -350,6 +389,8 @@ model Inscripcion {
 
     fechaHoraCreacion     DateTime @default(now())
     fechaHoraModificacion DateTime @updatedAt
+    usuarioModificacionId String?
+    usuarioModificacion   Usuario? @relation("ModificacionInscripcion", fields: [usuarioModificacionId], references: [id])
 }
 
 model CertificadoCarrera {
@@ -364,7 +405,7 @@ model CertificadoCarrera {
     fechaHoraCreacion   DateTime @default(now())
 }
 
-//DIFIERE: tabla exclusiva de este sistema (no existe en el sistema web)
+//Tabla propia de este sistema (decisión [04]): en la web va en backend/prisma/sistema-chips/
 model PlantillaCertificado {
     id                    String @id @default(uuid())
 
@@ -395,6 +436,8 @@ model Equipo {
 
     fechaHoraCreacion     DateTime @default(now())
     fechaHoraModificacion DateTime @updatedAt
+    usuarioModificacionId String?
+    usuarioModificacion   Usuario? @relation("ModificacionEquipo", fields: [usuarioModificacionId], references: [id])
 }
 
 
@@ -410,7 +453,8 @@ model EntregaKit {
 
     fechaHoraEntrega      DateTime @default(now())
     fechaHoraModificacion DateTime @updatedAt
-    //usuarioModificacion
+    usuarioModificacionId String?
+    usuarioModificacion   Usuario? @relation("ModificacionEntregaKit", fields: [usuarioModificacionId], references: [id])
 }
 
 model Dorsal {
@@ -469,7 +513,7 @@ model LecturaHuerfana {
     lectorRFID       LectorRFID @relation(fields: [lectorRFIDId], references: [id], onDelete: Cascade)
 }
 
-//DIFIERE: tabla exclusiva de este sistema (no existe en el sistema web)
+//Tabla propia de este sistema (decisión [04]): en la web va en backend/prisma/sistema-chips/
 //Trazabilidad: cada fila es UN campo que una persona modificó a mano (usuario, fecha y hora, valor anterior y nuevo).
 //entidadId y carreraId no son claves foráneas a propósito: el registro tiene que sobrevivir al borrado de lo que describe.
 model RegistroModificacion {
@@ -505,7 +549,8 @@ model Clasificacion {
 
     fechaHoraCreacion     DateTime           @default(now())
     fechaHoraModificacion DateTime           @updatedAt
-    //usuarioModificacion
+    usuarioModificacionId String?
+    usuarioModificacion   Usuario? @relation("ModificacionClasificacion", fields: [usuarioModificacionId], references: [id])
 }
 
 model Resultado {
@@ -522,7 +567,8 @@ model Resultado {
 
     fechaHoraCreacion     DateTime           @default(now())
     fechaHoraModificacion DateTime           @updatedAt
-    //usuarioModificacion
+    usuarioModificacionId String?
+    usuarioModificacion   Usuario? @relation("ModificacionResultado", fields: [usuarioModificacionId], references: [id])
 }
 
 model ResultadoCategoria {
@@ -601,6 +647,7 @@ enum TipoDetalle {
 }
 
 enum EstadoCompra {
+    Borrador //Lo usa solo la web: compra creada antes de reclamar cupo o stock
     En_proceso //Se acaba de crear la compra. Estado inicial
     Pagada //Se pagó la compra y se registró un Comprobanmte
     Expirada //Pasó el tiempo máximo de validez en el que la compra podía ser pagada

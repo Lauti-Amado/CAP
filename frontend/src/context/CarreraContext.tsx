@@ -5,6 +5,11 @@ import type { Carrera } from "../types/carrera";
 
 import { apiFetch } from "../services/apiService";
 import { Outlet } from "react-router-dom";
+import { useRecargaEnVivo } from "../hooks/useRecargaEnVivo";
+import { TABLAS_CARRERAS, juntar } from "../utils/tablasEnVivo";
+
+// La lista incluye cupos e inscriptos: también se recarga cuando cambian las inscripciones
+const TABLAS = juntar(TABLAS_CARRERAS, ["Inscripcion"]);
 
 
 interface CarreraContextType {
@@ -20,6 +25,20 @@ interface CarreraContextType {
 
 const CarreraContext = createContext<CarreraContextType | null>(null);
 
+// En una recarga se conservan los objetos de las carreras que no cambiaron: así las pantallas que dependen de
+// "la carrera actual" no vuelven a cargar todo (ni muestran la ruedita) cada vez que llega un aviso
+function conservarIguales(anteriores: Carrera[], nuevas: Carrera[]): Carrera[] {
+    const porId = new Map(anteriores.map((c) => [c.id, c]));
+    let cambio = anteriores.length !== nuevas.length;
+    const resultado = nuevas.map((nueva, i) => {
+        const anterior = porId.get(nueva.id);
+        const igual = anterior !== undefined && JSON.stringify(anterior) === JSON.stringify(nueva);
+        if (!igual || anteriores[i] !== anterior) cambio = true;
+        return igual ? anterior : nueva;
+    });
+    return cambio ? resultado : anteriores;
+}
+
 export function CarreraProvider() {
 
     const [carrerasRec, setCarrerasRec] = useState<Carrera[]>([]);
@@ -29,7 +48,8 @@ export function CarreraProvider() {
     // La carga se extrae para poder repetirla (recargar)
     const cargar = useCallback(async () => {
         try {
-            setCarrerasRec(await apiFetch<Carrera[]>('/carreras'));
+            const nuevas = await apiFetch<Carrera[]>('/carreras');
+            setCarrerasRec((anteriores) => conservarIguales(anteriores, nuevas));
             setError(undefined);
         } catch (err) {
             setError(err instanceof Error ? err.message : "Ocurrió un error al cargar las carreras");
@@ -41,6 +61,9 @@ export function CarreraProvider() {
     useEffect(() => {
         void cargar();
     }, [cargar]);
+
+    // Silenciosa: después de la primera carga, cargar() no vuelve a mostrar la ruedita
+    useRecargaEnVivo(TABLAS, cargar);
 
 
                 //FUNCIONES

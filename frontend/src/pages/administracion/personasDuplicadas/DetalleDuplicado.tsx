@@ -1,5 +1,7 @@
 //frontend/src/pages/administracion/personasDuplicadas/DetalleDuplicado.tsx
 import { useEffect, useState } from 'react'
+import { useVersionEnVivo } from '../../../hooks/useRecargaEnVivo'
+import { TABLAS_INSCRIPCIONES } from '../../../utils/tablasEnVivo'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Alert, Badge, Button, Card, Col, Container, Form, Row } from 'react-bootstrap'
 import { ArrowLeft, ArrowLeftRight, GitMerge } from 'lucide-react'
@@ -88,18 +90,22 @@ function DetalleDuplicado() {
   const [confirmando, setConfirmando] = useState(false)
   const [fusionando, setFusionando] = useState(false)
 
+  // Se actualiza sola si cambian los datos de las personas; lo que se eligió para cada inscripción no se pierde
+  const { version: versionEnVivo, esRecargaEnVivo } = useVersionEnVivo(TABLAS_INSCRIPCIONES)
+
   useEffect(() => {
     let activo = true
+    const silenciosa = esRecargaEnVivo()
 
     obtenerDuplicado(dni, par.canonicaId, par.duplicadaId)
       .then((datos) => { if (activo) setVista(datos) })
       .catch((e) => {
-        if (activo) setError(e instanceof Error ? e.message : 'No se pudo cargar la fusión')
+        if (activo && !silenciosa) setError(e instanceof Error ? e.message : 'No se pudo cargar la fusión')
       })
       .finally(() => { if (activo) setCargando(false) })
 
     return () => { activo = false }
-  }, [dni, par])
+  }, [dni, par, versionEnVivo, esRecargaEnVivo])
 
   const invertir = () => {
     if (!vista) return

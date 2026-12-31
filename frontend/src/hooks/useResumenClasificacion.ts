@@ -3,6 +3,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { obtenerClasificacionTiempoReal } from '../services/clasificacionService'
 import type { ResumenClasificacionDTO } from '../types/clasificacionApi'
 import { useClasificacionEnVivo } from './useClasificacionEnVivo'
+import { useRecargaEnVivo } from './useRecargaEnVivo'
+import { TABLAS_CLASIFICACION } from '../utils/tablasEnVivo'
 
 // Totales de la carrera (participantes, llegados, pendientes, progreso).
 // No depende de la página/filtros de la tabla y se refresca solo cuando cambia la clasificación.
@@ -25,6 +27,8 @@ export function useResumenClasificacion(carreraId: string | undefined, enVivo = 
   }, [cargar])
 
   useClasificacionEnVivo(enVivo ? carreraId : undefined, () => void cargar())
+  // También lo que baja de otras notebooks por la sincronización (es silenciosa: no muestra ruedita)
+  useRecargaEnVivo(TABLAS_CLASIFICACION, cargar, Boolean(carreraId))
 
   return resumen
 }
