@@ -1,5 +1,7 @@
 //frontend/src/pages/administracion/categorias/ConfiguracionClasificaciones.tsx
 import { useCallback, useEffect, useState } from 'react';
+import { useRecargaEnVivo } from '../../../hooks/useRecargaEnVivo';
+import { TABLAS_CATEGORIAS } from '../../../utils/tablasEnVivo';
 import { useNavigate } from 'react-router-dom';
 import { ChevronDown, ChevronUp, Lock, Pencil, Plus, Shapes, Trash2 } from 'lucide-react';
 import { Alert, Badge, Button, Card, Col, Container, Modal, Row, Spinner} from 'react-bootstrap';
@@ -227,13 +229,17 @@ function ConfiguracionClasificaciones() {
   const [eliminando, setEliminando] = useState(false);
 
   // Cargar categorías
-  const cargarCategorias = useCallback(async () => {
-    setCargando(true);
-    setError('');
+  // silenciosa: sin ruedita ni mensaje de error (recarga en vivo)
+  const cargarCategorias = useCallback(async (silenciosa = false) => {
+    if (!silenciosa) {
+      setCargando(true);
+      setError('');
+    }
 
     try {
       setCategorias(await listarCategorias());
     } catch (e) {
+      if (silenciosa) return;
       setError(
         e instanceof ApiError
           ? e.message
@@ -247,6 +253,8 @@ function ConfiguracionClasificaciones() {
   useEffect(() => {
     void cargarCategorias();
   }, [cargarCategorias]);
+
+  useRecargaEnVivo(TABLAS_CATEGORIAS, () => cargarCategorias(true));
 
   // Confirmar eliminación
   const confirmarEliminacion = async () => {

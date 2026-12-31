@@ -1,5 +1,5 @@
 //frontend/src/pages/administracion/RolesPermisos.tsx
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Badge, ListGroup } from 'react-bootstrap'
 import { Check } from 'lucide-react'
@@ -13,6 +13,8 @@ import { opcionesRol } from './opcionesRol'
 import { rolesUsuarioSchema } from '../../schemas/rolSchema'
 import type { RolesUsuarioForm } from '../../schemas/rolSchema'
 import { useBreadcrumbLabel } from '../../hooks/useBreadcrumbLabel'
+import { useVersionEnVivo } from '../../hooks/useRecargaEnVivo'
+import { TABLAS_USUARIOS } from '../../utils/tablasEnVivo'
 
 function RolesPermisos() {
   const { id } = useParams<{ id: string }>()
@@ -29,7 +31,7 @@ function RolesPermisos() {
     reset,
     setValue,
     watch,
-    formState: { errors, isValid, isSubmitting },
+    formState: { errors, isValid, isSubmitting, isDirty },
   } = useForm<RolesUsuarioForm>({
     resolver: zodResolver(rolesUsuarioSchema),
     mode: 'onChange',
@@ -48,18 +50,24 @@ function RolesPermisos() {
 
   useBreadcrumbLabel(labelBreadcrumb)
 
+  // Se recarga sola si el usuario cambia en otro lado. Si la persona ya está cambiando los roles, no se le pisan
+  const { version: versionEnVivo, esRecargaEnVivo } = useVersionEnVivo(TABLAS_USUARIOS)
+  const isDirtyRef = useRef(isDirty)
+  useEffect(() => { isDirtyRef.current = isDirty }, [isDirty])
+
   useEffect(() => {
     if (!id) return
     let activo = true
+    const silenciosa = esRecargaEnVivo()
 
     obtenerUsuario(id)
       .then((encontrado) => {
         if (!activo) return
         setUsuario(encontrado)
-        reset({ roles: encontrado.roles })
+        if (!silenciosa || !isDirtyRef.current) reset({ roles: encontrado.roles })
       })
       .catch((e) => {
-        if (!activo) return
+        if (!activo || silenciosa) return
         // 404 = el usuario no existe. Cualquier otro error se muestra tal cual
         if (!(e instanceof ApiError && e.status === 404)) {
           setErrorCarga(e instanceof Error ? e.message : 'No se pudo cargar el usuario')
@@ -70,7 +78,7 @@ function RolesPermisos() {
       })
 
     return () => { activo = false }
-  }, [id, reset])
+  }, [id, reset, versionEnVivo, esRecargaEnVivo])
 
   const volverAAdministracion = () => navigate('/administrador/configuraciones')
 

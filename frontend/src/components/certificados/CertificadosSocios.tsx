@@ -1,5 +1,9 @@
 //frontend/src/components/certificados/CertificadosSocios.tsx
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useRecargaEnVivo } from '../../hooks/useRecargaEnVivo'
+import { TABLAS_CERTIFICADOS, TABLAS_INSCRIPCIONES, juntar } from '../../utils/tablasEnVivo'
+
+const TABLAS = juntar(TABLAS_CERTIFICADOS, TABLAS_INSCRIPCIONES)
 import { Alert, Badge, Button, Form, InputGroup, Spinner, Table } from 'react-bootstrap'
 import { Award, RefreshCw, Search, Send } from 'lucide-react'
 import ConfirmacionModal from '../modales/ConfirmacionModal'
@@ -30,8 +34,9 @@ export default function CertificadosSocios({ carreraId }: Props) {
   const [porEnviar, setPorEnviar] = useState<CandidatoCertificado | null>(null)
   const [mensaje, setMensaje] = useState<Mensaje | null>(null)
 
-  const cargar = useCallback(async (texto: string) => {
-    setCargando(true)
+  // silenciosa: sin ruedita ni mensaje de error (recarga en vivo)
+  const cargar = useCallback(async (texto: string, silenciosa = false) => {
+    if (!silenciosa) setCargando(true)
     try {
       const [lista, pendientes] = await Promise.all([
         buscarCandidatos(carreraId, texto),
@@ -40,15 +45,18 @@ export default function CertificadosSocios({ carreraId }: Props) {
       setCandidatos(lista)
       setCantidadPendientes(pendientes.length)
     } catch (error) {
-      setMensaje({ variante: 'danger', texto: textoError(error, 'No se pudieron cargar los socios.') })
+      if (!silenciosa) setMensaje({ variante: 'danger', texto: textoError(error, 'No se pudieron cargar los socios.') })
     } finally {
-      setCargando(false)
+      if (!silenciosa) setCargando(false)
     }
   }, [carreraId])
 
   useEffect(() => {
     void cargar('')
   }, [cargar])
+
+  // Se actualiza sola, respetando la búsqueda que se hizo
+  useRecargaEnVivo(TABLAS, () => cargar(filtro, true))
 
   const buscar = (evento: FormEvent) => {
     evento.preventDefault()

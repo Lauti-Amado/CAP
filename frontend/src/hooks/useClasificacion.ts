@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { listarClasificacion } from '../services/clasificacionService'
 import type { ClasificacionDTO, FiltrosClasificacion, PaginaClasificacion } from '../types/clasificacionApi'
 import { ApiError } from '../services/apiService'
+import { useRecargaEnVivo } from './useRecargaEnVivo'
+import { TABLAS_CLASIFICACION } from '../utils/tablasEnVivo'
 
 export type FiltrosActivos = Partial<FiltrosClasificacion>
 
@@ -23,13 +25,16 @@ export function useClasificacion(carreraId: string | undefined, initialFiltros?:
   // Usamos una ref para cancelar peticiones desactualizadas
   const abortRef = useRef<AbortController | null>(null)
 
-  const cargar = useCallback(async (filtrosActivos: FiltrosActivos) => {
+  // silenciosa: sin ruedita ni mensaje de error, para la recarga en vivo
+  const cargar = useCallback(async (filtrosActivos: FiltrosActivos, silenciosa = false) => {
     if (!carreraId) return
     abortRef.current?.abort()
     abortRef.current = new AbortController()
 
-    setCargando(true)
-    setError(null)
+    if (!silenciosa) {
+      setCargando(true)
+      setError(null)
+    }
 
     try {
       const res: PaginaClasificacion = await listarClasificacion(carreraId, filtrosActivos)
@@ -37,10 +42,11 @@ export function useClasificacion(carreraId: string | undefined, initialFiltros?:
       setTotal(res.total)
       setTotalPaginas(res.totalPaginas)
     } catch (e) {
+      if (silenciosa) return
       if (e instanceof ApiError) setError(e.message)
       else setError('Error al cargar clasificaciones.')
     } finally {
-      setCargando(false)
+      if (!silenciosa) setCargando(false)
     }
   }, [carreraId])
 
@@ -48,6 +54,8 @@ export function useClasificacion(carreraId: string | undefined, initialFiltros?:
     void cargar(filtros)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [carreraId, JSON.stringify(filtros)])
+
+  useRecargaEnVivo(TABLAS_CLASIFICACION, () => cargar(filtros, true), Boolean(carreraId))
 
   const cambiarFiltro = useCallback(<K extends keyof FiltrosActivos>(key: K, valor: FiltrosActivos[K]) => {
     setFiltros((prev) => ({ ...prev, [key]: valor, pagina: key === 'pagina' ? (valor as number) : 1 }))

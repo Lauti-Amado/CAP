@@ -8,6 +8,8 @@ import { cambiarEstadoUsuario, listarUsuarios } from '../../services/usuarioGest
 import ClavesRespaldoModal from '../../components/modales/ClavesRespaldoModal'
 import ConfirmacionModal from '../../components/modales/ConfirmacionModal'
 import { useDniDuplicados } from '../../hooks/useDniDuplicados'
+import { useVersionEnVivo } from '../../hooks/useRecargaEnVivo'
+import { TABLAS_USUARIOS } from '../../utils/tablasEnVivo'
 import { useAuth } from '../../context/AuthContext'
 
 type Atajo = {
@@ -79,9 +81,13 @@ function Administracion() {
   const [cambiandoEstado, setCambiandoEstado] = useState<string | null>(null) // id del usuario
   const [errorEstado, setErrorEstado] = useState<string | null>(null)
 
+  // Se recarga sola cuando cambian usuarios, roles o claves (por ejemplo, desde la web o desde otra notebook)
+  const { version: versionEnVivo, esRecargaEnVivo } = useVersionEnVivo(TABLAS_USUARIOS)
+
   useEffect(() => {
     let activo = true
-    setCargando(true)
+    const silenciosa = esRecargaEnVivo()
+    if (!silenciosa) setCargando(true)
     setError(null)
 
     listarUsuarios(paginaActual)
@@ -92,14 +98,14 @@ function Administracion() {
         setTotalPaginas(respuesta.totalPaginas)
       })
       .catch((e) => {
-        if (activo) setError(e instanceof Error ? e.message : 'No se pudieron cargar los usuarios')
+        if (activo && !silenciosa) setError(e instanceof Error ? e.message : 'No se pudieron cargar los usuarios')
       })
       .finally(() => {
         if (activo) setCargando(false)
       })
 
     return () => { activo = false }
-  }, [paginaActual])
+  }, [paginaActual, versionEnVivo, esRecargaEnVivo])
 
   const cambiarEstado = async (usuario: UsuarioAdministracion, estado: EstadoUsuario) => {
     setCambiandoEstado(usuario.id)
